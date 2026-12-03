@@ -12,6 +12,8 @@ Acest document stabilește regulile de colaborare și de lucru în repository-ul
 
 ## 2. Comenzi și verificări
 
+- Accesezi serverul VPS găzduit la **Vultr** de pe **iPhone**, folosind aplicația **Termius**.
+- Comenzile pe care ți le transmit trebuie să fie scrise **integral pe o singură linie**, pentru a putea fi copiate și executate ușor în Termius.
 - Nu execut comenzi shell în locul tău.
 - Înainte să-ți propun o comandă, îți explic scopul și precizez dacă este doar pentru citire.
 - Îți dau câte **o singură comandă**; aștept rezultatul ei înainte de următoarea.
