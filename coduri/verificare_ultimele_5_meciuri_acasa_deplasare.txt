@@ -1,0 +1,74 @@
+TITLU: Verificarea ultimelor 5 meciuri acasă sau în deplasare
+
+SCOP:
+Analizează ultimele 5 meciuri încheiate ale uneia sau mai multor echipe, separat pentru teren propriu (HOME) sau deplasare (AWAY). Pentru fiecare echipă calculează numărul meciurilor analizate, meciurile în care a marcat, meciurile fără gol marcat și media golurilor înscrise.
+
+COMANDA SQL:
+Înlocuiește valorile din CTE-ul echipe:
+- primul număr este ID-ul echipei;
+- HOME = ultimele 5 meciuri jucate acasă;
+- AWAY = ultimele 5 meciuri jucate în deplasare.
+Adaugă câte o pereche (ID, 'HOME'/'AWAY') pentru fiecare echipă.
+
+WITH echipe(team_id, teren) AS (
+    VALUES
+        (292, 'HOME'),
+        (294, 'AWAY')
+),
+meciuri AS (
+    SELECT
+        e.team_id,
+        e.teren,
+        CASE
+            WHEN e.teren = 'HOME' THEN f.home_team_name
+            ELSE f.away_team_name
+        END AS team_name,
+        CASE
+            WHEN e.teren = 'HOME' THEN f.home_goals
+            ELSE f.away_goals
+        END AS goluri_marcate,
+        f.match_date,
+        ROW_NUMBER() OVER (
+            PARTITION BY e.team_id, e.teren
+            ORDER BY f.match_date DESC
+        ) AS nr
+    FROM echipe e
+    JOIN fixtures_history f
+      ON (
+          (e.teren = 'HOME' AND f.home_team_id = e.team_id)
+          OR
+          (e.teren = 'AWAY' AND f.away_team_id = e.team_id)
+      )
+    WHERE f.status_short = 'FT'
+)
+SELECT
+    team_id,
+    team_name,
+    teren,
+    COUNT(*) AS meciuri,
+    SUM(CASE WHEN goluri_marcate > 0 THEN 1 ELSE 0 END) AS meciuri_cu_gol,
+    SUM(CASE WHEN goluri_marcate = 0 THEN 1 ELSE 0 END) AS meciuri_fara_gol,
+    ROUND(AVG(goluri_marcate::numeric), 2) AS media_golurilor
+FROM meciuri
+WHERE nr <= 5
+GROUP BY team_id, team_name, teren
+ORDER BY team_id, teren;
+
+CE FACE:
+- Selectează doar meciurile încheiate, cu status_short = 'FT'.
+- Pentru HOME folosește meciurile în care echipa a fost gazdă și golurile home_goals.
+- Pentru AWAY folosește meciurile în care echipa a fost oaspete și golurile away_goals.
+- Ordonează meciurile de la cele mai recente la cele mai vechi și păstrează maximum 5 pentru fiecare echipă și tip de teren.
+- Calculează meciuri, meciuri cu gol, meciuri fără gol și media golurilor marcate.
+
+CUM SE FOLOSEȘTE:
+1. Identifică ID-urile echipelor cu codul identificare_iduri_echipe.txt.
+2. În CTE-ul echipe, înlocuiește exemplele (292, 'HOME') și (294, 'AWAY') cu ID-urile și tipurile de teren dorite.
+3. Pentru echipele gazdă folosește HOME; pentru echipele oaspete folosește AWAY.
+4. Poți adăuga oricâte echipe dorești, fiecare pe un rând separat, despărțite prin virgulă.
+5. Rulează interogarea în baza de date elefant. Comanda este doar SELECT și nu modifică datele.
+
+INTERPRETAREA REZULTATELOR:
+- meciuri_cu_gol: de câte ori echipa a marcat în cele 5 meciuri.
+- meciuri_fara_gol: de câte ori echipa nu a marcat.
+- media_golurilor: media golurilor marcate pe meci în eșantionul selectat.
