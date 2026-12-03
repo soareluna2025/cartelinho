@@ -1,16 +1,9 @@
-SCOPUL FIȘIERULUI
-Acest cod identifică ID-urile echipelor din baza de date elefant, folosind numele echipelor din cele 30 de meciuri selectate.
+TITLU: COD PENTRU GĂSIREA ID-URILOR ECHIPELOR
 
-DE CE FOLOSIM CODUL
-Înainte de analiza statistică a echipelor, avem nevoie de ID-urile lor din fixtures_history. Interogarea caută numele echipelor și returnează perechile team_id / team_name.
-Dacă unele denumiri nu coincid exact cu cele salvate în baza de date, se folosește a doua interogare, cu ILIKE, pentru a găsi variante de nume.
+SCOP
+Acest cod caută în baza de date ID-ul unei echipe, pornind de la numele ei. Este un cod reutilizabil pentru orice tură de selecție. Nu conține numele echipelor dintr-o anumită zi.
 
-IMPORTANT
-- Interogările sunt exclusiv de citire (SELECT).
-- Nu modifică tabele sau înregistrări.
-- Rezultatele trebuie verificate pentru a alege echipa corectă, nu o rezervă, o echipă feminină sau o echipă U21.
-
-CODUL PRINCIPAL – IDENTIFICAREA ID-URILOR
+COD SQL
 
 cd /root/scannerv2 && sudo -u postgres psql -X -d elefant -c "
 SELECT DISTINCT team_id, team_name
@@ -21,94 +14,19 @@ FROM (
     SELECT away_team_id AS team_id, away_team_name AS team_name
     FROM fixtures_history
 ) teams
-WHERE team_name IN (
-    'FC Tokyo',
-    'Kawasaki Frontale',
-    'Al Khaleej',
-    'Al-Ittihad',
-    'Al-Nassr',
-    'Al-Qadisiyah',
-    'Bali United',
-    'PSM Makassar',
-    'Al-Ahli Jeddah',
-    'Al-Faisaly FC',
-    'Al Shahaniya',
-    'Al-Gharafa',
-    'Pardubice',
-    'Slavia Praha',
-    'Arminia Bielefeld',
-    'Dynamo Dresden',
-    'Molde',
-    'Viking',
-    'Helmond Sport',
-    'Jong Utrecht',
-    'MVV',
-    'Dordrecht',
-    'FC OSS',
-    'Almere City FC',
-    'Waalwijk',
-    'Jong AZ',
-    'Telstar',
-    'Groningen',
-    'Liège',
-    'Lokeren-Temse',
-    'Annecy',
-    'Laval',
-    'Dijon',
-    'Sochaux',
-    'MC Alger',
-    'Zamalek SC',
-    'Bayern München',
-    'SC Paderborn 07',
-    'Pisa',
-    'Sampdoria',
-    'Wycombe',
-    'Milton Keynes Dons',
-    'Bologna',
-    'AS Roma',
-    'Toulouse',
-    'Paris Saint-Germain',
-    'Sporting CP',
-    'Maritimo',
-    'Olimpia',
-    'Club Sp. San Lorenzo',
-    'Universitario',
-    'Sport Huancayo',
-    'JEF United Chiba',
-    'Kashima',
-    'Urawa',
-    'Nagoya Grampus',
-    'FC Anyang',
-    'Gwangju FC',
-    'Persijap',
-    'Arema FC'
-)
+WHERE team_name ILIKE '%' || 'NUME_ECHIPA' || '%'
 ORDER BY team_name;
 "
 
-CODUL DE REZERVĂ – CĂUTAREA NUMELOR APROPIATE
-Se folosește pentru echipele care nu apar în rezultatul principal din cauza diferențelor de denumire.
+CUM SE FOLOSEȘTE
+Înlocuiește NUME_ECHIPA cu numele echipei căutate, fără să ștergi semnele % sau ghilimelele.
+Exemplu de înlocuire: dacă vrei să cauți o echipă al cărei nume conține „United”, scrii 'United' în loc de 'NUME_ECHIPA'.
 
-cd /root/scannerv2 && sudo -u postgres psql -X -d elefant -c "
-SELECT DISTINCT team_id, team_name
-FROM (
-    SELECT home_team_id AS team_id, home_team_name AS team_name
-    FROM fixtures_history
-    UNION
-    SELECT away_team_id AS team_id, away_team_name AS team_name
-    FROM fixtures_history
-) t
-WHERE team_name ILIKE ANY (ARRAY[
-    '%Khaleej%',
-    '%Qadisiyah%',
-    '%Paris Saint%'
-])
-ORDER BY team_name;
-"
+CE FACE CODUL
+- Caută numele echipei atât în lista echipelor gazdă, cât și în lista echipelor oaspete din fixtures_history.
+- Afișează ID-ul echipei (team_id) și denumirea găsită (team_name).
+- ILIKE permite găsirea numelui chiar dacă există diferențe de litere mari/mici sau dacă numele din bază conține și alte cuvinte.
+- Dacă apar mai multe rezultate asemănătoare, verifică denumirea și alege echipa corectă. Pot apărea echipe U21, echipe feminine sau alte formații cu nume apropiate.
 
-EXEMPLE DE DENUMIRI GĂSITE
-- Al Khaleej Saihat – ID 2928
-- Al-Qadisiyah FC – ID 2933
-- Paris Saint Germain – ID 85
-
-La căutarea aproximativă pot apărea și alte echipe cu nume asemănătoare (de exemplu echipe U21 sau feminine). Se selectează doar ID-ul echipei corecte pentru meciul analizat.
+IMPORTANT
+Comanda folosește doar SELECT și nu modifică baza de date. Se reutilizează la fiecare tură, schimbând numai valoarea NUME_ECHIPA.
