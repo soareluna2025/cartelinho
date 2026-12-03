@@ -1,0 +1,64 @@
+SCOPUL CODULUI
+================
+
+Acest cod este folosit pentru analiza formei ofensive a unei echipe, pe baza ultimelor 5 meciuri încheiate din tabelul PostgreSQL "fixtures_history".
+
+CE VERIFICĂ
+===========
+
+1. Identifică ultimele 5 meciuri ale echipei indicate prin TEAM_ID.
+2. Numără în câte dintre aceste meciuri echipa a marcat cel puțin un gol.
+3. Calculează media golurilor marcate de echipă în cele 5 meciuri.
+4. Afișează numărul de meciuri găsite, numărul meciurilor cu gol marcat și media golurilor.
+
+LA CE ÎL FOLOSIM
+================
+
+Codul este folosit în primul filtru de selecție a meciurilor în care urmărim să identificăm partidele cu șanse mai bune de a avea cel puțin un gol (adică să NU se termine 0–0).
+
+Indicatorul principal este constanța cu care fiecare echipă marchează în ultimele 5 partide. Media golurilor marcate oferă un indicator suplimentar al eficienței ofensive.
+
+Se rulează separat pentru fiecare echipă, înlocuind TEAM_ID cu ID-ul numeric al echipei din baza de date.
+
+COD SQL
+=======
+
+cd /root/scannerv2 && sudo -u postgres psql -X -d elefant -c "
+SELECT
+    team_name,
+    COUNT(*) AS meciuri,
+    SUM(CASE WHEN goluri_marcate > 0 THEN 1 ELSE 0 END) AS meciuri_cu_gol_marcat,
+    ROUND(AVG(goluri_marcate::numeric), 2) AS media_golurilor_marcate
+FROM (
+    SELECT
+        CASE
+            WHEN home_team_id = TEAM_ID THEN home_team_name
+            ELSE away_team_name
+        END AS team_name,
+        CASE
+            WHEN home_team_id = TEAM_ID THEN home_goals
+            ELSE away_goals
+        END AS goluri_marcate,
+        match_date
+    FROM fixtures_history
+    WHERE (home_team_id = TEAM_ID OR away_team_id = TEAM_ID)
+      AND status_short = 'FT'
+    ORDER BY match_date DESC
+    LIMIT 5
+) ultimele_meciuri
+GROUP BY team_name;
+"
+
+IMPORTANT
+=========
+
+- TEAM_ID trebuie înlocuit cu ID-ul numeric al echipei analizate.
+- Sunt luate în calcul doar meciurile cu status_short = 'FT'.
+- Sursa datelor este fixtures_history.
+- Dacă baza de date conține mai puțin de 5 meciuri încheiate pentru echipa respectivă, rezultatul va folosi doar meciurile găsite.
+- Comanda este pentru citire și agregare; nu modifică datele din baza de date.
+
+NOTĂ
+===
+
+Acesta este codul reconstruit după metodologia folosită în analiza celor 35 de evenimente. Nu este garantat că reproduce literă cu literă comanda executată inițial.
