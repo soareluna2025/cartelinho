@@ -1,0 +1,106 @@
+SCOPUL FIȘIERULUI
+Acest script verifică forma ofensivă recentă a celor 30 de meciuri selectate, folosind ultimele 5 partide disputate în condiția relevantă:
+- echipa gazdă: ultimele 5 meciuri jucate acasă;
+- echipa oaspete: ultimele 5 meciuri jucate în deplasare.
+
+CE CALCULEAZĂ
+Pentru fiecare echipă, scriptul afișează:
+- numărul de meciuri găsite (maximum 5);
+- numărul meciurilor în care echipa a marcat;
+- numărul meciurilor în care nu a marcat;
+- media golurilor marcate.
+
+CUM FOLOSIM REZULTATUL
+Comparam constanța ofensivă a gazdei acasă cu cea a oaspetelui în deplasare. Datele ajută la al doilea filtru al selecției și la identificarea echipelor care marchează regulat.
+Scriptul nu stabilește singur pronosticuri și nu verifică aici apărarea adversarilor.
+
+SURSA DATELOR ȘI FILTRE
+- Baza de date: elefant
+- Tabel: fixtures_history
+- Sunt incluse doar meciurile încheiate, cu status_short = 'FT'.
+- Sunt folosite ID-urile echipelor și ultimele 5 rezultate în ordinea match_date DESC.
+- Pentru gazdă se citesc home_goals, iar pentru oaspete away_goals.
+
+COMANDA
+cd /root/scannerv2 && sudo -u postgres psql -X -d elefant -c "
+WITH selected_matches(match_no, home_name, home_id, away_name, away_id) AS (
+    VALUES
+    (1,'FC Tokyo',292,'Kawasaki Frontale',294),
+    (2,'Al Khaleej Saihat',2928,'Al-Ittihad',8053),
+    (3,'Al-Nassr',2939,'Al-Qadisiyah FC',2933),
+    (4,'Bali United',2448,'PSM Makassar',2441),
+    (5,'Al-Ahli Jeddah',2929,'Al-Faisaly FC',2930),
+    (6,'Al Shahaniya',2893,'Al-Gharafa',2903),
+    (7,'Pardubice',3724,'Slavia Praha',560),
+    (8,'Arminia Bielefeld',188,'Dynamo Dresden',183),
+    (9,'Molde',329,'Viking',759),
+    (10,'Helmond Sport',424,'Jong Utrecht',428),
+    (11,'MVV',412,'Dordrecht',409),
+    (12,'FC OSS',423,'Almere City FC',419),
+    (13,'Waalwijk',417,'Jong AZ',418),
+    (14,'Telstar',427,'Groningen',202),
+    (15,'Liège',6220,'Lokeren-Temse',14128),
+    (16,'Annecy',3012,'Laval',433),
+    (17,'Dijon',89,'Sochaux',115),
+    (18,'MC Alger',906,'Zamalek SC',1040),
+    (19,'Bayern München',157,'SC Paderborn 07',185),
+    (20,'Pisa',801,'Sampdoria',498),
+    (21,'Wycombe',1358,'Milton Keynes Dons',1348),
+    (22,'Bologna',500,'AS Roma',497),
+    (23,'Toulouse',96,'Paris Saint Germain',85),
+    (24,'Sporting CP',228,'Maritimo',214),
+    (25,'Olimpia',1182,'Club Sp. San Lorenzo',2125),
+    (26,'Universitario',2540,'Sport Huancayo',2555),
+    (27,'JEF United Chiba',301,'Kashima',290),
+    (28,'Urawa',287,'Nagoya Grampus',288),
+    (29,'FC Anyang',2748,'Gwangju FC',2759),
+    (30,'Persijap',11132,'Arema FC',2438)
+)
+SELECT
+    m.match_no,
+    m.home_name AS gazda,
+    h.meciuri AS gazda_meciuri_acasa,
+    h.cu_gol AS gazda_meciuri_cu_gol,
+    h.fara_gol AS gazda_meciuri_fara_gol,
+    h.media_goluri AS gazda_media_goluri,
+    m.away_name AS oaspete,
+    a.meciuri AS oaspete_meciuri_deplasare,
+    a.cu_gol AS oaspete_meciuri_cu_gol,
+    a.fara_gol AS oaspete_meciuri_fara_gol,
+    a.media_goluri AS oaspete_media_goluri
+FROM selected_matches m
+CROSS JOIN LATERAL (
+    SELECT
+        COUNT(*) AS meciuri,
+        COUNT(*) FILTER (WHERE goluri > 0) AS cu_gol,
+        COUNT(*) FILTER (WHERE goluri = 0) AS fara_gol,
+        ROUND(COALESCE(AVG(goluri::numeric),0),2) AS media_goluri
+    FROM (
+        SELECT home_goals AS goluri
+        FROM fixtures_history
+        WHERE home_team_id = m.home_id
+          AND status_short = 'FT'
+        ORDER BY match_date DESC
+        LIMIT 5
+    ) x
+) h
+CROSS JOIN LATERAL (
+    SELECT
+        COUNT(*) AS meciuri,
+        COUNT(*) FILTER (WHERE goluri > 0) AS cu_gol,
+        COUNT(*) FILTER (WHERE goluri = 0) AS fara_gol,
+        ROUND(COALESCE(AVG(goluri::numeric),0),2) AS media_goluri
+    FROM (
+        SELECT away_goals AS goluri
+        FROM fixtures_history
+        WHERE away_team_id = m.away_id
+          AND status_short = 'FT'
+        ORDER BY match_date DESC
+        LIMIT 5
+    ) x
+) a
+ORDER BY m.match_no;
+"
+
+NOTĂ PRIVIND SIGURANȚA
+Comanda este de citire (SELECT) și nu modifică baza de date, tabelele sau înregistrările.
