@@ -826,7 +826,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 23–30. Partide în așteptare
+### 23. Toulouse – Paris Saint-Germain
+
+**ID-uri:** Toulouse 96; Paris Saint-Germain 85  
+**Eșantion:** 5 meciuri acasă pentru Toulouse și 5 meciuri în deplasare pentru Paris Saint-Germain.
+
+| Indicator | Toulouse (acasă) | Paris Saint-Germain (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 11 | 21 |
+| Goluri primite | 8 | 6 |
+| Meciuri cu gol marcat | 4 | 5 |
+| Meciuri fără gol marcat | 1 | 0 |
+| Meciuri cu gol primit | 4 | 4 |
+| Meciuri fără gol primit | 1 | 1 |
+| Media golurilor marcate | 2,20 | 4,20 |
+| Media golurilor primite | 1,60 | 1,20 |
+
+**Scorurile verificate – Toulouse acasă** (de la cel mai recent):
+1. 3–2 — 29.11.2026
+2. 3–1 — 06.11.2026
+3. 0–0 — 25.10.2026
+4. 2–3 — 03.10.2026
+5. 3–2 — 19.09.2026
+
+**Scorurile verificate – Paris Saint-Germain în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 3–2 — 21.11.2026
+2. 6–0 — 03.11.2026
+3. 5–1 — 30.10.2026
+4. 3–1 — 17.10.2026
+5. 4–2 — 14.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Toulouse 11 goluri marcate și 8 primite; Paris Saint-Germain 21 marcate și 6 primite.
+
+**Observație statistică:** Paris Saint-Germain a marcat în toate cele 5 deplasări, cu media de 4,20 goluri. Toulouse a marcat în 4/5 meciuri de acasă. Indicatorii sunt foarte favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 24–30. Partide în așteptare
 
 20. Pisa – Sampdoria  
 21. Wycombe – Milton Keynes Dons  
