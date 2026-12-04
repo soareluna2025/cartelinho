@@ -530,7 +530,60 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 15–30. Partide în așteptare
+### 15. Liège – Lokeren-Temse
+
+**ID-uri:** Liège 6220; Lokeren-Temse 14128  
+**Eșantion:** 5 meciuri acasă pentru Liège și 5 meciuri în deplasare pentru Lokeren-Temse.
+
+| Indicator | Liège (acasă) | Lokeren-Temse (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 13 | 7 |
+| Goluri primite | 10 | 10 |
+| Meciuri cu gol marcat | 5 | 2 |
+| Meciuri fără gol marcat | 0 | 3 |
+| Meciuri cu gol primit | 4 | 5 |
+| Meciuri fără gol primit | 1 | 0 |
+| Media golurilor marcate | 2,60 | 1,40 |
+| Media golurilor primite | 2,00 | 2,00 |
+
+**Scorurile verificate – Liège acasă** (de la cel mai recent):
+1. 2–0 — 21.11.2026
+2. 2–3 — 25.10.2026
+3. 4–1 — 27.09.2026
+4. 4–4 — 13.09.2026
+5. 1–2 — 29.08.2026
+
+**Scorurile verificate – Lokeren-Temse în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 0–1 — 20.11.2026
+2. 1–3 — 31.10.2026
+3. 0–1 — 17.10.2026
+4. 6–2 — 12.09.2026
+5. 0–3 — 06.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Liège 13 goluri marcate și 10 primite; Lokeren-Temse 7 marcate și 10 primite.
+
+**Observație statistică:** Liège a marcat în toate cele 5 meciuri de acasă. Lokeren-Temse a primit gol în toate cele 5 deplasări, dar a marcat doar în 2/5. Indicatorii sunt favorabili pentru minimum un gol în meci, cu o rezervă legată de frecvența redusă a golurilor marcate de oaspeți.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 16–30. Partide în așteptare
+
+16. Annecy – Laval  
+17. Dijon – Sochaux  
+18. MC Alger – Zamalek SC  
+19. Bayern München – SC Paderborn 07  
+20. Pisa – Sampdoria  
+21. Wycombe – Milton Keynes Dons  
+22. Bologna – AS Roma  
+23. Toulouse – Paris Saint-Germain  
+24. Sporting CP – Maritimo  
+25. Olimpia – Club Sp. San Lorenzo  
+26. Universitario – Sport Huancayo  
+27. JEF United Chiba – Kashima  
+28. Urawa – Nagoya Grampus  
+29. FC Anyang – Gwangju FC  
+30. Persijap – Arema FC
 
 15. Liège – Lokeren-Temse  
 16. Annecy – Laval  
