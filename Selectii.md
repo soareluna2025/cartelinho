@@ -163,7 +163,7 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 ### 5. Al-Ahli Jeddah – Al-Faisaly FC
 
 **ID-uri:** Al-Ahli Jeddah 2929; Al-Faisaly FC 2930  
-**Statistici agregate primite:**
+**Eșantion:** 5 meciuri acasă pentru Al-Ahli Jeddah și 5 meciuri în deplasare pentru Al-Faisaly FC.
 
 | Indicator | Al-Ahli (acasă) | Al-Faisaly (deplasare) |
 |---|---:|---:|
@@ -177,8 +177,25 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 | Media golurilor marcate | 2,60 | 1,00 |
 | Media golurilor primite | 1,00 | 1,80 |
 
-**Scoruri individuale:** de verificat.  
-**Stadiu:** Statistici agregate primite; verificarea scorurilor individuale este în așteptare.
+**Scorurile verificate – Al-Ahli Jeddah acasă** (de la cel mai recent):
+1. 3–1 — 28.11.2026
+2. 3–1 — 20.11.2026
+3. 2–1 — 26.10.2026
+4. 4–1 — 23.10.2026
+5. 1–1 — 14.09.2026
+
+**Scorurile verificate – Al-Faisaly FC în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 1–4 — 31.10.2026
+2. 1–0 — 27.10.2026
+3. 2–2 — 19.10.2026
+4. 0–0 — 08.09.2026
+5. 1–3 — 30.08.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Scorurile individuale confirmă totalurile: Al-Ahli Jeddah 13 goluri marcate și 5 primite; Al-Faisaly FC 5 marcate și 9 primite.
+
+**Observație statistică:** Al-Ahli Jeddah a marcat în toate cele 5 meciuri de acasă și a primit gol în toate cele 5. Al-Faisaly FC a marcat în 4/5 deplasări și a primit gol în 3/5. Media de 2,60 goluri marcate de Al-Ahli și faptul că a înscris în fiecare meci analizat susțin favorabil selecția de minimum un gol în meci, fără a garanta rezultatul.
+
+**Stadiu:** Date agregate și scoruri individuale verificate.
 
 ### 6–30. Partide în așteptare
 
