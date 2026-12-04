@@ -1,0 +1,91 @@
+name: Curăță ziua activă
+
+on:
+  workflow_dispatch:
+    inputs:
+      data_noua:
+        description: "Data noii liste (YYYY-MM-DD)"
+        required: true
+        type: string
+      confirmare:
+        description: "Scrie exact: STERG LISTA ACTUALA"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descarcă repository-ul
+        uses: actions/checkout@v4
+
+      - name: Verifică confirmarea și data
+        env:
+          DATA_NOUA: ${{ inputs.data_noua }}
+          CONFIRMARE: ${{ inputs.confirmare }}
+        run: |
+          if [[ "$CONFIRMARE" != "STERG LISTA ACTUALA" ]]; then
+            echo "Confirmare incorectă. Nicio listă nu a fost ștearsă."
+            exit 1
+          fi
+          if [[ ! "$DATA_NOUA" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+            echo "Data trebuie să respecte formatul YYYY-MM-DD."
+            exit 1
+          fi
+          date -d "$DATA_NOUA" >/dev/null
+
+      - name: Golește numai datele active ale zilei
+        env:
+          DATA_NOUA: ${{ inputs.data_noua }}
+        run: |
+          cat > FINALE.md <<EOF
+          # CARTELINHO — LISTA FINALĂ
+
+          **Zi de lucru:** $DATA_NOUA
+          **Obiectiv:** OVER 0.5 GOLURI
+          **Criteriu:** minimum un gol marcat în meci.
+
+          <!-- CARTELINHO_COPY_START -->
+          ## LISTA NOUĂ — $DATA_NOUA
+          **CARTELINHO — SELECȚII CONFIRMATE**
+          **OBIECTIV: OVER 0.5 GOLURI**
+
+          *Lista este goală. Meciurile vor fi adăugate numai după analiză și aprobarea utilizatorului.*
+          <!-- CARTELINHO_COPY_END -->
+
+          ## Legendă — niveluri de susținere
+
+          - **FOARTE BUN** — susținere statistică solidă.
+          - **BUN** — argumente favorabile, cu unele rezerve.
+          - **MODERAT** — semnale mixte sau riscuri vizibile.
+          - **SLAB** — susținere insuficientă.
+
+          **Regulă:** lista rămâne activă până la o nouă curățare explicită. Nu se arhivează și nu se șterge automat la schimbarea datei.
+          EOF
+
+          cat > Selectii.md <<EOF
+          # REGISTRUL ACTIV DE ANALIZĂ — CARTELINHO
+
+          **Zi de lucru:** $DATA_NOUA
+          **Obiectiv:** OVER 0.5 goluri
+
+          Registrul este pregătit pentru noul lot. Nu există încă meciuri introduse.
+
+          ## Evidența lotului
+
+          | Nr. | Meci | ID meci | Stadiu | Observații |
+          |---:|---|---|---|---|
+
+          ## Regula de completare
+
+          Fiecare meci primit este înregistrat și urmărit până la analiză și decizie. Niciun meci nu intră în FINALE fără aprobarea explicită a utilizatorului.
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add FINALE.md Selectii.md
+          git commit -m "Pregătește lista activă pentru $DATA_NOUA"
+          git push
