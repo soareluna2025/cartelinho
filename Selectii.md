@@ -937,7 +937,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 26–30. Partide în așteptare
+### 26. Universitario – Sport Huancayo
+
+**ID-uri:** Universitario 2540; Sport Huancayo 2555  
+**Eșantion:** 5 meciuri acasă pentru Universitario și 5 meciuri în deplasare pentru Sport Huancayo.
+
+| Indicator | Universitario (acasă) | Sport Huancayo (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 11 | 7 |
+| Goluri primite | 8 | 4 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 4 | 3 |
+| Meciuri fără gol primit | 1 | 2 |
+| Media golurilor marcate | 2,20 | 1,40 |
+| Media golurilor primite | 1,60 | 0,80 |
+
+**Scorurile verificate – Universitario acasă** (de la cel mai recent):
+1. 2–2 — 09.11.2026
+2. 2–2 — 05.11.2026
+3. 3–0 — 25.10.2026
+4. 2–2 — 11.10.2026
+5. 2–2 — 06.09.2026
+
+**Scorurile verificate – Sport Huancayo în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 2–1 — 08.11.2026
+2. 0–2 — 27.10.2026
+3. 1–0 — 10.10.2026
+4. 1–0 — 12.09.2026
+5. 3–1 — 30.08.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Universitario 11 goluri marcate și 8 primite; Sport Huancayo 7 marcate și 4 primite.
+
+**Observație statistică:** Universitario a marcat în toate cele 5 meciuri de acasă, iar Sport Huancayo a înscris în 4/5 deplasări. Universitario a primit gol în 4/5, iar Sport Huancayo în 3/5. Indicatorii sunt favorabili pentru minimum un gol în meci; există totuși și posibilitatea ca doar una dintre echipe să înscrie.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 27–30. Partide în așteptare
 
 20. Pisa – Sampdoria  
 21. Wycombe – Milton Keynes Dons  
