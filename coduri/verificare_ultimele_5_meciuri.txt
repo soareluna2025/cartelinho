@@ -1,64 +1,81 @@
-SCOPUL CODULUI
-================
+TITLU: Verificarea ultimelor 5 meciuri generale ale unei echipe
 
-Acest cod este folosit pentru analiza formei ofensive a unei echipe, pe baza ultimelor 5 meciuri încheiate din tabelul PostgreSQL "fixtures_history".
+SCOP
+Extrage ultimele 5 meciuri încheiate ale unei echipe, indiferent dacă a jucat acasă sau în deplasare. Afișează fiecare scor pentru verificare și indicatorii agregați ai eșantionului.
 
-CE VERIFICĂ
-===========
-
-1. Identifică ultimele 5 meciuri ale echipei indicate prin TEAM_ID.
-2. Numără în câte dintre aceste meciuri echipa a marcat cel puțin un gol.
-3. Calculează media golurilor marcate de echipă în cele 5 meciuri.
-4. Afișează numărul de meciuri găsite, numărul meciurilor cu gol marcat și media golurilor.
-
-LA CE ÎL FOLOSIM
-================
-
-Codul este folosit în primul filtru de selecție a meciurilor în care urmărim să identificăm partidele cu șanse mai bune de a avea cel puțin un gol (adică să NU se termine 0–0).
-
-Indicatorul principal este constanța cu care fiecare echipă marchează în ultimele 5 partide. Media golurilor marcate oferă un indicator suplimentar al eficienței ofensive.
-
-Se rulează separat pentru fiecare echipă, înlocuind TEAM_ID cu ID-ul numeric al echipei din baza de date.
+PARAMETRU
+Înlocuiește TEAM_ID cu ID-ul numeric confirmat al echipei.
 
 COD SQL
 =======
-
 cd /root/scannerv2 && sudo -u postgres psql -X -d elefant -c "
-SELECT
-    team_name,
-    COUNT(*) AS meciuri,
-    SUM(CASE WHEN goluri_marcate > 0 THEN 1 ELSE 0 END) AS meciuri_cu_gol_marcat,
-    ROUND(AVG(goluri_marcate::numeric), 2) AS media_golurilor_marcate
-FROM (
+WITH clasament AS (
     SELECT
+        fixture_id,
+        match_date,
+        league_id,
         CASE
             WHEN home_team_id = TEAM_ID THEN home_team_name
             ELSE away_team_name
         END AS team_name,
         CASE
+            WHEN home_team_id = TEAM_ID THEN away_team_name
+            ELSE home_team_name
+        END AS adversar,
+        CASE
+            WHEN home_team_id = TEAM_ID THEN 'HOME'
+            ELSE 'AWAY'
+        END AS teren,
+        CASE
             WHEN home_team_id = TEAM_ID THEN home_goals
             ELSE away_goals
         END AS goluri_marcate,
-        match_date
+        CASE
+            WHEN home_team_id = TEAM_ID THEN away_goals
+            ELSE home_goals
+        END AS goluri_primite
     FROM fixtures_history
     WHERE (home_team_id = TEAM_ID OR away_team_id = TEAM_ID)
       AND status_short = 'FT'
-    ORDER BY match_date DESC
-    LIMIT 5
-) ultimele_meciuri
-GROUP BY team_name;
+      AND home_goals IS NOT NULL
+      AND away_goals IS NOT NULL
+),
+ultimele_meciuri AS (
+    SELECT *,
+        ROW_NUMBER() OVER (
+            ORDER BY match_date DESC, fixture_id DESC
+        ) AS nr
+    FROM clasament
+)
+SELECT
+    fixture_id,
+    match_date,
+    league_id,
+    team_name,
+    adversar,
+    teren,
+    goluri_marcate || '-' || goluri_primite AS scor_din_perspectiva_echipei,
+    COUNT(*) OVER () AS meciuri_analizate,
+    SUM(CASE WHEN goluri_marcate > 0 THEN 1 ELSE 0 END) OVER () AS meciuri_cu_gol_marcat,
+    SUM(CASE WHEN goluri_marcate = 0 THEN 1 ELSE 0 END) OVER () AS meciuri_fara_gol_marcat,
+    ROUND(100.0 * SUM(CASE WHEN goluri_marcate > 0 THEN 1 ELSE 0 END) OVER () / NULLIF(COUNT(*) OVER (), 0), 2) AS frecventa_marcare_pct,
+    ROUND(AVG(goluri_marcate::numeric) OVER (), 2) AS media_golurilor_marcate,
+    SUM(CASE WHEN goluri_primite > 0 THEN 1 ELSE 0 END) OVER () AS meciuri_cu_gol_primit,
+    ROUND(AVG(goluri_primite::numeric) OVER (), 2) AS media_golurilor_primite
+FROM ultimele_meciuri
+WHERE nr <= 5
+ORDER BY match_date DESC, fixture_id DESC;
 "
 
-IMPORTANT
-=========
+CE VERIFICĂ
+- Ultimele maximum 5 meciuri încheiate ale echipei, pe orice teren.
+- Scorurile individuale, adversarul și dacă echipa a jucat HOME sau AWAY.
+- Frecvența marcării, meciurile fără gol și mediile golurilor marcate/primite.
 
-- TEAM_ID trebuie înlocuit cu ID-ul numeric al echipei analizate.
-- Sunt luate în calcul doar meciurile cu status_short = 'FT'.
-- Sursa datelor este fixtures_history.
-- Dacă baza de date conține mai puțin de 5 meciuri încheiate pentru echipa respectivă, rezultatul va folosi doar meciurile găsite.
-- Comanda este pentru citire și agregare; nu modifică datele din baza de date.
+INTERPRETARE
+- Indicatorii agregați sunt repetați pe fiecare rând pentru a putea verifica scorurile individuale și totalurile.
+- Dacă sunt disponibile mai puțin de 5 meciuri eligibile, rezultatul folosește doar meciurile găsite; coloana meciuri_analizate arată volumul real.
+- Această interogare descrie forma generală recentă. Nu înlocuiește filtrul specific 5 acasă pentru gazdă și 5 deplasare pentru oaspete.
 
-NOTĂ
-===
-
-Acesta este codul reconstruit după metodologia folosită în analiza celor 35 de evenimente. Nu este garantat că reproduce literă cu literă comanda executată inițial.
+SIGURANȚĂ
+Interogarea folosește numai SELECT/CTE și nu modifică baza de date. Confirmă TEAM_ID înainte de rulare.
