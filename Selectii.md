@@ -382,7 +382,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 11–30. Partide în așteptare
+### 11. MVV – Dordrecht
+
+**ID-uri:** MVV 412; Dordrecht 409  
+**Eșantion:** 5 meciuri acasă pentru MVV și 5 meciuri în deplasare pentru Dordrecht.
+
+| Indicator | MVV (acasă) | Dordrecht (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 7 | 7 |
+| Goluri primite | 13 | 12 |
+| Meciuri cu gol marcat | 4 | 5 |
+| Meciuri fără gol marcat | 1 | 0 |
+| Meciuri cu gol primit | 5 | 4 |
+| Meciuri fără gol primit | 0 | 1 |
+| Media golurilor marcate | 1,40 | 1,40 |
+| Media golurilor primite | 2,60 | 2,40 |
+
+**Scorurile verificate – MVV acasă** (de la cel mai recent):
+1. 3–2 — 27.11.2026
+2. 2–1 — 15.11.2026
+3. 1–2 — 31.10.2026
+4. 0–3 — 28.10.2026
+5. 1–5 — 18.10.2026
+
+**Scorurile verificate – Dordrecht în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 1–5 — 20.11.2026
+2. 2–3 — 02.11.2026
+3. 2–3 — 28.10.2026
+4. 1–0 — 19.10.2026
+5. 1–1 — 03.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: MVV 7 goluri marcate și 13 primite; Dordrecht 7 marcate și 12 primite.
+
+**Observație statistică:** MVV a marcat în 4/5 meciuri de acasă și a primit gol în toate cele 5. Dordrecht a marcat în toate cele 5 deplasări și a primit gol în 4/5. Indicatorii sunt favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 12–30. Partide în așteptare
 
 6. Al Shahaniya – Al-Gharafa  
 7. Pardubice – Slavia Praha  
