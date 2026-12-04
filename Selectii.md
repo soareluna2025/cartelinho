@@ -678,7 +678,56 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 19–30. Partide în așteptare
+### 19. Bayern München – SC Paderborn 07
+
+**ID-uri:** Bayern München 157; SC Paderborn 07 185  
+**Eșantion:** 5 meciuri acasă pentru Bayern München și 5 meciuri în deplasare pentru SC Paderborn 07.
+
+| Indicator | Bayern München (acasă) | SC Paderborn 07 (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 17 | 3 |
+| Goluri primite | 7 | 9 |
+| Meciuri cu gol marcat | 5 | 2 |
+| Meciuri fără gol marcat | 0 | 3 |
+| Meciuri cu gol primit | 5 | 3 |
+| Meciuri fără gol primit | 0 | 2 |
+| Media golurilor marcate | 3,40 | 0,60 |
+| Media golurilor primite | 1,40 | 1,80 |
+
+**Scorurile verificate – Bayern München acasă** (de la cel mai recent):
+1. 6–1 — 01.12.2026
+2. 1–1 — 20.11.2026
+3. 2–2 — 31.10.2026
+4. 6–1 — 28.10.2026
+5. 2–2 — 21.10.2026
+
+**Scorurile verificate – SC Paderborn 07 în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 0–4 — 21.11.2026
+2. 0–0 — 31.10.2026
+3. 2–2 — 17.10.2026
+4. 1–0 — 30.09.2026
+5. 0–3 — 12.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Bayern München 17 goluri marcate și 7 primite; SC Paderborn 07 3 marcate și 9 primite.
+
+**Observație statistică:** Bayern München a marcat în toate cele 5 meciuri de acasă, cu media de 3,40 goluri. SC Paderborn 07 a marcat în 2/5 deplasări și a primit gol în 3/5. Indicatorii sunt foarte favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 20–30. Partide în așteptare
+
+20. Pisa – Sampdoria  
+21. Wycombe – Milton Keynes Dons  
+22. Bologna – AS Roma  
+23. Toulouse – Paris Saint-Germain  
+24. Sporting CP – Maritimo  
+25. Olimpia – Club Sp. San Lorenzo  
+26. Universitario – Sport Huancayo  
+27. JEF United Chiba – Kashima  
+28. Urawa – Nagoya Grampus  
+29. FC Anyang – Gwangju FC  
+30. Persijap – Arema FC
 
 19. Bayern München – SC Paderborn 07  
 20. Pisa – Sampdoria  
