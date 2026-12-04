@@ -752,7 +752,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 21–30. Partide în așteptare
+### 21. Wycombe – Milton Keynes Dons
+
+**ID-uri:** Wycombe 1358; Milton Keynes Dons 1348  
+**Eșantion:** 5 meciuri acasă pentru Wycombe și 5 meciuri în deplasare pentru Milton Keynes Dons.
+
+| Indicator | Wycombe (acasă) | Milton Keynes Dons (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 11 | 5 |
+| Goluri primite | 7 | 5 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 3 | 4 |
+| Meciuri fără gol primit | 2 | 1 |
+| Media golurilor marcate | 2,20 | 1,00 |
+| Media golurilor primite | 1,40 | 1,00 |
+
+**Scorurile verificate – Wycombe acasă** (de la cel mai recent):
+1. 2–2 — 28.11.2026
+2. 2–0 — 31.10.2026
+3. 2–0 — 17.10.2026
+4. 1–4 — 10.10.2026
+5. 4–1 — 06.10.2026
+
+**Scorurile verificate – Milton Keynes Dons în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 1–1 — 01.12.2026
+2. 1–1 — 21.11.2026
+3. 2–1 — 10.11.2026
+4. 1–0 — 24.10.2026
+5. 0–2 — 20.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Wycombe 11 goluri marcate și 7 primite; Milton Keynes Dons 5 marcate și 5 primite.
+
+**Observație statistică:** Wycombe a marcat în toate cele 5 meciuri de acasă, iar Milton Keynes Dons a marcat în 4/5 deplasări. Indicatorii sunt favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 22–30. Partide în așteptare
 
 20. Pisa – Sampdoria  
 21. Wycombe – Milton Keynes Dons  
