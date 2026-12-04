@@ -251,7 +251,7 @@ Stare: testată cu Barcelona, ID `529`; au fost returnate 10 meciuri, cu 5/5 Ove
 WITH ultimele AS (SELECT fixture_id, match_date, home_team_name, away_team_name, home_goals, away_goals, ROW_NUMBER() OVER (ORDER BY match_date DESC, fixture_id DESC) AS nr FROM public.fixtures_history WHERE away_team_id = 529 AND status_short IN ('FT','PEN') AND home_goals IS NOT NULL AND away_goals IS NOT NULL ORDER BY match_date DESC, fixture_id DESC LIMIT 10) SELECT nr, match_date, home_team_name, away_team_name, home_goals, away_goals, CASE WHEN home_goals + away_goals > 0 THEN 'OVER 0.5' ELSE '0-0' END AS rezultat, COUNT(*) FILTER (WHERE nr <= 5) OVER () AS meciuri_ultimele_5, COUNT(*) FILTER (WHERE nr <= 5 AND home_goals + away_goals > 0) OVER () AS over05_ultimele_5, COUNT(*) OVER () AS meciuri_ultimele_10, COUNT(*) FILTER (WHERE home_goals + away_goals > 0) OVER () AS over05_ultimele_10 FROM ultimele ORDER BY nr;
 ```
 
-Comenzile următoare rămân de construit și validat: SQL-03 (ultimele 10 în deplasare și indicatori 5/10), SQL-04 (ultimele 5 generale), SQL-05 (H2H), SQL-06 (H2H din anul curent), SQL-07 (statistici Over 0.5) și SQL-08 (controlul calității datelor). Nu le considerăm validate până la testarea rezultatelor.
+Comenzile următoare rămân de construit și validat: SQL-04 (ultimele 5 generale), SQL-05 (H2H), SQL-06 (H2H din anul curent), SQL-07 (statistici Over 0.5) și SQL-08 (controlul calității datelor). Nu le considerăm validate până la testarea rezultatelor.
 
 ### 4.7. Verificări de integritate deja executate
 
