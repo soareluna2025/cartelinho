@@ -604,7 +604,58 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 17–30. Partide în așteptare
+### 17. Dijon – Sochaux
+
+**ID-uri:** Dijon 89; Sochaux 115  
+**Eșantion:** 5 meciuri acasă pentru Dijon și 5 meciuri în deplasare pentru Sochaux.
+
+| Indicator | Dijon (acasă) | Sochaux (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 9 | 4 |
+| Goluri primite | 8 | 8 |
+| Meciuri cu gol marcat | 5 | 3 |
+| Meciuri fără gol marcat | 0 | 2 |
+| Meciuri cu gol primit | 4 | 5 |
+| Meciuri fără gol primit | 1 | 0 |
+| Media golurilor marcate | 1,80 | 0,80 |
+| Media golurilor primite | 1,60 | 1,60 |
+
+**Scorurile verificate – Dijon acasă** (de la cel mai recent):
+1. 1–2 — 13.11.2026
+2. 1–0 — 06.11.2026
+3. 1–2 — 24.10.2026
+4. 4–2 — 12.10.2026
+5. 2–2 — 02.10.2026
+
+**Scorurile verificate – Sochaux în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 0–1 — 06.11.2026
+2. 0–2 — 02.11.2026
+3. 2–3 — 17.10.2026
+4. 1–1 — 18.09.2026
+5. 1–1 — 04.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Dijon 9 goluri marcate și 8 primite; Sochaux 4 marcate și 8 primite.
+
+**Observație statistică:** Dijon a marcat în toate cele 5 meciuri de acasă. Sochaux a primit gol în toate cele 5 deplasări, dar a marcat doar în 3/5. Indicatorii sunt favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 18–30. Partide în așteptare
+
+18. MC Alger – Zamalek SC  
+19. Bayern München – SC Paderborn 07  
+20. Pisa – Sampdoria  
+21. Wycombe – Milton Keynes Dons  
+22. Bologna – AS Roma  
+23. Toulouse – Paris Saint-Germain  
+24. Sporting CP – Maritimo  
+25. Olimpia – Club Sp. San Lorenzo  
+26. Universitario – Sport Huancayo  
+27. JEF United Chiba – Kashima  
+28. Urawa – Nagoya Grampus  
+29. FC Anyang – Gwangju FC  
+30. Persijap – Arema FC
 
 17. Dijon – Sochaux  
 18. MC Alger – Zamalek SC  
