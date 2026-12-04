@@ -1085,154 +1085,43 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 30. Partidă în așteptare
+### 30. Persijap – Arema FC
 
-20. Pisa – Sampdoria  
-21. Wycombe – Milton Keynes Dons  
-22. Bologna – AS Roma  
-23. Toulouse – Paris Saint-Germain  
-24. Sporting CP – Maritimo  
-25. Olimpia – Club Sp. San Lorenzo  
-26. Universitario – Sport Huancayo  
-27. JEF United Chiba – Kashima  
-28. Urawa – Nagoya Grampus  
-29. FC Anyang – Gwangju FC  
-30. Persijap – Arema FC
+**ID-uri:** Persijap 11132; Arema FC 2438  
+**Eșantion:** 5 meciuri acasă pentru Persijap și 5 meciuri în deplasare pentru Arema FC.
 
-19. Bayern München – SC Paderborn 07  
-20. Pisa – Sampdoria  
-21. Wycombe – Milton Keynes Dons  
-22. Bologna – AS Roma  
-23. Toulouse – Paris Saint-Germain  
-24. Sporting CP – Maritimo  
-25. Olimpia – Club Sp. San Lorenzo  
-26. Universitario – Sport Huancayo  
-27. JEF United Chiba – Kashima  
-28. Urawa – Nagoya Grampus  
-29. FC Anyang – Gwangju FC  
-30. Persijap – Arema FC
+| Indicator | Persijap (acasă) | Arema FC (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 5 | 9 |
+| Goluri primite | 11 | 11 |
+| Meciuri cu gol marcat | 4 | 4 |
+| Meciuri fără gol marcat | 1 | 1 |
+| Meciuri cu gol primit | 5 | 3 |
+| Meciuri fără gol primit | 0 | 2 |
+| Media golurilor marcate | 1,00 | 1,80 |
+| Media golurilor primite | 2,20 | 2,20 |
 
-18. MC Alger – Zamalek SC  
-19. Bayern München – SC Paderborn 07  
-20. Pisa – Sampdoria  
-21. Wycombe – Milton Keynes Dons  
-22. Bologna – AS Roma  
-23. Toulouse – Paris Saint-Germain  
-24. Sporting CP – Maritimo  
-25. Olimpia – Club Sp. San Lorenzo  
-26. Universitario – Sport Huancayo  
-27. JEF United Chiba – Kashima  
-28. Urawa – Nagoya Grampus  
-29. FC Anyang – Gwangju FC  
-30. Persijap – Arema FC
+**Scorurile verificate – Persijap acasă** (de la cel mai recent):
+1. 2–5 — 01.12.2026
+2. 1–2 — 07.11.2026
+3. 1–1 — 24.10.2026
+4. 0–1 — 16.10.2026
+5. 1–2 — 20.09.2026
 
-17. Dijon – Sochaux  
-18. MC Alger – Zamalek SC  
-19. Bayern München – SC Paderborn 07  
-20. Pisa – Sampdoria  
-21. Wycombe – Milton Keynes Dons  
-22. Bologna – AS Roma  
-23. Toulouse – Paris Saint-Germain  
-24. Sporting CP – Maritimo  
-25. Olimpia – Club Sp. San Lorenzo  
-26. Universitario – Sport Huancayo  
-27. JEF United Chiba – Kashima  
-28. Urawa – Nagoya Grampus  
-29. FC Anyang – Gwangju FC  
-30. Persijap – Arema FC
+**Scorurile verificate – Arema FC în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 3–0 — 20.11.2026
+2. 0–3 — 06.11.2026
+3. 4–0 — 03.11.2026
+4. 1–5 — 21.10.2026
+5. 1–3 — 17.10.2026
 
-16. Annecy – Laval  
-17. Dijon – Sochaux  
-18. MC Alger – Zamalek SC  
-19. Bayern München – SC Paderborn 07  
-20. Pisa – Sampdoria  
-21. Wycombe – Milton Keynes Dons  
-22. Bologna – AS Roma  
-23. Toulouse – Paris Saint-Germain  
-24. Sporting CP – Maritimo  
-25. Olimpia – Club Sp. San Lorenzo  
-26. Universitario – Sport Huancayo  
-27. JEF United Chiba – Kashima  
-28. Urawa – Nagoya Grampus  
-29. FC Anyang – Gwangju FC  
-30. Persijap – Arema FC
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Persijap 5 goluri marcate și 11 primite; Arema FC 9 marcate și 11 primite.
 
-15. Liège – Lokeren-Temse  
-16. Annecy – Laval  
-17. Dijon – Sochaux  
-18. MC Alger – Zamalek SC  
-19. Bayern München – SC Paderborn 07  
-20. Pisa – Sampdoria  
-21. Wycombe – Milton Keynes Dons  
-22. Bologna – AS Roma  
-23. Toulouse – Paris Saint-Germain  
-24. Sporting CP – Maritimo  
-25. Olimpia – Club Sp. San Lorenzo  
-26. Universitario – Sport Huancayo  
-27. JEF United Chiba – Kashima  
-28. Urawa – Nagoya Grampus  
-29. FC Anyang – Gwangju FC  
-30. Persijap – Arema FC
+**Observație statistică:** Persijap a marcat în 4/5 meciuri de acasă și a primit gol în toate cele 5. Arema FC a marcat în 4/5 deplasări. Indicatorii sunt favorabili pentru minimum un gol în meci, fără garanție.
 
-14. Telstar – Groningen  
-15. Liège – Lokeren-Temse  
-16. Annecy – Laval  
-17. Dijon – Sochaux  
-18. MC Alger – Zamalek SC  
-19. Bayern München – SC Paderborn 07  
-20. Pisa – Sampdoria  
-21. Wycombe – Milton Keynes Dons  
-22. Bologna – AS Roma  
-23. Toulouse – Paris Saint-Germain  
-24. Sporting CP – Maritimo  
-25. Olimpia – Club Sp. San Lorenzo  
-26. Universitario – Sport Huancayo  
-27. JEF United Chiba – Kashima  
-28. Urawa – Nagoya Grampus  
-29. FC Anyang – Gwangju FC  
-30. Persijap – Arema FC
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-13. Waalwijk – Jong AZ  
-14. Telstar – Groningen  
-15. Liège – Lokeren-Temse  
-16. Annecy – Laval  
-17. Dijon – Sochaux  
-18. MC Alger – Zamalek SC  
-19. Bayern München – SC Paderborn 07  
-20. Pisa – Sampdoria  
-21. Wycombe – Milton Keynes Dons  
-22. Bologna – AS Roma  
-23. Toulouse – Paris Saint-Germain  
-24. Sporting CP – Maritimo  
-25. Olimpia – Club Sp. San Lorenzo  
-26. Universitario – Sport Huancayo  
-27. JEF United Chiba – Kashima  
-28. Urawa – Nagoya Grampus  
-29. FC Anyang – Gwangju FC  
-30. Persijap – Arema FC
+## Stadiu final al selecției
 
-6. Al Shahaniya – Al-Gharafa  
-7. Pardubice – Slavia Praha  
-8. Arminia Bielefeld – Dynamo Dresden  
-9. Molde – Viking  
-10. Helmond Sport – Jong Utrecht  
-11. MVV – Dordrecht  
-12. FC OSS – Almere City FC  
-13. Waalwijk – Jong AZ  
-14. Telstar – Groningen  
-15. Liège – Lokeren-Temse  
-16. Annecy – Laval  
-17. Dijon – Sochaux  
-18. MC Alger – Zamalek SC  
-19. Bayern München – SC Paderborn 07  
-20. Pisa – Sampdoria  
-21. Wycombe – Milton Keynes Dons  
-22. Bologna – AS Roma  
-23. Toulouse – Paris Saint-Germain  
-24. Sporting CP – Maritimo  
-25. Olimpia – Club Sp. San Lorenzo  
-26. Universitario – Sport Huancayo  
-27. JEF United Chiba – Kashima  
-28. Urawa – Nagoya Grampus  
-29. FC Anyang – Gwangju FC  
-30. Persijap – Arema FC
+Toate cele 30 de partide au fost analizate pe baza ultimelor 5 meciuri acasă ale gazdei și ultimelor 5 deplasări ale oaspeților. Pentru fiecare partidă au fost verificate 10 scoruri individuale.
