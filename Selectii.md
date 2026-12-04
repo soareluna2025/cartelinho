@@ -974,7 +974,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 27–30. Partide în așteptare
+### 27. JEF United Chiba – Kashima
+
+**ID-uri:** JEF United Chiba 301; Kashima 290  
+**Eșantion:** 5 meciuri acasă pentru JEF United Chiba și 5 meciuri în deplasare pentru Kashima.
+
+| Indicator | JEF United Chiba (acasă) | Kashima (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 6 | 6 |
+| Goluri primite | 3 | 7 |
+| Meciuri cu gol marcat | 4 | 3 |
+| Meciuri fără gol marcat | 1 | 2 |
+| Meciuri cu gol primit | 2 | 4 |
+| Meciuri fără gol primit | 3 | 1 |
+| Media golurilor marcate | 1,20 | 1,20 |
+| Media golurilor primite | 0,60 | 1,40 |
+
+**Scorurile verificate – JEF United Chiba acasă** (de la cel mai recent):
+1. 1–2 — 25.11.2026
+2. 1–0 — 08.11.2026
+3. 3–0 — 01.11.2026
+4. 0–0 — 17.10.2026
+5. 1–1 — 11.10.2026
+
+**Scorurile verificate – Kashima în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 1–1 — 02.12.2026
+2. 3–2 — 11.11.2026
+3. 0–2 — 07.11.2026
+4. 0–0 — 04.11.2026
+5. 2–2 — 21.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: JEF United Chiba 6 goluri marcate și 3 primite; Kashima 6 marcate și 7 primite.
+
+**Observație statistică:** JEF United Chiba a marcat în 4/5 meciuri de acasă, iar Kashima în 3/5 deplasări. Kashima a primit gol în 4/5 deplasări. Indicatorii sunt favorabili pentru minimum un gol în meci, dar există un risc mai ridicat decât în partidele în care una dintre echipe a marcat în toate cele cinci jocuri.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 28–30. Partide în așteptare
 
 20. Pisa – Sampdoria  
 21. Wycombe – Milton Keynes Dons  
