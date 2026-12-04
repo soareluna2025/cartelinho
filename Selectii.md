@@ -308,7 +308,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 9–30. Partide în așteptare
+### 9. Molde – Viking
+
+**ID-uri:** Molde 329; Viking 759  
+**Eșantion:** 5 meciuri acasă pentru Molde și 5 meciuri în deplasare pentru Viking.
+
+| Indicator | Molde (acasă) | Viking (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 20 | 7 |
+| Goluri primite | 7 | 11 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 4 | 4 |
+| Meciuri fără gol primit | 1 | 1 |
+| Media golurilor marcate | 4,00 | 1,40 |
+| Media golurilor primite | 1,40 | 2,20 |
+
+**Scorurile verificate – Molde acasă** (de la cel mai recent):
+1. 2–4 — 20.11.2026
+2. 4–1 — 28.10.2026
+3. 5–1 — 25.10.2026
+4. 6–1 — 18.10.2026
+5. 3–0 — 04.10.2026
+
+**Scorurile verificate – Viking în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 0–2 — 25.11.2026
+2. 2–3 — 21.11.2026
+3. 2–3 — 30.10.2026
+4. 1–3 — 21.10.2026
+5. 2–0 — 09.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Molde 20 goluri marcate și 7 primite; Viking 7 marcate și 11 primite.
+
+**Observație statistică:** Molde a marcat în toate cele 5 meciuri de acasă, cu media ridicată de 4,00 goluri. Viking a marcat în 4/5 deplasări și a primit gol în 4/5. Indicatorii susțin puternic selecția de minimum un gol în meci, fără a garanta rezultatul.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 10–30. Partide în așteptare
 
 6. Al Shahaniya – Al-Gharafa  
 7. Pardubice – Slavia Praha  
