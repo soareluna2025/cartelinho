@@ -271,7 +271,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 8–30. Partide în așteptare
+### 8. Arminia Bielefeld – Dynamo Dresden
+
+**ID-uri:** Arminia Bielefeld 188; Dynamo Dresden 183  
+**Eșantion:** 5 meciuri acasă pentru Arminia Bielefeld și 5 meciuri în deplasare pentru Dynamo Dresden.
+
+| Indicator | Arminia Bielefeld (acasă) | Dynamo Dresden (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 10 | 5 |
+| Goluri primite | 7 | 10 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 5 | 5 |
+| Meciuri fără gol primit | 0 | 0 |
+| Media golurilor marcate | 2,00 | 1,00 |
+| Media golurilor primite | 1,40 | 2,00 |
+
+**Scorurile verificate – Arminia Bielefeld acasă** (de la cel mai recent):
+1. 1–2 — 20.11.2026
+2. 2–1 — 12.11.2026
+3. 3–1 — 30.10.2026
+4. 2–1 — 18.10.2026
+5. 2–2 — 03.10.2026
+
+**Scorurile verificate – Dynamo Dresden în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 1–2 — 01.12.2026
+2. 2–2 — 22.11.2026
+3. 1–2 — 01.11.2026
+4. 0–3 — 25.10.2026
+5. 1–1 — 10.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Arminia Bielefeld 10 goluri marcate și 7 primite; Dynamo Dresden 5 marcate și 10 primite.
+
+**Observație statistică:** Arminia Bielefeld a marcat în toate cele 5 meciuri de acasă, iar Dynamo Dresden a marcat în 4/5 deplasări. Ambele echipe au primit gol în toate cele 5 meciuri analizate pe terenul relevant. Indicatorii sunt favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 9–30. Partide în așteptare
 
 6. Al Shahaniya – Al-Gharafa  
 7. Pardubice – Slavia Praha  
