@@ -35,7 +35,7 @@ Acest document stabilește regulile de colaborare și de lucru în repository-ul
 ## 3. Limitele repository-ului
 
 - Spațiul nostru de lucru este repository-ul `soareluna2025/cartelinho`.
-- Nu lucrez în alte repository-uri și nu ating alte proiecte.
+- Nu modific alte repository-uri. Pot deschide și citi un alt repository numai după confirmarea ta clară și explicită, primită înainte de acces, și strict în limitele confirmării.
 - În Cartelinho pot face autonom modificările interne necesare în limitele permisiunii generale de la secțiunea 1.
 - Înainte de o schimbare, verific ce există deja, păstrez datele utile și evit suprascrierea sau duplicarea inutilă.
 - Nu extind permisiunea asupra altor repository-uri: orice alt repository poate fi deschis/citit numai după confirmarea ta clară și explicită, iar modificarea lui nu este permisă.
