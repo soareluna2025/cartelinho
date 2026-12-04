@@ -863,7 +863,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 24–30. Partide în așteptare
+### 24. Sporting CP – Maritimo
+
+**ID-uri:** Sporting CP 228; Maritimo 214  
+**Eșantion:** 5 meciuri acasă pentru Sporting CP și 5 meciuri în deplasare pentru Maritimo.
+
+| Indicator | Sporting CP (acasă) | Maritimo (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 10 | 5 |
+| Goluri primite | 5 | 12 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 3 | 5 |
+| Meciuri fără gol primit | 2 | 0 |
+| Media golurilor marcate | 2,00 | 1,00 |
+| Media golurilor primite | 1,00 | 2,40 |
+
+**Scorurile verificate – Sporting CP acasă** (de la cel mai recent):
+1. 2–2 — 25.11.2026
+2. 4–0 — 21.11.2026
+3. 1–0 — 07.11.2026
+4. 2–1 — 27.10.2026
+5. 1–2 — 25.10.2026
+
+**Scorurile verificate – Maritimo în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 1–2 — 27.10.2026
+2. 0–5 — 23.10.2026
+3. 2–1 — 18.10.2026
+4. 1–1 — 19.09.2026
+5. 1–3 — 14.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Sporting CP 10 goluri marcate și 5 primite; Maritimo 5 marcate și 12 primite.
+
+**Observație statistică:** Sporting CP a marcat în toate cele 5 meciuri de acasă. Maritimo a primit gol în toate cele 5 deplasări și a marcat în 4/5. Indicatorii sunt foarte favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 25–30. Partide în așteptare
 
 20. Pisa – Sampdoria  
 21. Wycombe – Milton Keynes Dons  
