@@ -641,7 +641,57 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 18–30. Partide în așteptare
+### 18. MC Alger – Zamalek SC
+
+**ID-uri:** MC Alger 906; Zamalek SC 1040  
+**Eșantion:** 5 meciuri acasă pentru MC Alger și 5 meciuri în deplasare pentru Zamalek SC.
+
+| Indicator | MC Alger (acasă) | Zamalek SC (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 8 | 5 |
+| Goluri primite | 1 | 2 |
+| Meciuri cu gol marcat | 4 | 4 |
+| Meciuri fără gol marcat | 1 | 1 |
+| Meciuri cu gol primit | 1 | 2 |
+| Meciuri fără gol primit | 4 | 3 |
+| Media golurilor marcate | 1,60 | 1,00 |
+| Media golurilor primite | 0,20 | 0,40 |
+
+**Scorurile verificate – MC Alger acasă** (de la cel mai recent):
+1. 0–1 — 19.11.2026
+2. 2–0 — 04.11.2026
+3. 2–0 — 31.10.2026
+4. 3–0 — 23.10.2026
+5. 1–0 — 09.10.2026
+
+**Scorurile verificate – Zamalek SC în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 2–1 — 23.11.2026
+2. 0–1 — 02.11.2026
+3. 1–0 — 20.10.2026
+4. 1–0 — 16.10.2026
+5. 1–0 — 16.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: MC Alger 8 goluri marcate și 1 primit; Zamalek SC 5 marcate și 2 primite.
+
+**Observație statistică:** Ambele echipe au marcat în 4/5 partide analizate. Defensivele sunt solide: MC Alger a primit un singur gol în cele 5 meciuri de acasă, iar Zamalek SC a primit două în deplasare. Indicatorii sunt favorabili pentru minimum un gol în meci, dar există risc de partidă cu puține goluri.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 19–30. Partide în așteptare
+
+19. Bayern München – SC Paderborn 07  
+20. Pisa – Sampdoria  
+21. Wycombe – Milton Keynes Dons  
+22. Bologna – AS Roma  
+23. Toulouse – Paris Saint-Germain  
+24. Sporting CP – Maritimo  
+25. Olimpia – Club Sp. San Lorenzo  
+26. Universitario – Sport Huancayo  
+27. JEF United Chiba – Kashima  
+28. Urawa – Nagoya Grampus  
+29. FC Anyang – Gwangju FC  
+30. Persijap – Arema FC
 
 18. MC Alger – Zamalek SC  
 19. Bayern München – SC Paderborn 07  
