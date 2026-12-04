@@ -150,9 +150,11 @@ Ordinea operațională și responsabilitatea fiecărui document:
 1. `WORKFLOW_ANALIZA.md` — pașii de lucru pentru orice volum de evenimente.
 2. `REGULAMENT_SELECTII.md` — criteriile statistice, interpretarea și verdictul.
 3. `TEMPLATE_ANALIZA.md` — formatul standard al fișei de meci și al lotului.
-4. `Selectii.md` — registrul concret al evenimentelor analizate pentru ziua/lotul respectiv.
-5. `FINALE` — numai selecțiile aprobate pentru lista operațională.
-6. `coduri/` — interogări SQL reutilizabile, read-only: identificare ID-uri, filtrul 5+5, forma generală pe ultimele 5, verificarea extinsă 10+10 și H2H.
+4. `Selectii.md` — registrul activ al analizelor pentru ziua/lotul curent.
+5. `FINALE.md` — lista activă a selecțiilor aprobate explicit de utilizator.
+6. `docs/index.html` — interfața de lucru cu buton de copiere și acces la curățarea confirmată.
+7. `docs/CONFIGURARE.md` — instrucțiuni pentru publicarea interfeței prin GitHub Pages.
+8. `coduri/` — interogări SQL reutilizabile, read-only: identificare ID-uri, filtrul 5+5, forma generală pe ultimele 5, verificarea extinsă 10+10 și H2H.
 
 La primirea unei liste, urmez `WORKFLOW_ANALIZA.md` și completez structura din `TEMPLATE_ANALIZA.md`. Niciun eveniment primit nu trebuie pierdut din registru; fiecare trebuie să aibă un stadiu și, dacă nu este analizat sau selectat, un motiv.
 
