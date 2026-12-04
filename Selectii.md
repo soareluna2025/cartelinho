@@ -345,7 +345,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 10–30. Partide în așteptare
+### 10. Helmond Sport – Jong Utrecht
+
+**ID-uri:** Helmond Sport 424; Jong Utrecht 428  
+**Eșantion:** 5 meciuri acasă pentru Helmond Sport și 5 meciuri în deplasare pentru Jong Utrecht.
+
+| Indicator | Helmond Sport (acasă) | Jong Utrecht (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 13 | 9 |
+| Goluri primite | 12 | 14 |
+| Meciuri cu gol marcat | 4 | 5 |
+| Meciuri fără gol marcat | 1 | 0 |
+| Meciuri cu gol primit | 5 | 5 |
+| Meciuri fără gol primit | 0 | 0 |
+| Media golurilor marcate | 2,60 | 1,80 |
+| Media golurilor primite | 2,40 | 2,80 |
+
+**Scorurile verificate – Helmond Sport acasă** (de la cel mai recent):
+1. 5–1 — 20.11.2026
+2. 2–3 — 06.11.2026
+3. 3–2 — 30.10.2026
+4. 3–4 — 27.10.2026
+5. 0–2 — 16.10.2026
+
+**Scorurile verificate – Jong Utrecht în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 2–3 — 23.11.2026
+2. 1–1 — 07.11.2026
+3. 2–6 — 23.10.2026
+4. 1–2 — 09.10.2026
+5. 3–2 — 11.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Helmond Sport 13 goluri marcate și 12 primite; Jong Utrecht 9 marcate și 14 primite.
+
+**Observație statistică:** Helmond Sport a marcat în 4/5 meciuri de acasă, iar Jong Utrecht în toate cele 5 deplasări. Ambele echipe au primit gol în toate cele 5 partide analizate pe terenul relevant. Indicatorii sunt foarte favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 11–30. Partide în așteptare
 
 6. Al Shahaniya – Al-Gharafa  
 7. Pardubice – Slavia Praha  
