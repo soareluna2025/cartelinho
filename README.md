@@ -278,7 +278,18 @@ WITH h2h AS (SELECT fixture_id, match_date, home_team_name, away_team_name, home
 
 Notă: pentru un alt an, actualizăm ambele limite ale intervalului. Procentul reprezintă frecvența empirică în H2H din acel an, nu probabilitatea predictivă a următorului meci. Dacă nu există confruntări eligibile, interogarea returnează zero rânduri.
 
-Comenzile următoare rămân de construit și validat: SQL-07 (statistici Over 0.5) și SQL-08 (controlul calității datelor). Nu le considerăm validate până la testarea rezultatelor.
+Comanda următoare rămasă de construit și validat: SQL-08 (controlul calității datelor). Nu o considerăm validată până la testarea rezultatelor.
+
+
+
+**SQL-07 — Statistici Over 0.5 în ultimele 10 meciuri generale**  
+Stare: testată cu Barcelona (ID `529`). Rezultatul verificat: 10 meciuri, 10 Over 0.5, 0 rezultate 0-0, frecvență 100,00%, media golurilor totale 4,80, media golurilor marcate de echipă 3,30 și media golurilor primite 1,50. Interogarea folosește ultimele 10 meciuri eligibile indiferent de teren și returnează un singur rând cu indicatorii calculați. Înlocuim ID-ul cu ID-ul confirmat al echipei analizate.
+
+```sql
+WITH ultimele AS (SELECT fixture_id, home_team_id, home_goals, away_goals FROM public.fixtures_history WHERE (home_team_id = 529 OR away_team_id = 529) AND status_short IN ('FT','PEN') AND home_goals IS NOT NULL AND away_goals IS NOT NULL ORDER BY match_date DESC, fixture_id DESC LIMIT 10) SELECT COUNT(*) AS total_meciuri, COUNT(*) FILTER (WHERE home_goals + away_goals > 0) AS over05, COUNT(*) FILTER (WHERE home_goals + away_goals = 0) AS egaluri_00, ROUND(100.0 * COUNT(*) FILTER (WHERE home_goals + away_goals > 0) / NULLIF(COUNT(*),0),2) AS procent_over05, ROUND(AVG(home_goals + away_goals),2) AS media_goluri_totale, ROUND(AVG(CASE WHEN home_team_id = 529 THEN home_goals ELSE away_goals END),2) AS media_goluri_marcate, ROUND(AVG(CASE WHEN home_team_id = 529 THEN away_goals ELSE home_goals END),2) AS media_goluri_primite FROM ultimele;
+```
+
+Notă: numitorul este numărul efectiv de meciuri eligibile, până la maximum 10. Dacă nu există meciuri eligibile, agregarea returnează total 0, iar procentul rămâne NULL. Frecvența istorică și mediile descriptive nu sunt probabilități predictive. Pentru comparație corectă, folosim aceeași definiție FT/PEN și excludem rezultatele administrative AWD.
 
 ### 4.7. Verificări de integritate deja executate
 
