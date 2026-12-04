@@ -488,3 +488,58 @@ Comanda a fost oferită, dar nu a fost executată înainte de oprirea sesiunii. 
 
 ## Reguli de acuratețe documentară
 SQL-34 a eșuat; SQL-37 a produs o numărătoare nevalidă pentru programul viitor; SQL-45 nu a fost executată. Pentru comenzile SQL-09–SQL-24 și SQL-26–SQL-35, această completare păstrează scopul și constatările validate, dar nu inventează codul integral când acesta nu a putut fi recuperat exact. Nicio modificare nu a fost făcută în PostgreSQL, VPS sau aplicație în timpul sincronizării.
+
+## 8. Procedura obligatorie: „VERIFICĂ FINALE”
+
+Când utilizatorul spune **„verifică FINALE”**, aplicăm automat procedura de mai jos. Nu oferim o verificare superficială bazată doar pe programul meciurilor sau pe o singură pagină de rezultate.
+
+### 8.1. Lista de verificat
+1. Citim lista activă completă din `FINALE.md` și numărăm toate selecțiile. Verificăm fiecare meci, fără omisiuni.
+2. Păstrăm exact perechea de echipe, competiția și data din FINALE; verificăm să nu confundăm echipele similare, rezervele sau alte competiții.
+3. Convertim toate orele la fusul orar local al utilizatorului (implicit Germania: Europe/Berlin, CET/CEST) și precizăm explicit fusul orar și momentul verificării.
+4. Pentru fiecare partidă căutăm separat statutul cel mai recent: FT, LIVE (cu scor și minut/perioadă), NS/programat, amânat, suspendat, abandonat sau neconfirmat.
+
+### 8.2. Surse de verificare și ordinea de consultare
+Folosim mai multe surse, nu ne bazăm exclusiv pe rezultatele motorului de căutare sau pe o singură aplicație. Ordinea practică de consultare:
+
+**Surse principale pentru scoruri live și status**
+- [Sofascore](https://www.sofascore.com/) — scor live, minut, perioadă, evenimente și status.
+- [Flashscore](https://www.flashscore.com/) — scoruri live, status, program și rezultate finale.
+- [FotMob](https://www.fotmob.com/) — minut, scor, cronologie și informații despre meci.
+- [LiveScore](https://www.livescore.com/) — scoruri live și program.
+- [ESPN Soccer](https://www.espn.com/soccer/) — rezultate, program și confirmări suplimentare, în special pentru competițiile acoperite.
+
+**Surse secundare pentru confirmare și context**
+- [Soccerway](https://int.soccerway.com/) — program, rezultate și identificarea competiției.
+- [WorldFootball.net](https://www.worldfootball.net/) — rezultate și arhivă de meciuri.
+- [Sky Sports Football](https://www.skysports.com/football) și [BBC Sport Football](https://www.bbc.com/sport/football) — confirmări editoriale pentru competițiile acoperite.
+- Site-ul oficial al ligii, federației sau clubului — prioritar pentru amânări, suspendări, abandonuri, sancțiuni și rezultat oficial.
+- [Google Search](https://www.google.com/) — numai ca instrument de descoperire rapidă a paginilor relevante, nu ca dovadă unică a scorului sau statusului.
+
+Pentru meciurile din competiții mai puțin acoperite de sursele globale, căutăm și site-ul oficial al competiției/federației și surse sportive locale credibile. Nu presupunem că toate platformele acoperă în timp real fiecare ligă.
+
+### 8.3. Confirmare încrucișată și prospețimea informației
+- Pentru un status LIVE sau FT căutăm, pe cât posibil, confirmare în cel puțin două surse independente.
+- Verificăm data și ora actualizării. O pagină indexată, un rezultat de căutare sau un scor fără minut/oră nu este automat o informație actuală.
+- Preferăm pagina evenimentului propriu-zis, nu doar lista generală de meciuri.
+- Dacă sursele diferă, căutăm încă o sursă și verificăm cronologia. Nu alegem arbitrar scorul care pare mai plauzibil.
+- Pentru FT, verificăm că meciul este marcat explicit ca încheiat și că scorul final corespunde; dacă există prelungiri sau lovituri de departajare, distingem scorul după 90 de minute de rezultatul după AET/PEN, după regulile competiției.
+- Pentru LIVE, indicăm scorul, minutul și perioada exact așa cum apar în sursă. Dacă minutul nu este disponibil sau actualizarea este întârziată, declarăm acest lucru.
+- Pentru NS, confirmăm ora programată și faptul că nu a început încă la momentul verificării. Un program afișat nu dovedește că partida este încă NS dacă ora de start a trecut.
+- Dacă nu putem obține confirmare suficient de recentă, folosim eticheta **NECONFIRMAT / DE REVERIFICAT**. Nu transformăm o captură mai veche în status actual.
+- Nu inventăm scoruri, minute, ore, fusuri orare sau rezultate. Nu declarăm un meci FT doar fiindcă ora programată a trecut.
+
+### 8.4. Formatul obligatoriu al răspunsului
+Răspunsul se prezintă direct în conversație, clar și cronologic, în secțiuni distincte:
+1. **Meciuri terminate (FT)** — fiecare cu scor final.
+2. **Meciuri LIVE** — fiecare cu scor, minut/perioadă și ora ultimei confirmări.
+3. **Urmează să înceapă (NS/programate)** — fiecare cu ora locală a utilizatorului.
+4. **Neconfirmate / amânate / suspendate / abandonate** — separat, cu explicația incertitudinii sau a statusului special.
+
+La început precizăm **data, ora locală și fusul orar al verificării**. La final oferim o reconciliere: numărul total din FINALE = FT + LIVE + NS + alte statusuri/neconfirmate. Niciun meci nu rămâne ascuns sau omis; dacă nu poate fi încadrat, apare explicit la neconfirmate.
+
+Atașăm citări/linkuri pentru afirmațiile despre scoruri și statusuri, astfel încât utilizatorul să poată verifica sursele. Nu prezentăm sursele consultate ca și cum toate ar fi confirmat fiecare meci; indicăm doar sursele care susțin informația respectivă.
+
+### 8.5. Principiul de calitate
+Prioritatea este **acuratețea și actualitatea, nu viteza răspunsului**. Verificăm în profunzime fiecare selecție și comunicăm deschis orice limită a datelor. Este preferabil să scriem „neconfirmat” decât să prezentăm o informație veche, contradictorie sau presupusă ca fiind actuală. Această procedură se aplică de fiecare dată când utilizatorul cere „verifică FINALE”.
+
