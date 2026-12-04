@@ -24,6 +24,18 @@ La primirea programului:
 
 **Regulă:** numărul de intrare trebuie să fie egal cu totalul evenimentelor unice clasificate la final: analizate, în așteptare sau excluse cu motiv.
 
+### Etapa 0.5 — Controlul calității datelor
+
+Înainte de calcule, verificăm pentru fiecare eveniment și pentru fiecare sursă statistică:
+- identitatea exactă a echipelor, competiția, sezonul și `fixture_id`, acolo unde există;
+- data și ora meciului, fusul orar și statutul actualizat al evenimentului;
+- dacă meciurile istorice sunt încheiate și au scoruri confirmate;
+- data/ora ultimei actualizări a sursei și dacă informația era disponibilă înainte de start;
+- duplicate, scoruri lipsă, înregistrări contradictorii sau meciuri atribuite greșit;
+- numărul real de partide eligibile față de numărul solicitat.
+
+Atribuim calitatea datelor: **ridicată**, **medie**, **scăzută** sau **insuficientă**, cu motiv concret. Nu confundăm lipsa datelor cu un semnal sportiv negativ. Dacă o neconcordanță poate schimba concluzia, evenimentul rămâne în așteptare până la clarificare. Nu calculăm frecvențe pe date neverificate.
+
 ### Etapa 1 — Filtrul inițial standard: 5 + 5
 
 Pentru fiecare eveniment:
@@ -68,6 +80,18 @@ Verificăm, când există date fiabile și relevante:
 - diferențe între competiții sau niveluri de adversari.
 
 Acestea sunt completări, nu înlocuitori ai rezultatelor efective. Dacă lipsesc, nu penalizăm automat și nu inventăm valori.
+
+### Etapa 5.5 — Căutarea activă a argumentelor contra
+
+După indicatorii favorabili, facem o verificare separată, deliberată, pentru a găsi motive care pot contrazice selecția:
+- echipe fără gol marcat, în special serii recente și în eșantionul relevant;
+- scădere recentă a producției ofensive față de eșantionul extins;
+- adversar cu apărare solidă pe terenul relevant;
+- mai multe rezultate 0-0 sau scoruri cu puține goluri în forma recentă ori H2H;
+- absențe confirmate care afectează atacul sau schimbări tactice relevante;
+- diferențe mari între competiții, nivelul adversarilor sau datele provenite din surse diferite.
+
+Fiecare semnal trebuie legat de rezultate, date și eșantion. Îl clasificăm ca risc **major**, **moderat** sau **minor**, explicând efectul asupra verdictului. Nu îl transformăm automat într-un prag nou de eliminare.
 
 ### Etapa 6 — Sinteza fiecărui meci
 
@@ -123,7 +147,19 @@ Nu declarăm analiza celor 1.000 de evenimente completă până când registrul 
 - Nu folosim informații apărute după start pentru a justifica o evaluare pre-meci.
 - Dacă două surse se contrazic, semnalăm conflictul și nu alegem arbitrar varianta convenabilă.
 
-## 5. Formatul rezultatului
+## 5. Evaluarea retrospectivă după meci
+
+După ce evenimentul s-a încheiat:
+1. înregistrăm scorul final și statutul confirmat;
+2. stabilim rezultatul pieței: Over 0.5 câștigat (cel puțin un gol) sau pierdut (0-0);
+3. păstrăm separat verdictul, argumentele, riscurile și calitatea datelor din analiza pre-meci;
+4. comparăm ce s-a anticipat cu ce s-a întâmplat și notăm dacă riscul identificat s-a materializat;
+5. clasificăm abaterea, când este posibil: eroare de date, eșantion insuficient, semnal interpretat greșit, eveniment imprevizibil sau rezultat compatibil cu riscul deja notat;
+6. actualizăm centralizatorul de performanță fără să rescriem analiza inițială.
+
+Urmărim rezultatele pe verdict, calitatea datelor, competiție și perioadă. Raportăm întotdeauna numărul de selecții și numărul de rezultate disponibile. O rată observată nu este probabilitate predictivă și nu validează singură metodologia.
+
+## 6. Formatul rezultatului
 
 Pentru fiecare lot, raportăm:
 1. lista evenimentelor și ID-urile;
@@ -137,7 +173,7 @@ Pentru fiecare lot, raportăm:
 
 Folosește structura din `TEMPLATE_ANALIZA.md`.
 
-## 6. Documentele de referință
+## 7. Documentele de referință
 
 - `README.md` — limitele repository-ului și regulile de colaborare.
 - `WORKFLOW_ANALIZA.md` — ordinea operațională de lucru.
