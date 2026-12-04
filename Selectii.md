@@ -89,7 +89,7 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 ### 3. Al-Nassr – Al-Qadisiyah
 
 **ID-uri:** Al-Nassr 2939; Al-Qadisiyah FC 2933  
-**Statistici agregate primite:**
+**Eșantion:** 5 meciuri acasă pentru Al-Nassr și 5 meciuri în deplasare pentru Al-Qadisiyah.
 
 | Indicator | Al-Nassr (acasă) | Al-Qadisiyah (deplasare) |
 |---|---:|---:|
@@ -103,8 +103,25 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 | Media golurilor marcate | 2,80 | 3,60 |
 | Media golurilor primite | 1,00 | 0,40 |
 
-**Scoruri individuale:** de verificat.  
-**Stadiu:** Statistici agregate primite; verificarea scorurilor individuale este în așteptare.
+**Scorurile verificate – Al-Nassr acasă** (de la cel mai recent):
+1. 2–1 — 24.11.2026
+2. 5–3 — 29.10.2026
+3. 1–0 — 20.10.2026
+4. 3–1 — 12.10.2026
+5. 3–0 — 09.10.2026
+
+**Scorurile verificate – Al-Qadisiyah în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 5–1 — 24.11.2026
+2. 5–0 — 02.11.2026
+3. 6–0 — 29.10.2026
+4. 1–0 — 20.10.2026
+5. 1–1 — 12.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Scorurile individuale confirmă totalurile: Al-Nassr 14 goluri marcate și 5 primite; Al-Qadisiyah 18 marcate și 2 primite.
+
+**Observație statistică:** Ambele echipe au marcat în toate cele 5 meciuri analizate pe terenul relevant. Al-Nassr are media de 2,80 goluri marcate acasă, iar Al-Qadisiyah media de 3,60 în deplasare. Indicatorii susțin puternic selecția de minimum un gol în meci, fără a garanta rezultatul.
+
+**Stadiu:** Date agregate și scoruri individuale verificate.
 
 ### 4. Bali United – PSM Makassar
 
