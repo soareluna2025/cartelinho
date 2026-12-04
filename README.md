@@ -165,7 +165,7 @@ Pe lângă filtrele statistice existente, fiecare analiză aplică trei controal
 
 Aceste controale nu schimbă filtrul inițial 5+5, verificarea extinsă 10+10 sau regula H2H. Ele sporesc verificabilitatea și disciplina evaluării. Detaliile operaționale se găsesc în `WORKFLOW_ANALIZA.md`, `REGULAMENT_SELECTII.md` și `TEMPLATE_ANALIZA.md`.
 
-## 7. Reguli de actualizare a metodologiei
+## 8. Reguli de actualizare a metodologiei
 
 - Cartelinho este documentul de referință pentru modul nostru de lucru.
 - Pot corecta și reorganiza autonom documentele din acest repository în limitele permisiunii generale din secțiunea 1.
