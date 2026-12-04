@@ -230,13 +230,16 @@ Fiecare analiză aprofundată trebuie să includă:
 
 Formatul de completare este în `TEMPLATE_ANALIZA.md`.
 
-## 14. Selecția preliminară și lista finală
+## 14. Selecția preliminară, FINALE și ciclul zilei
 
-- `Selectii.md` păstrează lista de evenimente analizate, datele, verificările, observațiile, clasamentele și motivele pentru care un eveniment intră sau nu intră în selecția preliminară.
-- `FINALE` păstrează numai evenimentele aprobate pentru lista operațională a zilei.
-- Selecția preliminară nu este automat selecția finală.
-- Un rating sau un clasament nu aprobă automat un eveniment.
-- Nu eliminăm din documentarea lotului evenimentele care nu au intrat în FINALE; păstrăm motivul și stadiul lor.
+- `Selectii.md` este registrul activ al evenimentelor analizate pentru ziua/lotul curent: date, verificări, observații, clasamente, riscuri și motivele pentru care un eveniment este sau nu este recomandat.
+- `FINALE.md` conține exclusiv evenimentele pe care utilizatorul le-a aprobat explicit.
+- Selecția preliminară nu este automat selecția finală. Un rating, un clasament sau un verdict favorabil nu reprezintă aprobare.
+- Lista FINALE rămâne activă peste schimbarea datei și nu se arhivează, nu se copiază într-un alt fișier și nu se golește automat.
+- Când utilizatorul decide să înceapă o rundă nouă, acțiunea de curățare golește atât `FINALE.md`, cât și registrul activ `Selectii.md`, apoi le pregătește pentru data nouă.
+- Curățarea necesită confirmare explicită. Fără confirmare, datele active rămân intacte.
+- Nu se creează arhive zilnice. Regulile, metodologia, acest regulament, workflow-ul, template-ul și codurile reutilizabile rămân permanente.
+- Niciun meci nu intră în FINALE fără decizia utilizatorului.
 
 ## 15. Validare și controlul calității
 
