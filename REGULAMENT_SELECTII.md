@@ -1,6 +1,6 @@
 # REGULAMENTUL ANALIZEI EVENIMENTELOR — OVER 0.5 GOLURI
 
-**Versiune:** 2.0  
+**Versiune:** 2.1  
 **Scop:** evaluarea consecventă a evenimentelor pentru piața Over 0.5 goluri în meci.
 
 ## 1. Obiectiv și domeniu
@@ -32,6 +32,24 @@ Regulamentul se aplică fiecărui eveniment primit, indiferent dacă lista conț
 - statutul evenimentului.
 
 Dacă identitatea sau ID-urile nu pot fi confirmate, evenimentul rămâne „în așteptare — identificare”. Nu ghicim ID-uri pe baza unor nume asemănătoare. Verificăm echipele de rezerve, U21/U19, feminine și formațiile cu denumiri apropiate.
+
+## 3.1. Controlul calității și provenienței datelor
+
+Înainte de orice calcul, verificăm:
+- identitatea echipelor, competiția, sezonul și ID-urile evenimentului/echipelor, unde sunt disponibile;
+- statutul meciurilor istorice și existența scorurilor finale confirmate;
+- data/ora evenimentului și fusul orar;
+- data/ora actualizării sursei și disponibilitatea informației înainte de start;
+- duplicatele, valorile lipsă, scorurile contradictorii și asocierea corectă a echipelor;
+- numărul efectiv de meciuri eligibile și concordanța dintre scorurile individuale și totaluri.
+
+Fiecare analiză primește o apreciere a calității datelor:
+- **Ridicată:** identitatea, scorurile și contextul statistic esențial sunt confirmate și coerente.
+- **Medie:** există limitări minore, declarate, care nu schimbă material concluzia.
+- **Scăzută:** lipsesc date relevante sau există neconcordanțe care reduc încrederea.
+- **Insuficientă:** identitatea ori datele esențiale nu pot fi confirmate; nu formulăm verdict sportiv ferm.
+
+Lipsa unei statistici complementare nu este automat un argument contra echipei. Este o limitare a informației. Dacă două surse se contrazic, păstrăm conflictul vizibil și nu alegem arbitrar valoarea convenabilă. Nu folosim date publicate după start pentru justificarea evaluării pre-meci.
 
 ## 4. Etapa I — Filtrul inițial 5 + 5
 
@@ -136,6 +154,20 @@ Următoarele sunt semnale care impun atenție și explicație, nu eliminări aut
 
 Pentru fiecare risc precizăm datele concrete care îl susțin și efectul asupra concluziei. Nu transformăm un semnal izolat într-o regulă de eliminare neaprobată.
 
+### 9.1. Căutarea obligatorie a argumentelor contra
+
+Analiza nu se oprește după identificarea indicatorilor favorabili. Pentru fiecare eveniment verificăm explicit:
+- echipele nu au marcat în mai multe dintre ultimele meciuri relevante;
+- există o deteriorare a atacului în ultimele 5 față de ultimele 10;
+- adversarul primește rar gol pe terenul relevant;
+- apar serii recente de 0-0 sau tipare H2H repetate cu puține goluri;
+- există absențe ofensive confirmate ori schimbări tactice relevante;
+- indicatorii din surse/eșantioane diferite se contrazic.
+
+Pentru fiecare risc notăm: **semnalul**, **dovada concretă**, **eșantionul**, **severitatea (majoră/moderată/minoră)** și **impactul asupra verdictului**. Severitatea este o apreciere calitativă argumentată, nu un punctaj numeric.
+
+Aceste verificări nu introduc praguri automate noi și nu schimbă filtrul 5+5. Un risc izolat nu elimină automat un eveniment; verdictul rezultă din ansamblul datelor.
+
 ## 10. Verdictul standard
 
 Fiecare eveniment primește una dintre următoarele etichete:
@@ -218,6 +250,28 @@ Pentru a verifica eficiența metodologiei:
 - schimbăm metodologia numai după testare documentată.
 
 Rezultatul unui singur meci nu validează și nu infirmă singur o metodă.
+
+### 15.1. Registrul minim de evaluare post-meci
+
+Pentru fiecare eveniment analizat păstrăm două straturi separate:
+
+**A. Înregistrarea pre-meci, imuabilă după start**
+- data analizei și sursele folosite;
+- verdictul și ratingul comparativ, dacă există;
+- argumentele pro și riscurile identificate;
+- nivelul calității datelor;
+- orice estimare, etichetată corect și însoțită de metoda folosită.
+
+**B. Înregistrarea post-meci**
+- scorul final confirmat și statutul;
+- rezultatul pieței Over 0.5: câștigat/pierdut;
+- dacă riscul principal s-a materializat;
+- explicația diferenței dintre anticipare și rezultat, fără a rescrie raționamentul inițial;
+- eventuale probleme de date descoperite ulterior.
+
+Centralizatorul de performanță trebuie să raporteze cel puțin: numărul analizat, numărul cu rezultat confirmat, câștiguri, pierderi și rata observată Over 0.5. Separăm rezultatele după verdict, calitatea datelor, competiție și interval temporal numai când există eșantion suficient; afișăm întotdeauna numitorul.
+
+Nu combinăm selecțiile aprobate cu toate meciurile analizate fără să le distingem. Nu eliminăm retrospectiv selecțiile pierdute și nu modificăm verdictul inițial. Orice revizie metodologică primește o versiune și o dată de aplicare, astfel încât performanța vechii și noii metode să poată fi comparată corect.
 
 ## 16. Statutul documentului
 
