@@ -48,7 +48,7 @@ SELECT
     league_id,
     home_team_name,
     away_team_name,
-    home_goals || '-' || away_goals AS scor,
+    home_goals::text || '-' || away_goals::text AS scor,
     over_05,
     COUNT(*) OVER () AS total_h2h,
     SUM(over_05) OVER () AS h2h_cu_gol,
@@ -64,7 +64,7 @@ FROM h2h
 ORDER BY match_date DESC, fixture_id DESC;
 "
 
-CE RETURN EAZA
+CE RETURN EAZĂ
 - Fiecare confruntare directă eligibilă, în ordine cronologică inversă.
 - Scorul efectiv și anul confruntării.
 - Totalul H2H, numărul cu minimum un gol și numărul 0-0.
