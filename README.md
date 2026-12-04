@@ -342,3 +342,149 @@ Nu păstrăm registru separat de analiză, template separat, dashboard, pagini w
 - Regulile și metodologia din README rămân permanente.
 
 **Principiu final:** Cartelinho este un spațiu simplu, cu regulile într-un singur README și cu selecțiile aprobate într-un singur fișier FINALE. Analiza și lista zilei se prezintă direct în chat.
+
+
+# ACC, MPS ȘI AUDIT SQL-09–SQL-45
+Actualizare documentară: 4 decembrie 2026. Toate verificările SQL din această secțiune sunt read-only.
+
+## ACC — Analiza calendarului și a contextului
+ACC este obligatorie pentru ambele echipe. Se examinează ultimele 10 meciuri încheiate înaintea partidei-țintă (acasă și deplasare combinate înainte de ordonare), partida-țintă și până la 3 evenimente viitoare disponibile. Se raportează competiția, adversarul, terenul, data/ora și intervalul în zile dintre evenimente. Contextul include densitatea calendarului, recuperarea, deplasările, miza competițiilor, valoarea/profunzimea lotului, minutele jucătorilor, probabilitatea rotației, primul 11 probabil și tendințele antrenorului. Rotația se clasifică drept confirmată/probabilă/posibilă/necunoscută; nu este dedusă automat dintr-un meci important ulterior. Minutele indică încărcarea, dar nu demonstrează singure oboseala. Impactul se notează favorabil/neutru/nefavorabil/incert.
+
+Validarea statisticilor individuale pentru testul Barcelona (529) – Celta (538):
+- Barcelona: statistici individuale disponibile în 8/10 meciuri; lipsesc fixture-urile 1635702 și 1570413.
+- Celta: disponibile în 9/10; lipsește fixture-ul 1644376.
+- Verificările au confirmat asocierea ID-urilor jucătorilor cu echipele și loturile 2026 pentru cei 50 de jucători verificați.
+- Variațiile de nume/poziție se rezolvă prin agregare după `player_id`; înregistrările cu zero minute nu sunt apariții efective. Se păstrează separat totalul minutelor din ultimele 10 și minutele din ultimele 3 partide.
+Aceste verificări confirmă coerența internă a legăturilor inspectate, nu validitatea externă a fiecărei înregistrări.
+
+## MPS — Miza și presiunea clasamentului
+Pentru ambele echipe se verifică poziția, punctele, meciurile jucate, W/D/L, golurile marcate/primite, golaverajul și distanțele față de pozițiile relevante. Se analizează separat consecințele victoriei, egalului și înfrângerii. Miza poate produce inițiativă ofensivă sau prudență; nu garantează goluri. Nu se deduc praguri de retrogradare/calificare fără formatul competiției și program complet. Dacă programul viitor este incomplet, nu calculăm meciurile rămase ori punctele necesare pentru obiectivele de final de sezon. Absența unui rând din baza de date nu înseamnă absența meciului din competiție.
+
+## Biblioteca SQL-09–SQL-45: scop și rezultate validate
+- **SQL-09A/09B:** căutare după nume pentru descoperire, apoi verificarea meciului prin `fixture_id` și ID-urile ambelor echipe. Numele nu sunt identificatori suficienți.
+- **SQL-10:** validarea structurală a partidei și identificatorilor.
+- **SQL-11:** extragerea clasamentului curent; selectarea unui rând per echipă trebuie să țină cont de grupul/instantaneul corect.
+- **SQL-12:** compararea `fixtures` cu `fixtures_history`; s-a confirmat că meciuri încheiate pot rămâne NS în `fixtures`. Pentru rezultate încheiate, `fixtures_history` este sursa de referință.
+- **SQL-13 (ACC):** validată pentru Barcelona–Celta. Combină meciurile anterioare acasă/deplasare înainte de a selecta ultimele 10 per echipă, include ținta și până la 3 evenimente viitoare, calculează intervalele în zile și atașează competiția din `leagues`. Testul fixture 1570476 a returnat 24 rânduri: 10 anterioare + ținta + un eveniment viitor pentru fiecare echipă. Prima partidă din fereastră nu are interval calculabil față de predecesorul aflat în afara ferestrei. Codul integral nu a putut fi recuperat textual aici și nu este reconstruit ca și cum ar fi original.
+- **SQL-14–SQL-24:** validare tehnică a structurii statisticilor jucătorilor, acoperirii pe meci, minutelor, variațiilor de nume/poziție, asocierii echipă–meci și apartenenței la lot. Rezultatele și limitările ACC sunt consemnate în secțiunea ACC de mai sus. Codurile complete individuale nu sunt reproduse dacă nu au fost recuperate exact.
+- **SQL-25:** inspectarea structurii `standings`; 32 coloane, inclusiv rank, points, played, W/D/L, goluri, indicatori acasă/deplasare și updated_at.
+```sql
+SELECT ordinal_position, column_name, data_type
+FROM information_schema.columns
+WHERE table_schema='public' AND table_name='standings'
+ORDER BY ordinal_position;
+```
+- **SQL-26:** inspectarea structurii `leagues`.
+- **SQL-27:** verificarea ultimei actualizări standings pe competiție/sezon; actualizarea recentă nu dovedește singură completitudinea programului.
+- **SQL-28:** La Liga 2026: 40 rânduri, 20 echipe distincte, 20 rânduri suplimentare.
+- **SQL-29:** două grupuri de clasament: `La Liga` (18 septembrie) și `Primera División` (4 decembrie).
+- **SQL-30:** încercare de selectare a ultimului rând per echipă; rezultat neclar, nefolosit ca validare finală.
+- **SQL-31:** filtrul explicit `group_name='Primera División'` a returnat 20 de echipe, câte un rând per echipă; acesta este filtrul validat pentru clasamentul curent.
+- **SQL-32:** scenarii de puncte: Barcelona locul 1, 42p/15m; Celta locul 15, 13p/14m; Real Madrid locul 2, 36p; Celta la egalitate de puncte cu locurile 16 și 17, iar locul 18 avea 12p.
+- **SQL-33:** aritmetica punctelor confirmată: Barcelona 14×3=42; Celta 2×3+7=13; W/D/L corespunde meciurilor jucate.
+- **SQL-34:** eșuată; `fixtures` nu are coloană `status`. Nu se reutilizează.
+- **SQL-35:** inspecția a confirmat coloanele reale `status_short` și `status_long` în `fixtures`.
+
+### SQL-36–SQL-45: auditul calendarului și MPS
+**SQL-36 — Distribuția statusurilor din fixtures, La Liga 2026**
+```sql
+SELECT status_short,status_long,COUNT(*) AS meciuri,
+       MIN(match_date) AS primul_meci,MAX(match_date) AS ultimul_meci
+FROM public.fixtures
+WHERE league_id=140 AND season=2026
+GROUP BY status_short,status_long ORDER BY status_short;
+```
+Rezultat: 106 meciuri, toate NS/Not Started, între 24 mai și 7 decembrie 2026. Statusul din `fixtures` nu poate fi folosit singur pentru a deduce meciurile deja jucate.
+
+**SQL-37:** interogarea a grupat separat gazdele și oaspeții și a inclus partide din august–noiembrie deja încheiate, din cauza statusurilor NS neactualizate. Rezultatul nu este valid pentru numărarea calendarului viitor.
+
+**SQL-38 — Barcelona/Celta începând cu 4 decembrie**
+```sql
+SELECT fixture_id,match_date,home_team_id,home_team_name,
+       away_team_id,away_team_name,status_short,status_long,
+       home_goals,away_goals
+FROM public.fixtures
+WHERE league_id=140 AND season=2026
+  AND (home_team_id IN (529,538) OR away_team_id IN (529,538))
+  AND match_date >= '2026-12-04 00:00:00+00'
+ORDER BY match_date;
+```
+Rezultat: un singur rând, fixture 1570476, Barcelona–Celta, 5 decembrie 2026 20:00 UTC, NS. Nu dovedește completitudinea sezonului.
+
+**SQL-39 — Meciuri în fixtures_history pentru Barcelona/Celta**
+```sql
+SELECT team_id,team_name,COUNT(*) AS meciuri_istoric,
+       MAX(match_date) AS ultimul_meci,
+       COUNT(*) FILTER (WHERE status_short='FT') AS ft,
+       COUNT(*) FILTER (WHERE status_short IN ('AET','PEN')) AS aet_pen
+FROM (
+  SELECT home_team_id AS team_id,home_team_name AS team_name,match_date,status_short
+  FROM public.fixtures_history
+  WHERE league_id=140 AND season=2026 AND home_team_id IN (529,538)
+  UNION ALL
+  SELECT away_team_id,away_team_name,match_date,status_short
+  FROM public.fixtures_history
+  WHERE league_id=140 AND season=2026 AND away_team_id IN (529,538)
+) AS h
+GROUP BY team_id,team_name ORDER BY team_id;
+```
+Rezultat: Barcelona 15 FT, ultimul 2 decembrie 20:30 UTC; Celta 14 FT, ultimul 29 noiembrie 17:30 UTC; zero AET/PEN pentru ambele. Numerele corespund clasamentului.
+
+**SQL-40:** structura `fixtures_history` are 17 coloane: ID, fixture/league/season, ID și nume echipe, scoruri FT/HT, status_short, match_date, arbitru și formații. Nu are `round` sau `status_long`.
+
+**SQL-41 — Programul imediat**
+```sql
+SELECT fixture_id,match_date,home_team_name,away_team_name,status_short,status_long
+FROM public.fixtures
+WHERE league_id=140 AND season=2026
+  AND match_date >= '2026-12-04 17:49:00+00'
+ORDER BY match_date;
+```
+Rezultat: 10 partide între 4 și 7 decembrie, toate NS; include Barcelona–Celta pe 5 decembrie.
+
+**SQL-42 — Partide după 7 decembrie**
+```sql
+SELECT COUNT(*) AS meciuri_dupa_7_dec,
+       MIN(match_date) AS primul_meci,MAX(match_date) AS ultimul_meci
+FROM public.fixtures
+WHERE league_id=140 AND season=2026
+  AND match_date > '2026-12-07 23:59:59+00';
+```
+Rezultat: 0. Indică program incomplet în baza inspectată, nu absența partidelor din calendarul oficial.
+
+**SQL-43:** reinspectarea structurii `standings`; aceeași structură de 32 de coloane ca SQL-25.
+
+**SQL-44 — Instantaneele standings**
+```sql
+SELECT group_name,COUNT(*) AS randuri,
+       COUNT(DISTINCT updated_at) AS actualizari,
+       MIN(updated_at) AS prima_actualizare,
+       MAX(updated_at) AS ultima_actualizare,
+       COUNT(DISTINCT team_id) AS echipe
+FROM public.standings
+WHERE league_id=140 AND season=2026
+GROUP BY group_name ORDER BY prima_actualizare;
+```
+Rezultat: `La Liga` — 20 rânduri/20 echipe, actualizat 18 septembrie; `Primera División` — 20 rânduri/20 echipe, actualizat 4 decembrie. Sunt două instantanee, nu istoric etapă cu etapă.
+
+**SQL-45 — Distribuția meciurilor jucate în clasamentul curent**
+```sql
+SELECT played,COUNT(*) AS echipe,MIN(played) AS minim,MAX(played) AS maxim
+FROM public.standings
+WHERE league_id=140 AND season=2026
+  AND group_name='Primera División'
+GROUP BY played ORDER BY played;
+```
+Comanda a fost oferită, dar nu a fost executată înainte de oprirea sesiunii. Nu există rezultat validat.
+
+## Concluzii validate — Barcelona–Celta, 5 decembrie 2026
+- Fixture 1570476; La Liga league_id 140, sezon 2026; Barcelona 529 – Celta Vigo 538; 20:00 UTC; status NS.
+- Clasamentul curent `Primera División`, actualizat la 4 decembrie: Barcelona locul 1, 42p, 15m, 14V-0E-1Î, goluri 58–17 (+41); Celta locul 15, 13p, 14m, 2V-7E-5Î, goluri 12–14 (-2).
+- Real Madrid era locul 2 cu 36p. Celta avea același punctaj cu echipele de pe locurile 16 și 17; locul 18 avea 12p.
+- Istoricul confirmă 15 rezultate FT pentru Barcelona și 14 pentru Celta.
+- `fixtures` conține 106 rânduri pentru sezon și toate sunt NS, inclusiv partide deja încheiate. În intervalul 4–7 decembrie există 10 partide; după 7 decembrie nu există înregistrări.
+- `standings` are 20 echipe în instantaneul curent, dar doar două instantanee datate (18 septembrie și 4 decembrie), nu istoric complet.
+- Programul viitor din baza de date este incomplet; nu se calculează meciurile rămase sau punctele necesare pentru obiectivele de final de sezon prin presupunere.
+
+## Reguli de acuratețe documentară
+SQL-34 a eșuat; SQL-37 a produs o numărătoare nevalidă pentru programul viitor; SQL-45 nu a fost executată. Pentru comenzile SQL-09–SQL-24 și SQL-26–SQL-35, această completare păstrează scopul și constatările validate, dar nu inventează codul integral când acesta nu a putut fi recuperat exact. Nicio modificare nu a fost făcută în PostgreSQL, VPS sau aplicație în timpul sincronizării.
