@@ -5,18 +5,7 @@ Acest cod caută în baza de date ID-ul unei echipe, pornind de la numele ei. Es
 
 COD SQL
 
-cd /root/scannerv2 && sudo -u postgres psql -X -d elefant -c "
-SELECT DISTINCT team_id, team_name
-FROM (
-    SELECT home_team_id AS team_id, home_team_name AS team_name
-    FROM fixtures_history
-    UNION
-    SELECT away_team_id AS team_id, away_team_name AS team_name
-    FROM fixtures_history
-) teams
-WHERE team_name ILIKE '%' || 'NUME_ECHIPA' || '%'
-ORDER BY team_name;
-"
+cd /root/scannerv2 && sudo -u postgres psql -X -d elefant -c " SELECT DISTINCT team_id, team_name FROM ( SELECT home_team_id AS team_id, home_team_name AS team_name FROM fixtures_history UNION SELECT away_team_id AS team_id, away_team_name AS team_name FROM fixtures_history ) teams WHERE team_name ILIKE '%' || 'NUME_ECHIPA' || '%' ORDER BY team_name; "
 
 CUM SE FOLOSEȘTE
 Înlocuiește NUME_ECHIPA cu numele echipei căutate, fără să ștergi semnele % sau ghilimelele.
