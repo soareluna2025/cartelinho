@@ -109,10 +109,10 @@ Nu transformăm aceste etichete în probabilități matematice. Nu folosim un sc
 Clasăm evenimentele după forța argumentelor și nivelul riscurilor, nu după reputație sau cote. Explicăm de ce un meci este înaintea altuia. Diferențele mici nu sunt prezentate ca diferențe matematice certe.
 
 Lista preliminară și lista finală sunt distincte:
-- **Selectii.md**: toate evenimentele analizate, datele și raționamentul, inclusiv cele nealese;
-- **FINALE**: numai evenimentele aprobate pentru lista operațională a zilei.
+- **Selectii.md**: registrul activ al analizelor pentru ziua/lotul curent; se golește numai când utilizatorul comandă închiderea rundei;
+- **FINALE.md**: lista activă a meciurilor aprobate explicit de utilizator; rămâne neschimbată până la curățarea explicită.
 
-Nu transferăm automat un meci în FINALE doar pentru că a primit un rating bun. Utilizatorul decide selecția finală.
+Nu transferăm automat un meci în FINALE doar pentru că a primit un rating bun. Utilizatorul decide selecția finală. Nu arhivăm FINALE și nu o resetăm automat la schimbarea datei.
 
 ## 3. Lucrul cu liste mari: 2–1.000+ evenimente
 
@@ -180,8 +180,22 @@ Folosește structura din `TEMPLATE_ANALIZA.md`.
 - `WORKFLOW_ANALIZA.md` — ordinea operațională de lucru.
 - `REGULAMENT_SELECTII.md` — criteriile metodologice și interpretarea lor.
 - `TEMPLATE_ANALIZA.md` — formatul standard pentru evenimente și loturi.
-- `Selectii.md` — registrul analizei concrete pentru o zi/lot.
-- `FINALE` — lista operațională aprobată.
+- `Selectii.md` — registrul activ al analizelor pentru ziua/lotul curent.
+- `FINALE.md` — lista activă a selecțiilor aprobate explicit.
 - `coduri/` — instrumente SQL reutilizabile, read-only.
 
 **Regula finală:** nicio partidă nu se pierde, nicio statistică nu se inventează și nicio concluzie nu este mai puternică decât datele care o susțin.
+
+
+## 8. Închiderea unei zile și pregătirea următoarei
+
+Această etapă se execută numai la cererea explicită a utilizatorului.
+
+1. Înainte de curățare, afișăm clar că vor fi șterse conținutul activ din `FINALE.md` și registrul de analiză din `Selectii.md`.
+2. Utilizatorul pornește acțiunea GitHub `Curăță ziua activă`, introduce data noii runde și confirmă exact textul solicitat de formular.
+3. Acțiunea golește `FINALE.md` și `Selectii.md`, păstrând în ele doar șabloanele goale pentru noua zi.
+4. Nu se creează fișiere de arhivă, copii, exporturi automate sau directoare cu zile vechi.
+5. Regulile, metodologia, șabloanele, README-ul și codurile reutilizabile nu sunt atinse.
+6. Dacă utilizatorul nu confirmă, nimic nu se șterge.
+
+**FINALE nu se golește la schimbarea datei.** Data nouă poate fi introdusă în interfață, dar lista veche rămâne până la confirmarea expresă a curățării.
