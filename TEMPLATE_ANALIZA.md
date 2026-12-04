@@ -8,7 +8,10 @@ Copiază structura pentru fiecare zi sau lot. Nu completa câmpuri fără date v
 - Data/intervalul evenimentelor:
 - Fus orar:
 - Piață: Over 0.5 goluri în meci
-- Sursa programului:\n- Data/ora ultimei actualizări a sursei:\n- Sursa rezultatelor istorice:\n- Data/ora ultimei actualizări a datelor istorice:
+- Sursa programului:
+- Data/ora ultimei actualizări a sursei:
+- Sursa rezultatelor istorice:
+- Data/ora ultimei actualizări a datelor istorice:
 - Număr evenimente primite:
 - Număr evenimente unice:
 - Lotul curent:
@@ -126,6 +129,10 @@ Verificare totaluri/scoruri:
 -
 
 **Riscuri / argumente contra**
+- Semnal și dovadă:
+- Eșantion relevant:
+- Severitate: majoră / moderată / minoră
+- Impact asupra verdictului:
 -
 
 **Calitatea datelor**
@@ -183,10 +190,14 @@ Raportăm întotdeauna numitorul. Nu interpretăm rata observată ca probabilita
 - [ ] Duplicatele au fost identificate.
 - [ ] ID-urile și numele echipelor au fost confirmate.
 - [ ] Toate evenimentele au un stadiu și, unde este cazul, un motiv.
-- [ ] Calitatea și actualitatea datelor au fost evaluate.\n- [ ] Scorurile individuale au fost verificate.
+- [ ] Calitatea și actualitatea datelor au fost evaluate.
+- [ ] Scorurile individuale au fost verificate.
 - [ ] Eșantioanele 5+5 și 10+10 sunt separate.
 - [ ] H2H recent și întâlnirile repetate în același an au fost verificate.
-- [ ] Datele lipsă și contradicțiile sunt declarate.\n- [ ] Argumentele contra au fost căutate activ și documentate.\n- [ ] Riscurile au severitate și impact argumentate.\n- [ ] Rezultatul post-meci este separat de analiza pre-meci, dacă meciul s-a încheiat.
+- [ ] Datele lipsă și contradicțiile sunt declarate.
+- [ ] Argumentele contra au fost căutate activ și documentate.
+- [ ] Riscurile au severitate și impact argumentate.
+- [ ] Rezultatul post-meci este separat de analiza pre-meci, dacă meciul s-a încheiat.
 - [ ] Nicio estimare euristică nu este prezentată ca probabilitate calibrată.
 - [ ] Lista FINALE conține numai evenimente aprobate.
 - [ ] Numărul evenimentelor din registru este reconciliat cu numărul primit.
