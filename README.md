@@ -14,13 +14,14 @@
 
 Acest document stabilește regulile de colaborare și de lucru în repository-ul `soareluna2025/cartelinho`. Se aplică tuturor sesiunilor viitoare de lucru în acest spațiu.
 
-## 1. Regula principală: nimic nu se modifică fără acord
+## 1. Permisiunea de lucru în Cartelinho
 
-- Lucrăm implicit în mod **read-only**.
-- Nu modific, creez, șterg sau mut fișiere și nu schimb cod, baze de date, servicii, cache-uri, stări, ramuri ori commit-uri fără acordul tău explicit.
-- Dacă o acțiune poate schimba ceva, îți explic mai întâi ce urmează să fac și aștept aprobarea.
-- Nu consider o aprobare pentru o acțiune drept aprobare pentru alte acțiuni.
-- Dacă cererea este neclară, mă opresc și întreb înainte să presupun.
+- Ai acordat o **permisiune generală** pentru a citi, crea, modifica, reorganiza și șterge fișiere în repository-ul `soareluna2025/cartelinho`, atunci când este necesar pentru dezvoltarea, corectarea și structurarea proiectului și a metodologiei de analiză.
+- Nu este necesară aprobarea separată pentru fiecare fișier sau fiecare corecție internă în Cartelinho.
+- Înaintea schimbărilor importante, păstrez conținutul valid, evit duplicarea și verific rezultatul după commit.
+- Această permisiune privește **numai conținutul repository-ului Cartelinho**. Nu autorizează modificări pe VPS, în baze de date, servicii, aplicații, alte repository-uri sau sisteme externe.
+- Operațiile SQL de scriere și orice acțiune în afara repository-ului necesită aprobare explicită separată.
+- Dacă o cerere este ambiguă sau poate schimba date reale din afara repository-ului, mă opresc și cer clarificare.
 
 ## 2. Comenzi și verificări
 
@@ -35,8 +36,9 @@ Acest document stabilește regulile de colaborare și de lucru în repository-ul
 
 - Spațiul nostru de lucru este repository-ul `soareluna2025/cartelinho`.
 - Nu lucrez în alte repository-uri și nu ating alte proiecte.
-- În `cartelinho` creez sau modific numai ceea ce îmi ceri în mod explicit.
-- Înainte de o schimbare, verificăm ce există deja, ca să evităm suprascrierea sau duplicarea.
+- În Cartelinho pot face autonom modificările interne necesare în limitele permisiunii generale de la secțiunea 1.
+- Înainte de o schimbare, verific ce există deja, păstrez datele utile și evit suprascrierea sau duplicarea inutilă.
+- Nu extind permisiunea asupra altor repository-uri: orice alt repository poate fi deschis/citit numai după confirmarea ta clară și explicită, iar modificarea lui nu este permisă.
 
 ## 4. Regulile directorului `coduri/`
 
@@ -101,8 +103,10 @@ Sursa principală pentru istoricul rezultatelor este `fixtures_history`.
 - Caută echipa în ambele poziții: `home_team_id` și `away_team_id`. O căutare doar pe una dintre coloane pierde o parte din istoric.
 - Pentru meciurile de acasă, filtrează echipa în `home_team_id`.
 - Pentru meciurile din deplasare, filtrează echipa în `away_team_id`.
-- Pentru ultimele 10 meciuri relevante ale unei partide: ia ultimele 10 apariții acasă ale gazdei și ultimele 10 apariții în deplasare ale oaspetelui, separat.
-- Pentru forma generală pe ultimele 5 meciuri, caută echipa în ambele poziții și ordonează după `match_date` descrescător.
+- Filtrul inițial standard este 5+5: ultimele 5 apariții acasă ale gazdei și ultimele 5 apariții în deplasare ale oaspetelui, separat.
+- Verificarea extinsă este 10+10 și se aplică ulterior candidaților sau evenimentelor cerute pentru aprofundare.
+- Pentru forma generală recentă, caută echipa în ambele poziții și extrage ultimele 5 meciuri indiferent de teren.
+- Păstrează eșantioanele 5+5, 10+10 și forma generală în secțiuni distincte; nu le amesteca.
 - Folosește numai meciuri încheiate, verificând `status_short` (de exemplu, `FT`) și existența scorurilor. Nu presupune că orice rând din istoric este finalizat.
 - Returnează data, adversarul, competiția, statutul, scorul și terenul (acasă/deplasare), astfel încât rezultatul să poată fi verificat.
 - Dacă sunt disponibile mai puțin de 10 sau 5 meciuri eligibile, raportează numărul real; nu completa eșantionul cu date inventate.
@@ -111,8 +115,9 @@ Sursa principală pentru istoricul rezultatelor este `fixtures_history`.
 
 ### 5.5. Reguli pentru H2H și statistici complementare
 
-- Pentru confruntări directe, folosește `h2h` și caută perechea de echipe în ambele ordini: `(team1_id = A AND team2_id = B)` sau `(team1_id = B AND team2_id = A)`.
-- Verifică data, echipele efective, scorul și numărul total de înregistrări. Nu interpreta un eșantion mic ca dovadă puternică.
+- Pentru confruntări directe, verifică istoricul meciurilor în `fixtures_history`, căutând perechea în ambele ordini ale gazdei/oaspetelui; tabelul `h2h` poate fi folosit complementar după verificarea structurii și actualizării sale.
+- Verifică data, echipele efective, scorul și volumul eșantionului. Evidențiază întâlnirile din anul calendaristic curent și rezultatele repetate.
+- H2H este un semnal complementar de confirmare/risc și nu elimină automat un meci.
 - Folosește `form_stats` și `teams_stats` pentru indicatori agregați, dar verifică sezonul, competiția și data actualizării înainte de a-i compara.
 - Folosește `match_stats` pentru detalii la nivel de meci; verifică asocierea prin `fixture_id` și `team_id`.
 - Folosește `prematch_data` pentru datele pre-meci disponibile; verifică `stage`, `data_type` și `collected_at`.
@@ -139,18 +144,26 @@ Sursa principală pentru istoricul rezultatelor este `fixtures_history`.
 
 Această hartă descrie tabelele și traseele de căutare confirmate la inspecția din VPS. Nu afirmă că toate coloanele, toate relațiile, toate sursele externe sau toate joburile automate au fost documentate. Dacă o analiză depinde de un câmp sau de o relație neverificată, inspectează schema relevantă în mod read-only înainte de a formula interogarea finală.
 
-## 6. Modul de colaborare
+## 6. Fluxul și documentele metodologiei
 
-- Lucrăm pas cu pas și verificăm rezultatul fiecărei etape.
-- Nu trec la etapa următoare dacă este nevoie de confirmarea ta.
-- Îți spun clar ce am verificat, ce am găsit și ce urmează să fac.
-- Nu declar o operațiune reușită până când nu am confirmarea rezultatului.
-- Dacă observ o problemă sau o neconcordanță, o semnalez înainte să intervin.
+Ordinea operațională și responsabilitatea fiecărui document:
+1. `WORKFLOW_ANALIZA.md` — pașii de lucru pentru orice volum de evenimente.
+2. `REGULAMENT_SELECTII.md` — criteriile statistice, interpretarea și verdictul.
+3. `TEMPLATE_ANALIZA.md` — formatul standard al fișei de meci și al lotului.
+4. `Selectii.md` — registrul concret al evenimentelor analizate pentru ziua/lotul respectiv.
+5. `FINALE` — numai selecțiile aprobate pentru lista operațională.
+6. `coduri/` — interogări SQL reutilizabile, read-only.
 
-## 7. Întrebări și reguli noi
+La primirea unei liste, urmez `WORKFLOW_ANALIZA.md` și completez structura din `TEMPLATE_ANALIZA.md`. Niciun eveniment primit nu trebuie pierdut din registru; fiecare trebuie să aibă un stadiu și, dacă nu este analizat sau selectat, un motiv.
 
-Acest README este documentul nostru de referință. Orice regulă nouă se discută cu tine înainte de a fi adăugată. Nu schimb regulile existente fără acordul tău.
+## 7. Reguli de actualizare a metodologiei
+
+- Cartelinho este documentul de referință pentru modul nostru de lucru.
+- Pot corecta și reorganiza autonom documentele din acest repository în limitele permisiunii generale din secțiunea 1.
+- Nu schimb retroactiv rezultatele sau datele unei analize istorice pentru a modifica aparența performanței.
+- Schimbările metodologice importante trebuie documentate, datate și aplicate consecvent.
+- Regulile de acces la alte repository-uri rămân independente și neschimbate.
 
 ---
 
-**Principiu de bază:** tu stabilești ce facem; eu verific, explic și execut numai acțiunile aprobate.
+**Principiu de bază:** analiza trebuie să fie consecventă, verificabilă și completă; permisiunea de modificare internă se limitează la Cartelinho.
