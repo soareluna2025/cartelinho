@@ -165,11 +165,12 @@ Pentru fiecare lot, raportăm:
 1. lista evenimentelor și ID-urile;
 2. rezultatul filtrului inițial 5+5;
 3. candidații pentru verificare extinsă;
-4. riscurile H2H și întâlnirile repetate din același an;
-5. concluzia fiecărui meci;
-6. clasamentul motivat;
-7. situația evenimentelor neanalizate și motivul;
-8. ce intră în Selectii.md și ce este aprobat pentru FINALE.
+4. calitatea datelor și eventualele neconcordanțe;
+5. riscurile H2H și întâlnirile repetate din același an;
+6. concluzia fiecărui meci;
+7. clasamentul motivat;
+8. situația evenimentelor neanalizate și motivul;
+9. ce intră în Selectii.md și ce este aprobat pentru FINALE.
 
 Folosește structura din `TEMPLATE_ANALIZA.md`.
 
