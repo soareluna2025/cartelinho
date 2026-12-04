@@ -156,6 +156,15 @@ Ordinea operațională și responsabilitatea fiecărui document:
 
 La primirea unei liste, urmez `WORKFLOW_ANALIZA.md` și completez structura din `TEMPLATE_ANALIZA.md`. Niciun eveniment primit nu trebuie pierdut din registru; fiecare trebuie să aibă un stadiu și, dacă nu este analizat sau selectat, un motiv.
 
+## 7. Controale obligatorii ale metodologiei
+
+Pe lângă filtrele statistice existente, fiecare analiză aplică trei controale:
+1. **Calitatea datelor:** confirmarea identității, statutului, scorurilor, actualității surselor, eșantioanelor și contradicțiilor.
+2. **Argumentele contra:** căutarea activă a semnalelor negative, cu dovadă, eșantion, severitate și impact asupra verdictului.
+3. **Evaluarea post-meci:** înregistrarea rezultatului real și compararea cu analiza pre-meci, fără rescrierea retrospectivă a verdictului inițial.
+
+Aceste controale nu schimbă filtrul inițial 5+5, verificarea extinsă 10+10 sau regula H2H. Ele sporesc verificabilitatea și disciplina evaluării. Detaliile operaționale se găsesc în `WORKFLOW_ANALIZA.md`, `REGULAMENT_SELECTII.md` și `TEMPLATE_ANALIZA.md`.
+
 ## 7. Reguli de actualizare a metodologiei
 
 - Cartelinho este documentul de referință pentru modul nostru de lucru.
