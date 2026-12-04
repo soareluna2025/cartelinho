@@ -1,7 +1,7 @@
-TITLU: Verificarea ultimelor 5 meciuri acasă/deplasare — verificarea extinsă 10+10
+TITLU: Verificarea ultimelor 10 meciuri acasă/deplasare — etapa extinsă 10+10
 
 SCOP
-Extrage ultimele 10 meciuri încheiate pentru fiecare echipă și tip de teren introdus. Este interogarea principală pentru filtrul inițial:
+Extrage ultimele 10 meciuri încheiate pentru fiecare echipă și tip de teren introdus. Este interogarea pentru verificarea extinsă a candidaților:
 - gazda evenimentului analizat: HOME;
 - oaspetele evenimentului analizat: AWAY.
 
@@ -69,7 +69,7 @@ SELECT
     match_date,
     league_id,
     adversar,
-    goluri_marcate || '-' || goluri_primite AS scor_din_perspectiva_echipei,
+    goluri_marcate::text || '-' || goluri_primite::text AS scor_din_perspectiva_echipei,
     COUNT(*) OVER (PARTITION BY team_id, teren) AS meciuri_analizate,
     SUM(CASE WHEN goluri_marcate > 0 THEN 1 ELSE 0 END) OVER (PARTITION BY team_id, teren) AS meciuri_cu_gol,
     SUM(CASE WHEN goluri_marcate = 0 THEN 1 ELSE 0 END) OVER (PARTITION BY team_id, teren) AS meciuri_fara_gol,
