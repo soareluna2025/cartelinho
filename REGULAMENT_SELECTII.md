@@ -182,17 +182,16 @@ Fiecare eveniment primește una dintre următoarele etichete:
 
 Verdictul trebuie justificat prin argumente pro, riscuri, calitatea datelor și motivul principal al concluziei.
 
-## 11. Stele și procente
+## 11. Nivelurile de susținere și procente
 
-Stelele pot fi folosite în `FINALE` ca **rating comparativ**, nu ca probabilitate:
+În `FINALE` folosim patru niveluri calitative, în locul stelelor:
 
-- ★★★★★ — susținere statistică foarte puternică;
-- ★★★★☆ — susținere bună, cu unele rezerve;
-- ★★★☆☆ — susținere mixtă sau risc vizibil;
-- ★★☆☆☆ — susținere slabă;
-- ★☆☆☆☆ — susținere foarte slabă.
+- **FOARTE BUN** — susținere statistică solidă în datele analizate;
+- **BUN** — argumente favorabile, cu unele rezerve;
+- **MODERAT** — semnale mixte sau riscuri vizibile;
+- **SLAB** — susținere insuficientă.
 
-Stelele trebuie să fie coerente cu verdictul și să aibă justificare. Ele nu garantează un gol.
+Nivelul trebuie să fie coerent cu verdictul și justificat prin indicatorii analizați, riscurile identificate și calitatea datelor. Nivelurile descriu calitatea susținerii statistice; nu reprezintă probabilități matematice și nu garantează un gol. Nu atribuim automat un nivel doar prin conversia unui scor sau a unei frecvențe.
 
 Procentele pot fi prezentate numai dacă este clar ce reprezintă:
 - frecvențele istorice observate se etichetează drept **frecvențe empirice** și se însoțesc de numărul de meciuri;
