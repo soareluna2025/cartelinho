@@ -205,7 +205,7 @@ Pot exista și alte tabele. Aceasta este harta tabelelor cunoscute, nu o inventa
 
 ### 4.5. Reguli pentru extragerea istoricului
 
-- Folosim numai meciuri încheiate, cu statut confirmat (de exemplu `FT`) și scorurile completate.
+- Pentru istoricul principal includem meciurile `FT` și `PEN` numai când scorul final este completat; excludem `AWD`, deoarece scorul poate fi atribuit administrativ.
 - Extragerea standard este 10 acasă pentru gazdă și 10 deplasare pentru oaspete; din aceleași rezultate calculăm separat indicatorii pentru ultimele 5 și pentru toate cele 10.
 - Nu executăm interogări separate pentru 5 și 10 în analiza acasă/deplasare.
 - Forma generală folosește ultimele 5 apariții ale fiecărei echipe, indiferent de teren.
@@ -215,7 +215,47 @@ Pot exista și alte tabele. Aceasta este harta tabelelor cunoscute, nu o inventa
 - Verificăm duplicatele, valorile NULL, statutul și concordanța dintre scoruri, totaluri și medii.
 - Estimările de număr de rânduri din catalogul PostgreSQL nu sunt numărători exacte.
 
-### 4.6. Siguranța comenzilor SQL
+
+### 4.6. Biblioteca de comenzi SQL reutilizabile
+
+Comenzile de mai jos sunt construite și testate în consola PostgreSQL a bazei `elefant`. Se execută după conectarea la PostgreSQL, nu direct la promptul shell Linux. Fiecare comandă este read-only. Înlocuim valorile exemplificative cu ID-urile confirmate pentru echipele analizate.
+
+**SQL-00 — Inspectarea coloanelor tabelelor principale**  
+Stare: executată. A confirmat structura coloanelor din `fixtures_history`, `teams` și `leagues`.
+
+```sql
+SELECT table_name, ordinal_position, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN ('fixtures_history','teams','leagues') ORDER BY table_name, ordinal_position;
+```
+
+**SQL-01 — Căutarea echipei și identificarea ID-ului**  
+Stare: testată cu Barcelona; ID-ul echipei principale a fost confirmat ca `529`. Înlocuim textul Barcelona cu numele căutat și verificăm echipele cu nume asemănătoare înainte de a folosi un ID.
+
+```sql
+SELECT team_id, name, country FROM public.teams WHERE name ILIKE '%Barcelona%' ORDER BY name;
+```
+
+**SQL-02 — Ultimele 10 meciuri acasă și indicatorii pentru ultimele 5/10**  
+Stare: testată cu Barcelona, ID `529`; au fost returnate 10 meciuri, cu 5/5 Over 0.5 în ultimele 5 și 10/10 în ultimele 10. Înlocuim `529` cu ID-ul confirmat al gazdei analizate.
+
+```sql
+WITH ultimele AS (SELECT fixture_id, match_date, home_team_name, away_team_name, home_goals, away_goals, ROW_NUMBER() OVER (ORDER BY match_date DESC, fixture_id DESC) AS nr FROM public.fixtures_history WHERE home_team_id = 529 AND status_short IN ('FT','PEN') AND home_goals IS NOT NULL AND away_goals IS NOT NULL ORDER BY match_date DESC, fixture_id DESC LIMIT 10) SELECT nr, match_date, home_team_name, away_team_name, home_goals, away_goals, CASE WHEN home_goals + away_goals > 0 THEN 'OVER 0.5' ELSE '0-0' END AS rezultat, COUNT(*) FILTER (WHERE nr <= 5) OVER () AS meciuri_ultimele_5, COUNT(*) FILTER (WHERE nr <= 5 AND home_goals + away_goals > 0) OVER () AS over05_ultimele_5, COUNT(*) OVER () AS meciuri_ultimele_10, COUNT(*) FILTER (WHERE home_goals + away_goals > 0) OVER () AS over05_ultimele_10 FROM ultimele ORDER BY nr;
+```
+
+Notă: numărătorile pentru intervalele 5 și 10 sunt repetate pe fiecare rând pentru a rămâne vizibile alături de rezultate. Procentul empiric se calculează ca `over05 / meciuri × 100`. Dacă sunt mai puțin de 10 meciuri eligibile, interogarea returnează eșantionul disponibil; numitorul afișat arată volumul real.
+
+Comenzile următoare rămân de construit și validat: SQL-03 (ultimele 10 în deplasare și indicatori 5/10), SQL-04 (ultimele 5 generale), SQL-05 (H2H), SQL-06 (H2H din anul curent), SQL-07 (statistici Over 0.5) și SQL-08 (controlul calității datelor). Nu le considerăm validate până la testarea rezultatelor.
+
+### 4.7. Verificări de integritate deja executate
+
+Acestea sunt verificări de validare efectuate în sesiunea de lucru, nu înlocuiesc comenzile analitice reutilizabile:
+
+- În `fixtures_history` au fost observate 438.134 rânduri `FT`, 6 `PEN` și 2 `AWD`.
+- Pentru cele 438.140 de rânduri `FT`/`PEN`: zero scoruri NULL și zero scoruri negative.
+- Cele două rânduri `AWD` aveau scoruri 0–3 și 3–0; au fost identificate ca rezultate administrative și excluse din metodologia principală.
+- `fixture_id` era unic în toate cele 438.142 de rânduri verificate.
+- Pentru cele 438.140 de rânduri `FT`/`PEN`: zero date NULL, zero ID-uri de echipă NULL și zero cazuri în care gazda și oaspetele aveau același ID.
+
+### 4.8. Siguranța comenzilor SQL
 
 Pentru analiză folosim implicit numai interogări `SELECT` (inclusiv CTE-uri care se termină în SELECT). Nu executăm `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `ALTER`, `DROP`, `CREATE` sau proceduri cu efecte secundare fără cerere și aprobare explicită. Nu modificăm schema, datele, indexurile, serviciile, joburile automate sau fișierele aplicației în timpul unei analize.
 
