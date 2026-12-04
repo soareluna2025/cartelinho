@@ -789,7 +789,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 22–30. Partide în așteptare
+### 22. Bologna – AS Roma
+
+**ID-uri:** Bologna 500; AS Roma 497  
+**Eșantion:** 5 meciuri acasă pentru Bologna și 5 meciuri în deplasare pentru AS Roma.
+
+| Indicator | Bologna (acasă) | AS Roma (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 7 | 17 |
+| Goluri primite | 8 | 11 |
+| Meciuri cu gol marcat | 5 | 5 |
+| Meciuri fără gol marcat | 0 | 0 |
+| Meciuri cu gol primit | 5 | 5 |
+| Meciuri fără gol primit | 0 | 0 |
+| Media golurilor marcate | 1,40 | 3,40 |
+| Media golurilor primite | 1,60 | 2,20 |
+
+**Scorurile verificate – Bologna acasă** (de la cel mai recent):
+1. 1–1 — 22.11.2026
+2. 2–1 — 31.10.2026
+3. 1–3 — 17.10.2026
+4. 1–1 — 19.09.2026
+5. 2–2 — 06.09.2026
+
+**Scorurile verificate – AS Roma în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 2–2 — 25.11.2026
+2. 5–1 — 21.11.2026
+3. 2–3 — 03.11.2026
+4. 5–2 — 31.10.2026
+5. 3–3 — 24.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Bologna 7 goluri marcate și 8 primite; AS Roma 17 marcate și 11 primite.
+
+**Observație statistică:** Ambele echipe au marcat și au primit gol în toate cele 5 meciuri analizate pentru terenul relevant. Indicatorii sunt foarte favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 23–30. Partide în așteptare
 
 20. Pisa – Sampdoria  
 21. Wycombe – Milton Keynes Dons  
