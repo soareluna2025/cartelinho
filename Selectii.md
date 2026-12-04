@@ -1011,7 +1011,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 28–30. Partide în așteptare
+### 28. Urawa – Nagoya Grampus
+
+**ID-uri:** Urawa 287; Nagoya Grampus 288  
+**Eșantion:** 5 meciuri acasă pentru Urawa și 5 meciuri în deplasare pentru Nagoya Grampus.
+
+| Indicator | Urawa (acasă) | Nagoya Grampus (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 11 | 8 |
+| Goluri primite | 6 | 6 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 3 | 4 |
+| Meciuri fără gol primit | 2 | 1 |
+| Media golurilor marcate | 2,20 | 1,60 |
+| Media golurilor primite | 1,20 | 1,20 |
+
+**Scorurile verificate – Urawa acasă** (de la cel mai recent):
+1. 2–2 — 25.11.2026
+2. 2–0 — 11.11.2026
+3. 1–0 — 25.10.2026
+4. 3–2 — 21.10.2026
+5. 3–2 — 07.10.2026
+
+**Scorurile verificate – Nagoya Grampus în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 2–1 — 25.11.2026
+2. 0–0 — 21.11.2026
+3. 1–3 — 31.10.2026
+4. 3–1 — 17.10.2026
+5. 2–1 — 11.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Urawa 11 goluri marcate și 6 primite; Nagoya Grampus 8 marcate și 6 primite.
+
+**Observație statistică:** Urawa a marcat în toate cele 5 meciuri de acasă. Nagoya Grampus a marcat în 4/5 deplasări și a primit gol în 4/5. Indicatorii sunt foarte favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 29–30. Partide în așteptare
 
 20. Pisa – Sampdoria  
 21. Wycombe – Milton Keynes Dons  
