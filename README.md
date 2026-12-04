@@ -269,7 +269,16 @@ WITH h2h AS (SELECT fixture_id, match_date, home_team_name, away_team_name, home
 
 Notă: procentul este frecvența empirică din H2H, nu probabilitatea predictivă a următorului meci. Dacă nu există confruntări eligibile, interogarea returnează zero rânduri; nu se interpretează ca 0% Over 0.5.
 
-Comenzile următoare rămân de construit și validat: SQL-06 (H2H din anul curent), SQL-07 (statistici Over 0.5) și SQL-08 (controlul calității datelor). Nu le considerăm validate până la testarea rezultatelor.
+**SQL-06 — H2H din anul calendaristic curent**  
+Stare: testată cu Barcelona (`529`) și Atletico Madrid (`530`), pentru anul 2026. Au fost returnate 7 confruntări, toate Over 0.5: 7/7, 100,00%, fără niciun 0-0. Înlocuim ambele ID-uri cu ID-urile confirmate pentru perechea analizată. Intervalul folosește anul calendaristic UTC, de la 1 ianuarie inclusiv până la 1 ianuarie al anului următor exclusiv.
+
+```sql
+WITH h2h AS (SELECT fixture_id, match_date, home_team_name, away_team_name, home_goals, away_goals FROM public.fixtures_history WHERE ((home_team_id = 529 AND away_team_id = 530) OR (home_team_id = 530 AND away_team_id = 529)) AND match_date >= TIMESTAMPTZ '2026-01-01 00:00:00+00' AND match_date < TIMESTAMPTZ '2027-01-01 00:00:00+00' AND status_short IN ('FT','PEN') AND home_goals IS NOT NULL AND away_goals IS NOT NULL) SELECT match_date, home_team_name, away_team_name, home_goals, away_goals, CASE WHEN home_goals + away_goals > 0 THEN 'OVER 0.5' ELSE '0-0' END AS rezultat, COUNT(*) OVER () AS total_h2h_2026, COUNT(*) FILTER (WHERE home_goals + away_goals > 0) OVER () AS over05_2026, ROUND(100.0 * COUNT(*) FILTER (WHERE home_goals + away_goals > 0) OVER () / NULLIF(COUNT(*) OVER (), 0), 2) AS procent_over05 FROM h2h ORDER BY match_date DESC, fixture_id DESC;
+```
+
+Notă: pentru un alt an, actualizăm ambele limite ale intervalului. Procentul reprezintă frecvența empirică în H2H din acel an, nu probabilitatea predictivă a următorului meci. Dacă nu există confruntări eligibile, interogarea returnează zero rânduri.
+
+Comenzile următoare rămân de construit și validat: SQL-07 (statistici Over 0.5) și SQL-08 (controlul calității datelor). Nu le considerăm validate până la testarea rezultatelor.
 
 ### 4.7. Verificări de integritate deja executate
 
