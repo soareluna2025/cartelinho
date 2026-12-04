@@ -197,7 +197,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date agregate și scoruri individuale verificate.
 
-### 6–30. Partide în așteptare
+### 6. Al Shahaniya – Al-Gharafa
+
+**ID-uri:** Al Shahaniya 2893; Al-Gharafa 2903  
+**Eșantion:** 5 meciuri acasă pentru Al Shahaniya și 5 meciuri în deplasare pentru Al-Gharafa.
+
+| Indicator | Al Shahaniya (acasă) | Al-Gharafa (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 5 | 7 |
+| Goluri primite | 17 | 9 |
+| Meciuri cu gol marcat | 3 | 5 |
+| Meciuri fără gol marcat | 2 | 0 |
+| Meciuri cu gol primit | 4 | 4 |
+| Meciuri fără gol primit | 1 | 1 |
+| Media golurilor marcate | 1,00 | 1,40 |
+| Media golurilor primite | 3,40 | 1,80 |
+
+**Scorurile verificate – Al Shahaniya acasă** (de la cel mai recent):
+1. 3–5 — 21.11.2026
+2. 1–2 — 30.10.2026
+3. 0–4 — 22.10.2026
+4. 0–6 — 16.10.2026
+5. 1–0 — 10.10.2026
+
+**Scorurile verificate – Al-Gharafa în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 2–0 — 27.11.2026
+2. 1–2 — 23.11.2026
+3. 1–2 — 26.10.2026
+4. 2–3 — 08.10.2026
+5. 1–2 — 15.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Scorurile individuale confirmă totalurile: Al Shahaniya 5 goluri marcate și 17 primite; Al-Gharafa 7 marcate și 9 primite.
+
+**Observație statistică:** Al-Gharafa a marcat în toate cele 5 deplasări analizate. Al Shahaniya a marcat în 3/5 meciuri de acasă și a primit 17 goluri în acest eșantion. Ambele profiluri defensive permit goluri, iar datele susțin favorabil selecția de minimum un gol în meci, fără a garanta rezultatul.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 7–30. Partide în așteptare
 
 6. Al Shahaniya – Al-Gharafa  
 7. Pardubice – Slavia Praha  
