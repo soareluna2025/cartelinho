@@ -69,6 +69,7 @@ function toPlainText(md){
  return md.split("\n").map(line=>{
   if(line.startsWith("## ")) return "*"+line.slice(3)+"*";
   if(line.startsWith("### ")) return line.slice(4);
+  if(line.trim()==="---") return "────────────────────";
   return line.replace(/\*\*(.*?)\*\*/g,"*$1*");
  }).join("\n").trim();
 }
