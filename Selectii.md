@@ -1,0 +1,154 @@
+# Selectii
+
+**Data:** Vineri, 4 decembrie 2026
+
+## Scop
+Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din selecție. Adăugăm datele pentru fiecare partidă pe rând, fără să amestecăm rezultatele.
+
+## Metodologie
+- Echipa gazdă: ultimele 5 meciuri înregistrate ca echipă gazdă.
+- Echipa oaspete: ultimele 5 meciuri înregistrate ca echipă oaspete.
+- Pentru fiecare echipă urmărim: numărul meciurilor, golurile marcate și primite, meciurile cu/fără gol marcat, meciurile cu/fără gol primit, media golurilor marcate și media golurilor primite.
+- Verificăm separat scorurile individuale și numărul real de meciuri disponibile.
+- Nu formulăm concluzii finale înainte de verificarea datelor.
+
+## Partidele
+
+### 1. FC Tokyo – Kawasaki Frontale
+
+**ID-uri:** FC Tokyo 292; Kawasaki Frontale 294  
+**Eșantion:** 5 meciuri acasă pentru FC Tokyo și 5 meciuri în deplasare pentru Kawasaki Frontale.
+
+| Indicator | FC Tokyo (acasă) | Kawasaki Frontale (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 13 | 11 |
+| Goluri primite | 2 | 12 |
+| Meciuri cu gol marcat | 4 | 5 |
+| Meciuri fără gol marcat | 1 | 0 |
+| Meciuri cu gol primit | 1 | 4 |
+| Meciuri fără gol primit | 4 | 1 |
+| Media golurilor marcate | 2,60 | 2,20 |
+| Media golurilor primite | 0,40 | 2,40 |
+
+**Scorurile verificate – FC Tokyo acasă** (de la cel mai recent):
+1. 2–0 — 25.11.2026
+2. 2–0 — 07.11.2026
+3. 6–0 — 25.10.2026
+4. 0–0 — 21.10.2026
+5. 3–0 — 10.10.2026
+
+**Scorurile verificate – Kawasaki Frontale în deplasare** (de la cel mai recent):
+1. 2–1 — 25.11.2026
+2. 4–5 — 15.11.2026
+3. 1–2 — 07.11.2026
+4. 2–4 — 01.11.2026
+5. 2–0 — 28.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Scorurile individuale confirmă totalurile și mediile din tabel.
+
+**Stadiu:** Date agregate și scoruri individuale verificate.
+
+### 2. Al Khaleej – Al-Ittihad
+**ID-uri:** Al Khaleej Saihat 2928; Al-Ittihad FC 2938  
+**Statistici agregate primite:**
+
+| Indicator | Al Khaleej (acasă) | Al-Ittihad (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 8 | 10 |
+| Goluri primite | 8 | 7 |
+| Meciuri cu gol marcat | 4 | 5 |
+| Meciuri fără gol marcat | 1 | 0 |
+| Meciuri cu gol primit | 3 | 5 |
+| Meciuri fără gol primit | 2 | 0 |
+| Media golurilor marcate | 1,60 | 2,00 |
+| Media golurilor primite | 1,60 | 1,40 |
+
+**Scoruri individuale:** de verificat.  
+**Stadiu:** Statistici agregate primite; verificarea scorurilor individuale este în așteptare.
+
+### 3. Al-Nassr – Al-Qadisiyah
+**ID-uri:** Al-Nassr 2939; Al-Qadisiyah FC 2933  
+**Statistici agregate primite:**
+
+| Indicator | Al-Nassr (acasă) | Al-Qadisiyah (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 14 | 18 |
+| Goluri primite | 5 | 2 |
+| Meciuri cu gol marcat | 5 | 5 |
+| Meciuri fără gol marcat | 0 | 0 |
+| Meciuri cu gol primit | 3 | 2 |
+| Meciuri fără gol primit | 2 | 3 |
+| Media golurilor marcate | 2,80 | 3,60 |
+| Media golurilor primite | 1,00 | 0,40 |
+
+**Scoruri individuale:** de verificat.  
+**Stadiu:** Statistici agregate primite; verificarea scorurilor individuale este în așteptare.
+
+### 4. Bali United – PSM Makassar
+**ID-uri:** Bali United 2448; PSM Makassar 2441  
+**Statistici agregate primite:**
+
+| Indicator | Bali United (acasă) | PSM Makassar (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 19 | 5 |
+| Goluri primite | 2 | 5 |
+| Meciuri cu gol marcat | 5 | 3 |
+| Meciuri fără gol marcat | 0 | 2 |
+| Meciuri cu gol primit | 2 | 3 |
+| Meciuri fără gol primit | 3 | 2 |
+| Media golurilor marcate | 3,80 | 1,00 |
+| Media golurilor primite | 0,40 | 1,00 |
+
+**Scoruri individuale:** de verificat.  
+**Stadiu:** Statistici agregate primite; verificarea scorurilor individuale este în așteptare.
+
+### 5. Al-Ahli Jeddah – Al-Faisaly FC
+**ID-uri:** Al-Ahli Jeddah 2929; Al-Faisaly FC 2930  
+**Statistici agregate primite:**
+
+| Indicator | Al-Ahli (acasă) | Al-Faisaly (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 13 | 5 |
+| Goluri primite | 5 | 9 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 5 | 3 |
+| Meciuri fără gol primit | 0 | 2 |
+| Media golurilor marcate | 2,60 | 1,00 |
+| Media golurilor primite | 1,00 | 1,80 |
+
+**Scoruri individuale:** de verificat.  
+**Stadiu:** Statistici agregate primite; verificarea scorurilor individuale este în așteptare.
+
+### 6–30. Partide în așteptare
+
+6. Al Shahaniya – Al-Gharafa  
+7. Pardubice – Slavia Praha  
+8. Arminia Bielefeld – Dynamo Dresden  
+9. Molde – Viking  
+10. Helmond Sport – Jong Utrecht  
+11. MVV – Dordrecht  
+12. FC OSS – Almere City FC  
+13. Waalwijk – Jong AZ  
+14. Telstar – Groningen  
+15. Liège – Lokeren-Temse  
+16. Annecy – Laval  
+17. Dijon – Sochaux  
+18. MC Alger – Zamalek SC  
+19. Bayern München – SC Paderborn 07  
+20. Pisa – Sampdoria  
+21. Wycombe – Milton Keynes Dons  
+22. Bologna – AS Roma  
+23. Toulouse – Paris Saint-Germain  
+24. Sporting CP – Maritimo  
+25. Olimpia – Club Sp. San Lorenzo  
+26. Universitario – Sport Huancayo  
+27. JEF United Chiba – Kashima  
+28. Urawa – Nagoya Grampus  
+29. FC Anyang – Gwangju FC  
+30. Persijap – Arema FC
