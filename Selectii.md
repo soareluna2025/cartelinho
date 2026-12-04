@@ -1221,3 +1221,45 @@ Valorile au fost atribuite comparativ, după reunirea informațiilor disponibile
 - Prin urmare, acest top exprimă **ordinea noastră de încredere relativă**, nu certitudinea că va exista gol.
 
 **Rezumatul concluziei:** selecția și ordinea au rezultat din combinarea formei pe terenul relevant, a frecvenței marcării/primirii golurilor, a formei recente generale și a xG disponibil, cu prudență suplimentară acolo unde datele se contrazic. Procentele sunt etichete orientative ale acestei evaluări, nu probabilități validate.
+
+
+## Clasament H2H – selecția preliminară de 20
+
+**Piață evaluată:** Peste 0,5 goluri în meci (minimum un gol).  
+**Bază:** toate confruntările directe disponibile în `fixtures_history`, indiferent de teren, înregistrate ca meciuri încheiate (`FT`).  
+**Metodă de ordonare:** procentul empiric H2H peste 0,5, apoi numărul total de confruntări; la procente egale, eșantioanele mai mari sunt prioritizate.
+
+| Loc | Meci | H2H cu minimum un gol | Total H2H | Procent empiric |
+|---:|---|---:|---:|---:|
+| 1 | MVV – Dordrecht | 16 | 16 | 100% |
+| 2 | Helmond Sport – Jong Utrecht | 15 | 15 | 100% |
+| 3 | Molde – Viking | 15 | 15 | 100% |
+| 4 | FC OSS – Almere City | 13 | 13 | 100% |
+| 5 | Pardubice – Slavia Praha | 13 | 13 | 100% |
+| 6 | Toulouse – Paris Saint-Germain | 11 | 11 | 100% |
+| 7 | Al-Ahli Jeddah – Al-Faisaly | 10 | 10 | 100% |
+| 8 | Olimpia – Club Sp. San Lorenzo | 10 | 10 | 100% |
+| 9 | Al-Nassr – Al-Qadisiyah | 8 | 8 | 100% |
+| 10 | Al Khaleej – Al-Ittihad | 8 | 8 | 100% |
+| 11 | Arminia Bielefeld – Dynamo Dresden | 6 | 6 | 100% |
+| 12 | Bayern München – SC Paderborn 07 | 2 | 2 | 100% |
+| 13 | FC Tokyo – Kawasaki Frontale | 17 | 18 | 94,4% |
+| 14 | Universitario – Sport Huancayo | 16 | 17 | 94,1% |
+| 15 | Bali United – PSM Makassar | 13 | 14 | 92,9% |
+| 16 | Sporting CP – Maritimo | 11 | 12 | 91,7% |
+| 17 | Al Shahaniya – Al-Gharafa | 8 | 9 | 88,9% |
+| 18 | Bologna – AS Roma | 15 | 17 | 88,2% |
+| 19 | Urawa – Nagoya Grampus | 13 | 16 | 81,3% |
+| 20 | FC Anyang – Gwangju FC | 15 | 19 | 78,9% |
+
+### Observații H2H
+
+- **Eșantioane perfecte și mai consistente:** MVV – Dordrecht (16/16), Helmond Sport – Jong Utrecht (15/15), Molde – Viking (15/15), FC OSS – Almere City (13/13) și Pardubice – Slavia Praha (13/13).
+- **Eșantion perfect, dar insuficient de mare:** Bayern München – Paderborn are 2/2; procentul de 100% nu are aceeași greutate ca 16/16 sau 15/15.
+- **Cele mai multe rezultate H2H fără gol:** FC Anyang – Gwangju (4/19), Urawa – Nagoya (3/16), Bologna – Roma (2/17).
+- Alte confruntări cu cel puțin un 0-0: Al Shahaniya – Al-Gharafa (1/9), Sporting – Maritimo (1/12), Bali United – PSM Makassar (1/14), Universitario – Sport Huancayo (1/17) și FC Tokyo – Kawasaki Frontale (1/18). La Universitario – Sport Huancayo, cel mai recent H2H din 29.11.2026 s-a încheiat 0-0.
+
+### Limitări
+
+Procentele sunt frecvențe istorice observate în confruntările directe, nu probabilități calibrate pentru următorul meci. Numărul și vechimea confruntărilor diferă, iar H2H nu trebuie folosit singur pentru decizia finală. Clasamentul H2H este separat de clasamentul procentual euristic bazat pe forma recentă și terenul relevant, înregistrat anterior în acest document.
+
