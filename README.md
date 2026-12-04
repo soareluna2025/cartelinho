@@ -278,7 +278,7 @@ WITH h2h AS (SELECT fixture_id, match_date, home_team_name, away_team_name, home
 
 Notă: pentru un alt an, actualizăm ambele limite ale intervalului. Procentul reprezintă frecvența empirică în H2H din acel an, nu probabilitatea predictivă a următorului meci. Dacă nu există confruntări eligibile, interogarea returnează zero rânduri.
 
-Comanda următoare rămasă de construit și validat: SQL-08 (controlul calității datelor). Nu o considerăm validată până la testarea rezultatelor.
+Biblioteca SQL-00–SQL-08 este documentată și testată cu rezultatele consemnate în fiecare secțiune.
 
 
 
@@ -290,6 +290,16 @@ WITH ultimele AS (SELECT fixture_id, home_team_id, home_goals, away_goals FROM p
 ```
 
 Notă: numitorul este numărul efectiv de meciuri eligibile, până la maximum 10. Dacă nu există meciuri eligibile, agregarea returnează total 0, iar procentul rămâne NULL. Frecvența istorică și mediile descriptive nu sunt probabilități predictive. Pentru comparație corectă, folosim aceeași definiție FT/PEN și excludem rezultatele administrative AWD.
+
+
+**SQL-08 — Controlul calității datelor pentru meciurile FT/PEN**  
+Stare: testată pe baza de date. Rezultatul verificat: 438.140 de meciuri FT/PEN; zero scoruri lipsă, zero scoruri negative, zero date lipsă, zero ID-uri de echipe lipsă, zero cazuri cu aceeași echipă gazdă și oaspete și zero ID-uri de meci duplicate. Comanda returnează un singur rând cu toate cele șapte verificări. Este un control de integritate a câmpurilor și identificatorilor, nu o confirmare independentă a corectitudinii sportive a fiecărui rezultat.
+
+```sql
+SELECT COUNT(*) AS total_meciuri, COUNT(*) FILTER (WHERE home_goals IS NULL OR away_goals IS NULL) AS scoruri_lipsa, COUNT(*) FILTER (WHERE home_goals < 0 OR away_goals < 0) AS scoruri_negative, COUNT(*) FILTER (WHERE match_date IS NULL) AS date_lipsa, COUNT(*) FILTER (WHERE home_team_id IS NULL OR away_team_id IS NULL) AS id_echipe_lipsa, COUNT(*) FILTER (WHERE home_team_id = away_team_id) AS echipe_identice, COUNT(*) - COUNT(DISTINCT fixture_id) AS meciuri_duplicate FROM public.fixtures_history WHERE status_short IN ('FT','PEN');
+```
+
+Notă: verificarea duplicatelor se face în interiorul setului FT/PEN. Pentru auditul global al tabelului, inclusiv alte statusuri, se rulează separat verificarea unicității pe toate rândurile. Rezultatele NULL la scoruri sunt numărate separat de scorurile negative; comparațiile SQL cu NULL nu sunt considerate negative.
 
 ### 4.7. Verificări de integritate deja executate
 
