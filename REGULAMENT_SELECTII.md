@@ -1,203 +1,226 @@
-# REGULAMENTUL ANALIZEI EVENIMENTELOR – OVER 0.5 GOLURI
+# REGULAMENTUL ANALIZEI EVENIMENTELOR — OVER 0.5 GOLURI
 
-## 1. Scopul documentului
+**Versiune:** 2.0  
+**Scop:** evaluarea consecventă a evenimentelor pentru piața Over 0.5 goluri în meci.
 
-Acest regulament stabilește metodologia standard pentru analiza fiecărui eveniment candidat la selecția „Minimum un gol în meci” (Over 0.5).
+## 1. Obiectiv și domeniu
 
-Scopul este să decidem, pe baza datelor verificabile, dacă un eveniment este:
-- foarte pertinent;
-- pertinent;
-- de urmărit;
-- slab;
-- de eliminat.
+Piața analizată este **Over 0.5 goluri în meci**: meciul trebuie să conțină cel puțin un gol, indiferent de echipa care înscrie. Nu este piața „ambele echipe marchează”.
 
-Regulamentul este baza analizei zilnice. Numai evenimentele care trec prin această analiză și sunt aprobate pentru lista zilei vor fi transferate ulterior în fișierul **FINALE**.
-
-**Important:** statisticile istorice nu garantează rezultatul viitor. Procentele și punctajele sunt instrumente de evaluare, nu certitudini.
+Regulamentul se aplică fiecărui eveniment primit, indiferent dacă lista conține 2, 10, 100 sau peste 1.000 de meciuri. Ordinea operațiunilor este definită în `WORKFLOW_ANALIZA.md`.
 
 ## 2. Principii obligatorii
 
-1. Toate evenimentele sunt evaluate după aceleași criterii.
-2. Nu favorizăm echipele cunoscute, campionatele populare sau cotele aparent atractive.
-3. Nu tragem concluzii dintr-un singur indicator.
-4. Separăm datele observate de interpretările și estimările noastre.
-5. Nu inventăm date lipsă. Marcăm informația ca indisponibilă și explicăm efectul asupra evaluării.
-6. Verificăm identitatea echipelor și ID-urile înainte de analiză.
-7. Analiza trebuie să folosească numai informații disponibile înainte de începerea meciului; rezultatul ulterior nu poate influența evaluarea retrospectivă.
-8. Orice modificare a metodologiei trebuie documentată și aplicată consecvent.
+1. Aplicăm aceleași criterii tuturor evenimentelor.
+2. Nu favorizăm echipe cunoscute, ligi populare sau cote atractive.
+3. Nu decidem pe baza unui singur indicator.
+4. Separăm datele observate, estimările și interpretarea.
+5. Nu inventăm date lipsă și nu completăm artificial eșantioane.
+6. Confirmăm identitatea echipelor și ID-urile înainte de extragerea statisticilor.
+7. Folosim numai informații disponibile înainte de start pentru evaluarea pre-meci.
+8. Verificăm scorurile individuale, totalurile și mediile.
+9. Nu numărăm de două ori același eveniment.
+10. Orice schimbare de metodologie se documentează și se aplică uniform.
 
 ## 3. Identificarea evenimentului
 
-Înainte de analiză se confirmă:
-- ID-ul evenimentului;
-- numele echipei gazdă și al echipei oaspete;
-- ID-ul echipei gazdă și ID-ul echipei oaspete;
-- competiția;
-- data și ora de începere;
+Înainte de analiză confirmăm, în măsura în care sunt disponibile:
+- fixture_id;
+- numele și team_id pentru gazdă și oaspete;
+- competiția și league_id;
+- data, ora și fusul orar;
 - statutul evenimentului.
 
-Dacă identitatea sau ID-urile nu pot fi confirmate, evenimentul rămâne în așteptare și nu primește verdict final.
+Dacă identitatea sau ID-urile nu pot fi confirmate, evenimentul rămâne „în așteptare — identificare”. Nu ghicim ID-uri pe baza unor nume asemănătoare. Verificăm echipele de rezerve, U21/U19, feminine și formațiile cu denumiri apropiate.
 
-## 4. Forma ofensivă pe teren relevant – ultimele 10 meciuri
+## 4. Etapa I — Filtrul inițial 5 + 5
 
-Acesta este criteriul principal.
+Acesta este filtrul standard de triere și păstrează metoda de lucru folosită în selecțiile inițiale.
 
-Se extrag:
-- ultimele 10 meciuri în care echipa gazdă a jucat acasă;
-- ultimele 10 meciuri în care echipa oaspete a jucat în deplasare.
+Pentru fiecare eveniment extragem separat:
+- ultimele 5 meciuri încheiate acasă ale gazdei;
+- ultimele 5 meciuri încheiate în deplasare ale oaspetelui.
 
-Pentru fiecare echipă se înregistrează:
-- numărul efectiv de meciuri disponibile;
-- meciurile în care a marcat cel puțin un gol;
-- meciurile în care nu a marcat;
-- totalul golurilor marcate;
-- media golurilor marcate pe meci;
-- totalul golurilor primite;
-- media golurilor primite pe meci.
+Pentru fiecare echipă înregistrăm:
+- numărul real de meciuri disponibile;
+- scorurile individuale și datele;
+- golurile marcate și primite;
+- meciurile cu gol marcat și fără gol marcat;
+- meciurile cu gol primit și fără gol primit;
+- media golurilor marcate și primite.
 
-Formula frecvenței de înscriere:
+**Frecvența de marcare** = meciuri în care echipa a marcat cel puțin un gol / meciuri analizate × 100.
 
-**Frecvența de înscriere (%) = meciuri cu cel puțin un gol marcat / meciuri analizate × 100**
+**Frecvența de primire** = meciuri în care echipa a primit cel puțin un gol / meciuri analizate × 100.
 
-Dacă nu există 10 meciuri disponibile, se folosește eșantionul real și se semnalează dimensiunea redusă. Nu se prezintă un eșantion mai mic ca și cum ar conține 10 meciuri.
+Nu confundăm frecvența de marcare a unei echipe cu frecvența de primire a adversarului. Pentru Over 0.5 este suficient ca una dintre echipe să înscrie, dar analiza trebuie să arate clar care echipă oferă argumentul ofensiv.
 
-## 5. Forma recentă – ultimele 5 meciuri
+Dacă sunt disponibile mai puțin de 5 meciuri eligibile, folosim eșantionul real și marcăm limitarea. Nu extrapolăm.
 
-Se verifică separat ultimele 5 meciuri ale fiecărei echipe, indiferent de teren.
+## 5. Etapa II — Verificarea extinsă 10 + 10
 
-Se înregistrează:
-- meciurile cu gol marcat;
-- meciurile fără gol marcat;
-- golurile marcate;
-- media golurilor;
-- succesiunea rezultatelor și eventualele serii recente fără gol.
+Pentru candidații care trec de filtrul inițial sau pentru evenimentele pe care utilizatorul cere să le aprofundăm, extragem:
+- ultimele 10 meciuri acasă ale gazdei;
+- ultimele 10 meciuri în deplasare ale oaspetelui.
 
-Scopul este identificarea schimbărilor recente. O formă generală bună nu trebuie să ascundă o scădere ofensivă evidentă.
+Calculăm aceiași indicatori ca la etapa 5+5 și comparăm cele două eșantioane.
 
-## 6. Confruntările directe – H2H
+Interpretare:
+- dacă 5+5 și 10+10 susțin aceeași tendință, avem confirmare suplimentară;
+- dacă eșantionul scurt este mult mai bun decât cel extins, semnalăm posibilă supraevaluare a formei recente;
+- dacă eșantionul scurt este mai slab decât cel extins, verificăm dacă există o deteriorare recentă;
+- dacă eșantioanele sunt mici sau incomplete, reducem nivelul de încredere.
 
-Se analizează confruntările directe disponibile între cele două echipe.
+Eșantioanele 5 și 10 sunt prezentate distinct. Nu le adunăm și nu le tratăm ca eșantioane independente.
 
-Se înregistrează:
+## 6. Etapa III — Forma generală recentă
+
+Verificăm ultimele 5 meciuri încheiate ale fiecărei echipe, indiferent de teren.
+
+Înregistrăm scorurile, golurile marcate, meciurile fără gol și eventualele serii recente. Această etapă identifică schimbări de formă care pot să nu apară încă în eșantionul specific acasă/deplasare.
+
+## 7. Etapa IV — Confruntările directe (H2H)
+
+Pentru perechea de echipe analizăm toate confruntările directe disponibile în istoricul verificat.
+
+Înregistrăm:
 - numărul total de confruntări;
-- numărul meciurilor cu cel puțin un gol;
-- numărul meciurilor 0-0;
-- procentul Over 0.5;
+- meciurile cu cel puțin un gol;
+- meciurile 0-0;
+- frecvența empirică Over 0.5;
 - data celei mai recente confruntări;
-- vechimea și relevanța eșantionului.
+- vechimea eșantionului și distribuția pe ani;
+- confruntările din anul calendaristic curent;
+- rezultatele exacte ale întâlnirilor recente.
 
-Formula:
+Formula frecvenței empirice H2H:
+**H2H Over 0.5 (%) = confruntări cu cel puțin un gol / total confruntări valide × 100.**
 
-**H2H Over 0.5 (%) = confruntări cu cel puțin un gol / total confruntări analizate × 100**
+### 7.1. Repetarea confruntărilor în același an
 
-Un procent ridicat bazat pe foarte puține meciuri are încredere statistică redusă. H2H nu trebuie să decidă singur verdictul și trebuie interpretat împreună cu forma actuală.
+Dacă echipele s-au întâlnit de două sau mai multe ori în același an:
+1. afișăm toate rezultatele și datele;
+2. verificăm dacă rezultatele au un tipar asemănător;
+3. semnalăm explicit repetarea scorurilor fără gol sau a meciurilor cu puține goluri;
+4. verificăm dacă meciurile au avut contexte diferite (competiție, teren, lot), numai dacă informația este disponibilă;
+5. comparăm semnalul cu forma actuală 5+5 și 10+10.
 
-## 7. Capacitatea defensivă a adversarului
+**Regulă fermă:** H2H este un semnal suplimentar de confirmare sau risc. Nu elimină automat un eveniment și nu anulează singur forma actuală. Două rezultate asemănătoare merită atenție, dar nu demonstrează că următorul meci se va repeta.
 
-Se evaluează dacă adversarul permite frecvent goluri:
-- golurile primite în eșantionul relevant;
-- frecvența meciurilor în care a primit cel puțin un gol;
+Un procent H2H de 100% din două meciuri nu are aceeași greutate ca 100% din 15–20 de meciuri. Raportăm întotdeauna procentul împreună cu numărul de confruntări.
+
+## 8. Etapa V — Apărarea adversarului și contextul complementar
+
+Evaluăm:
+- cât de des adversarul primește gol pe terenul relevant;
 - media golurilor primite;
-- constanța sau variația acestor indicatori.
+- consistența defensivă;
+- xG/xGA, dacă sunt disponibile și comparabile;
+- absențe importante confirmate;
+- schimbări importante de lot sau antrenor;
+- context competițional relevant, numai pe bază de informații verificate.
 
-Acest criteriu completează analiza atacului. Pentru Over 0.5 este relevant dacă cel puțin una dintre echipe are argumente solide pentru a marca, dar vulnerabilitatea defensivă a adversarului nu trebuie presupusă fără date.
+Datele complementare nu înlocuiesc scorurile efective. Dacă lipsesc, marcăm „indisponibil”; nu inventăm și nu presupunem.
 
-## 8. Stabilitatea datelor și riscurile
+## 9. Semnale de risc
 
-Se caută semnale care pot reduce încrederea:
-- eșantioane insuficiente;
-- rezultate recente care contrazic tendința pe termen mai lung;
-- mai multe meciuri recente fără gol;
-- diferențe mari între performanța acasă și cea în deplasare;
-- schimbări importante de lot sau absențe ofensive, numai dacă sunt confirmate din surse credibile;
-- context competițional relevant, numai dacă există informații verificabile;
-- date incomplete, neconcordante sau posibil incorecte.
+Următoarele sunt semnale care impun atenție și explicație, nu eliminări automate:
+- una dintre echipe nu a marcat în cel puțin 3 din ultimele 5 meciuri relevante;
+- frecvența de marcare este sub 60% în eșantionul relevant de 10;
+- există o scădere clară în ultimele 5 față de eșantionul extins;
+- H2H recent conține rezultate 0-0 sau repetă un tipar cu puține goluri;
+- atacul ambelor echipe este slab în eșantioanele relevante;
+- eșantioanele sunt insuficiente;
+- datele sunt contradictorii sau identitatea evenimentului este incertă;
+- există absențe ofensive importante confirmate.
 
-Fiecare risc trebuie descris concret. Nu se introduc presupuneri ca fapte.
+Pentru fiecare risc precizăm datele concrete care îl susțin și efectul asupra concluziei. Nu transformăm un semnal izolat într-o regulă de eliminare neaprobată.
 
-## 9. Sistemul propus de punctaj – 100 de puncte
+## 10. Verdictul standard
 
-Ponderile inițiale propuse sunt:
+Fiecare eveniment primește una dintre următoarele etichete:
 
-| Criteriu | Punctaj maxim |
-|---|---:|
-| Forma ofensivă pe teren relevant – ultimele 10 | 35 |
-| Forma ofensivă recentă – ultimele 5 | 20 |
-| H2H | 15 |
-| Capacitatea defensivă a adversarului de a permite goluri | 15 |
-| Stabilitatea și consistența statisticilor | 15 |
-| **Total** | **100** |
-
-Punctajul fiecărui criteriu trebuie justificat prin indicatori observați. Nu se acordă puncte doar pe baza reputației echipei sau a unei impresii.
-
-Aceste ponderi sunt o versiune inițială de lucru. Ele trebuie validate prin testare istorică înainte de a fi considerate calibrate. Regulile finale privind pragul minim, rolul H2H și eliminarea automată urmează să fie confirmate separat.
-
-## 10. Clasificarea propusă
-
-| Punctaj | Clasificare |
+| Verdict | Semnificație |
 |---|---|
-| 90–100 | Foarte pertinent |
-| 80–89 | Pertinent |
-| 70–79 | De urmărit |
-| 60–69 | Slab |
-| Sub 60 | Eliminat |
+| **Favorabil** | Indicatorii principali susțin Over 0.5, iar riscurile identificate sunt limitate. |
+| **Favorabil cu rezerve** | Există susținere, dar și un risc concret care trebuie luat în calcul. |
+| **Neconcludent** | Indicatorii sunt amestecați sau nu există suficiente date pentru o concluzie solidă. |
+| **Slab susținut** | Datele oferă argumente insuficiente sau riscuri importante pentru Over 0.5. |
+| **Date insuficiente** | Identitatea, scorurile sau eșantionul nu permit o evaluare responsabilă. |
 
-Pragurile sunt orientative până la validarea lor pe rezultate istorice. Un punctaj nu reprezintă direct probabilitatea matematică de Over 0.5.
+Verdictul trebuie justificat prin argumente pro, riscuri, calitatea datelor și motivul principal al concluziei.
 
-## 11. Semnale de risc propuse pentru verificare
+## 11. Stele și procente
 
-Următoarele situații trebuie semnalate în fișa meciului:
-- una dintre echipe nu a marcat în cel puțin 3 dintre ultimele 5 meciuri relevante;
-- frecvența de înscriere este sub 60% în ultimele 10 meciuri relevante;
-- forma ultimelor 5 meciuri arată o deteriorare clară față de eșantionul de 10;
-- există absențe ofensive importante confirmate;
-- datele sunt insuficiente sau contradictorii.
+Stelele pot fi folosite în `FINALE` ca **rating comparativ**, nu ca probabilitate:
 
-Aceste semnale sunt, în versiunea actuală, factori de risc propuși. Nu produc automat eliminarea până când regula de eliminare nu este confirmată.
+- ★★★★★ — susținere statistică foarte puternică;
+- ★★★★☆ — susținere bună, cu unele rezerve;
+- ★★★☆☆ — susținere mixtă sau risc vizibil;
+- ★★☆☆☆ — susținere slabă;
+- ★☆☆☆☆ — susținere foarte slabă.
 
-## 12. Fișa obligatorie pentru fiecare eveniment
+Stelele trebuie să fie coerente cu verdictul și să aibă justificare. Ele nu garantează un gol.
 
-Fiecare analiză trebuie să conțină:
+Procentele pot fi prezentate numai dacă este clar ce reprezintă:
+- frecvențele istorice observate se etichetează drept **frecvențe empirice** și se însoțesc de numărul de meciuri;
+- estimările euristice se etichetează explicit drept estimări orientative, nu probabilități calibrate;
+- probabilitățile predictive pot fi prezentate ca atare numai dacă provin dintr-un model definit, testat retrospectiv și validat pe date separate, fără data leakage.
 
-1. Identificarea evenimentului și ID-urile confirmate.
-2. Forma gazdei în ultimele 10 meciuri acasă.
-3. Forma oaspetelui în ultimele 10 meciuri în deplasare.
-4. Forma recentă a ambelor echipe în ultimele 5 meciuri.
-5. H2H: volum, procent, rezultate fără gol și vechimea datelor.
-6. Capacitatea defensivă a adversarului.
-7. Riscurile și limitele datelor.
-8. Punctajul pe fiecare criteriu și totalul din 100.
-9. Verdictul: foarte pertinent / pertinent / de urmărit / slab / eliminat.
-10. Explicația verdictului și motivele principale pro și contra.
+Nu inventăm procente doar pentru a ordona meciurile. Dacă diferențele nu pot fi susținute numeric, folosim ordonare calitativă și explicăm criteriul.
 
-## 13. Fluxul zilnic de lucru
+## 12. Punctaj ponderat
 
-1. Primim lista evenimentelor zilei.
-2. Confirmăm ID-urile evenimentelor și ale echipelor.
-3. Aplicăm aceeași analiză fiecărui eveniment.
-4. Înregistrăm datele și justificarea punctajului.
-5. Comparăm evenimentele și identificăm riscurile.
-6. Stabilim lista evenimentelor care îndeplinesc criteriile zilei.
-7. Transferăm în **FINALE** numai lista finală aprobată, cu data, ora, numele echipelor, ID-ul evenimentului, ID-urile echipelor și ratingul stabilit.
+Nu există în prezent un sistem de punctaj din 100 aprobat și validat. Nu calculăm și nu afișăm un asemenea punctaj ca metodă oficială.
 
-Fișierul **FINALE** este lista operațională a selecțiilor zilei. Prezentul regulament rămâne documentul metodologic de referință.
+Un sistem ponderat poate fi introdus ulterior numai după:
+1. definirea exactă a formulei;
+2. calcularea exclusiv din date pre-meci;
+3. backtest pe un eșantion suficient;
+4. evaluare pe perioade/date separate;
+5. verificarea calibrării și a stabilității;
+6. documentarea versiunii și a limitărilor.
 
-## 14. Validarea metodologiei
+Până atunci, verdictul este bazat pe indicatorii observați și argumentarea transparentă.
 
-Înainte de a considera punctajul un instrument predictiv valid, trebuie testat pe un număr suficient de meciuri istorice.
+## 13. Fișa obligatorie pentru fiecare eveniment
 
-Pentru fiecare meci istoric:
-- se folosesc numai datele care erau disponibile înainte de start;
-- se calculează punctajul fără a cunoaște rezultatul;
-- se înregistrează dacă meciul a avut cel puțin un gol;
-- se calculează rata reală Over 0.5 pentru fiecare interval de punctaj;
-- se compară rezultatele între categorii;
-- se ajustează ponderile numai pe baza rezultatelor testării.
+Fiecare analiză aprofundată trebuie să includă:
+1. identificarea evenimentului și ID-urile;
+2. forma gazdei în ultimele 5 și, când se aplică, 10 meciuri acasă;
+3. forma oaspetelui în ultimele 5 și, când se aplică, 10 deplasări;
+4. forma generală recentă a ambelor echipe;
+5. scorurile individuale și totalurile verificate;
+6. H2H complet disponibil, H2H din anul curent și tipare repetate;
+7. capacitatea defensivă relevantă;
+8. date complementare și indisponibilități;
+9. argumente pro și riscuri;
+10. verdictul standard și justificarea.
 
-Trebuie evitată folosirea accidentală a informațiilor apărute după meci (data leakage). Rezultatele testării trebuie păstrate separat de estimările inițiale.
+Formatul de completare este în `TEMPLATE_ANALIZA.md`.
 
-## 15. Statutul regulamentului
+## 14. Selecția preliminară și lista finală
 
-Acest document reprezintă versiunea inițială a metodologiei. Ponderile, pragurile și regulile de eliminare sunt propuneri de lucru până la confirmarea lor și validarea statistică.
+- `Selectii.md` păstrează lista de evenimente analizate, datele, verificările, observațiile, clasamentele și motivele pentru care un eveniment intră sau nu intră în selecția preliminară.
+- `FINALE` păstrează numai evenimentele aprobate pentru lista operațională a zilei.
+- Selecția preliminară nu este automat selecția finală.
+- Un rating sau un clasament nu aprobă automat un eveniment.
+- Nu eliminăm din documentarea lotului evenimentele care nu au intrat în FINALE; păstrăm motivul și stadiul lor.
 
-Orice schimbare ulterioară trebuie făcută explicit și documentată, astfel încât analizele din zile diferite să rămână comparabile.
+## 15. Validare și controlul calității
+
+Pentru a verifica eficiența metodologiei:
+- păstrăm verdictul și datele așa cum erau cunoscute înainte de start;
+- după terminarea meciului, înregistrăm separat rezultatul real;
+- calculăm rata Over 0.5 pe categorii și pe verdict;
+- evaluăm separat competițiile, perioadele și dimensiunea eșantionului;
+- nu modificăm retrospectiv analiza inițială pentru a o face să pară corectă;
+- schimbăm metodologia numai după testare documentată.
+
+Rezultatul unui singur meci nu validează și nu infirmă singur o metodă.
+
+## 16. Statutul documentului
+
+Aceasta este versiunea operațională de referință. Filtrul inițial 5+5, verificarea extinsă 10+10, analiza formei generale și H2H sunt etape distincte. Nu se introduc praguri automate noi fără testare și documentare.
+
+**Principiu final:** toate evenimentele sunt tratate consecvent; datele sunt verificabile; riscurile sunt vizibile; concluzia nu depășește ceea ce pot susține datele.
