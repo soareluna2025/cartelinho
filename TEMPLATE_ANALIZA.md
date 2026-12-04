@@ -199,5 +199,6 @@ Raportăm întotdeauna numitorul. Nu interpretăm rata observată ca probabilita
 - [ ] Riscurile au severitate și impact argumentate.
 - [ ] Rezultatul post-meci este separat de analiza pre-meci, dacă meciul s-a încheiat.
 - [ ] Nicio estimare euristică nu este prezentată ca probabilitate calibrată.
-- [ ] Lista FINALE conține numai evenimente aprobate.
+- [ ] `FINALE.md` conține numai evenimente aprobate explicit de utilizator.
+- [ ] Lista FINALE nu a fost arhivată sau resetată automat; curățarea se face numai la confirmarea utilizatorului.
 - [ ] Numărul evenimentelor din registru este reconciliat cu numărul primit.
