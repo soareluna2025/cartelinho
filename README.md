@@ -37,13 +37,17 @@ Controlul calității include identitatea, sezonul, statutul meciurilor istorice
 
 Lipsa unei statistici complementare nu este automat un argument sportiv contra. Conflictele dintre surse rămân vizibile. Pentru evaluarea pre-meci nu folosim informații apărute după start.
 
-### 3.2. Filtrul inițial obligatoriu 5+5
+### 3.2. Extragerea standard 10+10 — o singură căutare
 
-Pentru fiecare meci:
-- ultimele 5 meciuri încheiate **acasă** ale gazdei;
-- ultimele 5 meciuri încheiate **în deplasare** ale oaspetelui.
+Pentru fiecare meci, extragem:
+- ultimele 10 meciuri încheiate **acasă** ale gazdei;
+- ultimele 10 meciuri încheiate **în deplasare** ale oaspetelui.
 
-Pentru ambele echipe verificăm separat:
+Aceasta este căutarea standard. Nu executăm separat o căutare pentru ultimele 5, deoarece ultimele 5 sunt deja incluse în setul de 10.
+
+Pentru fiecare echipă calculăm din aceleași 10 rezultate:
+- indicatorii pentru ultimele 5 meciuri;
+- indicatorii pentru toate ultimele 10 meciuri;
 - numărul real de meciuri disponibile;
 - scorurile individuale și datele;
 - golurile marcate și primite;
@@ -55,15 +59,15 @@ Pentru ambele echipe verificăm separat:
 Frecvența de marcare = meciuri în care echipa a marcat cel puțin un gol / meciuri analizate × 100.
 Frecvența de primire = meciuri în care echipa a primit cel puțin un gol / meciuri analizate × 100.
 
-Nu confundăm marcarea cu primirea unui gol. Dacă sunt disponibile mai puțin de 5 meciuri eligibile, raportăm eșantionul real, fără extrapolare.
+Nu confundăm marcarea cu primirea unui gol. Dacă sunt disponibile mai puțin de 10 meciuri eligibile, raportăm eșantionul real. Dacă sunt disponibile între 5 și 9, calculăm separat indicatorii pentru ultimele 5 și pentru întregul eșantion disponibil. Dacă sunt mai puțin de 5, raportăm doar eșantionul disponibil și semnalăm limita.
 
-### 3.3. Verificarea extinsă 10+10
+### 3.3. Compararea formei pe 5 și 10 meciuri
 
-Pentru candidați sau la cererea utilizatorului:
-- ultimele 10 meciuri acasă ale gazdei;
-- ultimele 10 meciuri în deplasare ale oaspetelui.
+Comparația se face în interiorul aceleiași extrageri de 10 meciuri:
+- ultimele 5 arată forma foarte recentă;
+- toate cele 10 oferă o perspectivă mai amplă.
 
-Calculăm aceiași indicatori și comparăm cu filtrul 5+5. Eșantioanele de 5 și 10 se prezintă distinct; nu se adună și nu sunt tratate ca independente. O diferență mare între forma scurtă și cea extinsă trebuie explicată.
+Cele două intervale se raportează separat, nu se adună și nu sunt tratate ca eșantioane independente. O diferență mare între forma scurtă și cea extinsă trebuie explicată. Nu este necesară o a doua interogare SQL pentru intervalul de 5 meciuri.
 
 ### 3.4. Forma generală recentă
 
@@ -202,8 +206,8 @@ Pot exista și alte tabele. Aceasta este harta tabelelor cunoscute, nu o inventa
 ### 4.5. Reguli pentru extragerea istoricului
 
 - Folosim numai meciuri încheiate, cu statut confirmat (de exemplu `FT`) și scorurile completate.
-- Filtrul standard este 5 acasă pentru gazdă și 5 deplasare pentru oaspete.
-- Verificarea extinsă este 10 acasă și 10 deplasare.
+- Extragerea standard este 10 acasă pentru gazdă și 10 deplasare pentru oaspete; din aceleași rezultate calculăm separat indicatorii pentru ultimele 5 și pentru toate cele 10.
+- Nu executăm interogări separate pentru 5 și 10 în analiza acasă/deplasare.
 - Forma generală folosește ultimele 5 apariții ale fiecărei echipe, indiferent de teren.
 - Eșantioanele rămân separate și se ordonează după dată descrescător; la egalitate folosim un criteriu stabil precum `fixture_id`.
 - Dacă sunt disponibile mai puține meciuri, raportăm numărul real.
