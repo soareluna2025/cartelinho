@@ -900,7 +900,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 25–30. Partide în așteptare
+### 25. Olimpia – Club Sp. San Lorenzo
+
+**ID-uri:** Olimpia 1182; Club Sp. San Lorenzo 2125  
+**Eșantion:** 5 meciuri acasă pentru Olimpia și 5 meciuri în deplasare pentru Club Sp. San Lorenzo.
+
+| Indicator | Olimpia (acasă) | Club Sp. San Lorenzo (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 13 | 6 |
+| Goluri primite | 3 | 6 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 3 | 4 |
+| Meciuri fără gol primit | 2 | 1 |
+| Media golurilor marcate | 2,60 | 1,20 |
+| Media golurilor primite | 0,60 | 1,20 |
+
+**Scorurile verificate – Olimpia acasă** (de la cel mai recent):
+1. 2–1 — 22.11.2026
+2. 4–1 — 05.11.2026
+3. 3–0 — 17.10.2026
+4. 1–1 — 06.10.2026
+5. 3–0 — 13.09.2026
+
+**Scorurile verificate – Club Sp. San Lorenzo în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 1–1 — 23.11.2026
+2. 2–0 — 03.11.2026
+3. 2–3 — 18.10.2026
+4. 1–1 — 03.10.2026
+5. 0–1 — 11.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Olimpia 13 goluri marcate și 3 primite; Club Sp. San Lorenzo 6 marcate și 6 primite.
+
+**Observație statistică:** Olimpia a marcat în toate cele 5 meciuri de acasă. Club Sp. San Lorenzo a marcat în 4/5 deplasări, iar Olimpia a primit gol în 3/5 meciuri acasă. Indicatorii sunt foarte favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 26–30. Partide în așteptare
 
 20. Pisa – Sampdoria  
 21. Wycombe – Milton Keynes Dons  
