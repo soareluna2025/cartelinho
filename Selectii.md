@@ -234,7 +234,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 7–30. Partide în așteptare
+### 7. Pardubice – Slavia Praha
+
+**ID-uri:** Pardubice 3724; Slavia Praha 560  
+**Eșantion:** 5 meciuri acasă pentru Pardubice și 5 meciuri în deplasare pentru Slavia Praha.
+
+| Indicator | Pardubice (acasă) | Slavia Praha (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 11 | 10 |
+| Goluri primite | 5 | 4 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 4 | 2 |
+| Meciuri fără gol primit | 1 | 3 |
+| Media golurilor marcate | 2,20 | 2,00 |
+| Media golurilor primite | 1,00 | 0,80 |
+
+**Scorurile verificate – Pardubice acasă** (de la cel mai recent):
+1. 1–1 — 22.11.2026
+2. 1–2 — 31.10.2026
+3. 3–0 — 17.10.2026
+4. 4–1 — 02.10.2026
+5. 2–1 — 19.09.2026
+
+**Scorurile verificate – Slavia Praha în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 2–0 — 21.11.2026
+2. 5–0 — 31.10.2026
+3. 2–2 — 20.10.2026
+4. 0–2 — 13.10.2026
+5. 1–0 — 09.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Scorurile individuale confirmă totalurile: Pardubice 11 goluri marcate și 5 primite; Slavia Praha 10 marcate și 4 primite.
+
+**Observație statistică:** Pardubice a marcat în toate cele 5 meciuri de acasă. Slavia Praha a marcat în 4/5 deplasări și are o medie de 2,00 goluri marcate. Indicatorii susțin favorabil selecția de minimum un gol în meci, fără a garanta rezultatul.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 8–30. Partide în așteptare
 
 6. Al Shahaniya – Al-Gharafa  
 7. Pardubice – Slavia Praha  
