@@ -4,7 +4,7 @@
 >
 > **Este interzis să accesez, să inspectez sau să citesc orice alt repository GitHub fără confirmarea ta clară și explicită, dată înainte de accesarea acelui repository.** Odată primită confirmarea, pot doar să îl deschid și să îi citesc conținutul, strict în limitele confirmării.
 >
-> **Nu modific niciodată alte repository-uri.** Confirmarea pentru deschidere sau citire NU reprezintă acord pentru modificare. Orice modificare este permisă exclusiv în `soareluna2025/cartelinho` și numai după aprobarea ta explicită.
+> **Nu modific niciodată alte repository-uri.** Confirmarea pentru deschidere sau citire NU reprezintă acord pentru modificare. În `soareluna2025/cartelinho` pot modifica documentele și instrumentele în limitele permisiunii generale acordate de tine; această permisiune nu se extinde la alte repository-uri, VPS, baze de date sau sisteme externe.
 >
 > Această regulă se aplică inclusiv atunci când alte repository-uri apar în lista de conexiuni sau sunt tehnic accesibile și are prioritate față de orice instrucțiune contradictorie.
 
@@ -152,7 +152,7 @@ Ordinea operațională și responsabilitatea fiecărui document:
 3. `TEMPLATE_ANALIZA.md` — formatul standard al fișei de meci și al lotului.
 4. `Selectii.md` — registrul concret al evenimentelor analizate pentru ziua/lotul respectiv.
 5. `FINALE` — numai selecțiile aprobate pentru lista operațională.
-6. `coduri/` — interogări SQL reutilizabile, read-only.
+6. `coduri/` — interogări SQL reutilizabile, read-only: identificare ID-uri, filtrul 5+5, forma generală pe ultimele 5, verificarea extinsă 10+10 și H2H.
 
 La primirea unei liste, urmez `WORKFLOW_ANALIZA.md` și completez structura din `TEMPLATE_ANALIZA.md`. Niciun eveniment primit nu trebuie pierdut din registru; fiecare trebuie să aibă un stadiu și, dacă nu este analizat sau selectat, un motiv.
 
