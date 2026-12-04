@@ -715,7 +715,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 20–30. Partide în așteptare
+### 20. Pisa – Sampdoria
+
+**ID-uri:** Pisa 801; Sampdoria 498  
+**Eșantion:** 5 meciuri acasă pentru Pisa și 5 meciuri în deplasare pentru Sampdoria.
+
+| Indicator | Pisa (acasă) | Sampdoria (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 10 | 5 |
+| Goluri primite | 11 | 8 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 5 | 4 |
+| Meciuri fără gol primit | 0 | 1 |
+| Media golurilor marcate | 2,00 | 1,00 |
+| Media golurilor primite | 2,20 | 1,60 |
+
+**Scorurile verificate – Pisa acasă** (de la cel mai recent):
+1. 1–1 — 25.11.2026
+2. 2–2 — 07.11.2026
+3. 3–3 — 28.10.2026
+4. 3–1 — 17.10.2026
+5. 1–4 — 11.09.2026
+
+**Scorurile verificate – Sampdoria în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 2–1 — 25.11.2026
+2. 1–0 — 08.11.2026
+3. 0–2 — 27.10.2026
+4. 1–1 — 24.10.2026
+5. 1–4 — 09.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Pisa 10 goluri marcate și 11 primite; Sampdoria 5 marcate și 8 primite.
+
+**Observație statistică:** Pisa a marcat și a primit gol în toate cele 5 meciuri de acasă. Sampdoria a marcat în 4/5 deplasări și a primit gol în 4/5. Indicatorii sunt favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 21–30. Partide în așteptare
 
 20. Pisa – Sampdoria  
 21. Wycombe – Milton Keynes Dons  
