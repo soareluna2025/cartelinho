@@ -419,7 +419,63 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 12–30. Partide în așteptare
+### 12. FC OSS – Almere City FC
+
+**ID-uri:** FC OSS 423; Almere City FC 419  
+**Eșantion:** 5 meciuri acasă pentru FC OSS și 5 meciuri în deplasare pentru Almere City FC.
+
+| Indicator | FC OSS (acasă) | Almere City FC (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 12 | 10 |
+| Goluri primite | 6 | 7 |
+| Meciuri cu gol marcat | 5 | 5 |
+| Meciuri fără gol marcat | 0 | 0 |
+| Meciuri cu gol primit | 4 | 3 |
+| Meciuri fără gol primit | 1 | 2 |
+| Media golurilor marcate | 2,40 | 2,00 |
+| Media golurilor primite | 1,20 | 1,40 |
+
+**Scorurile verificate – FC OSS acasă** (de la cel mai recent):
+1. 1–0 — 20.11.2026
+2. 1–1 — 06.11.2026
+3. 3–3 — 23.10.2026
+4. 3–1 — 09.10.2026
+5. 4–1 — 03.10.2026
+
+**Scorurile verificate – Almere City FC în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 3–1 — 06.11.2026
+2. 2–1 — 30.10.2026
+3. 2–0 — 27.10.2026
+4. 1–2 — 17.10.2026
+5. 2–3 — 25.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: FC OSS 12 goluri marcate și 6 primite; Almere City FC 10 marcate și 7 primite.
+
+**Observație statistică:** Ambele echipe au marcat în toate cele 5 meciuri analizate pe terenul relevant. FC OSS a avut media de 2,40 goluri marcate acasă, iar Almere City FC media de 2,00 în deplasare. Indicatorii sunt foarte favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 13–30. Partide în așteptare
+
+13. Waalwijk – Jong AZ  
+14. Telstar – Groningen  
+15. Liège – Lokeren-Temse  
+16. Annecy – Laval  
+17. Dijon – Sochaux  
+18. MC Alger – Zamalek SC  
+19. Bayern München – SC Paderborn 07  
+20. Pisa – Sampdoria  
+21. Wycombe – Milton Keynes Dons  
+22. Bologna – AS Roma  
+23. Toulouse – Paris Saint-Germain  
+24. Sporting CP – Maritimo  
+25. Olimpia – Club Sp. San Lorenzo  
+26. Universitario – Sport Huancayo  
+27. JEF United Chiba – Kashima  
+28. Urawa – Nagoya Grampus  
+29. FC Anyang – Gwangju FC  
+30. Persijap – Arema FC
 
 6. Al Shahaniya – Al-Gharafa  
 7. Pardubice – Slavia Praha  
