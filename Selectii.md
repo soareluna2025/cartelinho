@@ -126,7 +126,7 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 ### 4. Bali United – PSM Makassar
 
 **ID-uri:** Bali United 2448; PSM Makassar 2441  
-**Statistici agregate primite:**
+**Eșantion:** 5 meciuri acasă pentru Bali United și 5 meciuri în deplasare pentru PSM Makassar.
 
 | Indicator | Bali United (acasă) | PSM Makassar (deplasare) |
 |---|---:|---:|
@@ -140,8 +140,25 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 | Media golurilor marcate | 3,80 | 1,00 |
 | Media golurilor primite | 0,40 | 1,00 |
 
-**Scoruri individuale:** de verificat.  
-**Stadiu:** Statistici agregate primite; verificarea scorurilor individuale este în așteptare.
+**Scorurile verificate – Bali United acasă** (de la cel mai recent):
+1. 4–0 — 28.11.2026
+2. 1–1 — 25.11.2026
+3. 3–0 — 08.11.2026
+4. 5–0 — 21.10.2026
+5. 6–1 — 10.10.2026
+
+**Scorurile verificate – PSM Makassar în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 1–1 — 07.11.2026
+2. 2–0 — 03.11.2026
+3. 0–0 — 26.10.2026
+4. 2–1 — 16.10.2026
+5. 0–3 — 11.10.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Scorurile individuale confirmă totalurile: Bali United 19 goluri marcate și 2 primite; PSM Makassar 5 marcate și 5 primite.
+
+**Observație statistică:** Bali United a marcat în toate cele 5 meciuri de acasă, cu o medie de 3,80 goluri. PSM Makassar a marcat în 3/5 deplasări și a primit gol în 3/5. Indicatorii susțin favorabil selecția de minimum un gol în meci, fără a garanta rezultatul.
+
+**Stadiu:** Date agregate și scoruri individuale verificate.
 
 ### 5. Al-Ahli Jeddah – Al-Faisaly FC
 
