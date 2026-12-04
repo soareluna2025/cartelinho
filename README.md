@@ -43,7 +43,91 @@ Reguli suplimentare:
 - Pentru interogările SQL, explicăm clar ce citesc și ce rezultat întorc.
 - Nu executăm și nu propunem operații SQL care modifică date fără acord explicit.
 
-## 5. Modul de colaborare
+## 5. Harta bazei de date PostgreSQL — sistemul scannerv2
+
+### 5.1. Context confirmat
+
+- Directorul aplicației inspectate pe VPS: `/root/scannerv2`.
+- Baza de date PostgreSQL: `elefant`.
+- Versiunea observată la inspecție: PostgreSQL 14.24 pe Ubuntu 22.04.
+- Aplicația Node.js folosește pachetul `pg` și un connection pool definit în `api/db.js`.
+- Modulul exportă funcția `query(text, params)` pentru interogări și `logError(jobName, errorMsg)`, care înregistrează erori în `cron_logs`.
+- Nu se copiază în README, conversații sau comenzi parole, connection string-uri ori alte secrete de conectare.
+- Informațiile de mai jos provin din inspecția structurii bazei și a referințelor SQL din cod. Nu reprezintă documentația exhaustivă a tuturor tabelelor sau proceselor aplicației.
+
+### 5.2. Tabele principale și rolul lor în analize
+
+| Tabel | Utilizare principală |
+|---|---|
+| `fixtures` | Evenimente programate/curente; identificatori de meci, ligă, sezon, echipe, dată, statut și scor disponibil |
+| `fixtures_history` | Istoricul meciurilor și rezultatelor; echipe, ID-uri, scoruri, pauză, dată, competiție și statut |
+| `teams` | Dicționarul echipelor și identificatorii lor |
+| `leagues` | Competiții, țări, nivel și fus orar |
+| `form_stats` | Indicatori de formă pe echipă, competiție și sezon; inclusiv câmpuri pentru ultimele 5 acasă/deplasare și medii |
+| `h2h` | Înregistrări ale confruntărilor directe |
+| `teams_stats` | Statistici agregate ale echipelor pe competiție/sezon, inclusiv goluri marcate și primite acasă/deplasare |
+| `match_stats` | Statistici la nivel de meci și echipă: șuturi, posesie, cornere, faulturi, xG și altele |
+| `odds` | Cote colectate pe eveniment, bookmaker și piață |
+| `predictions` | Predicții și indicatori calculați de sistem |
+| `prematch_data` | Date pre-meci stocate după `fixture_id`, `stage` și `data_type` |
+
+Alte tabele existente pot fi consultate când analiza o cere. Nu presupune că lista de mai sus este întreaga bază de date.
+
+### 5.3. Reguli de căutare a evenimentelor
+
+1. Pentru programul zilei și evenimentele viitoare, pornește din `fixtures`.
+2. Identifică fiecare eveniment prin `fixture_id`; verifică numele și ID-urile echipei gazdă/oaspete, data, competiția și `status_short`.
+3. Pentru numele și ID-urile echipelor, verifică tabelul `teams`; nu ghici ID-uri și nu te baza exclusiv pe potrivirea numelui.
+4. Pentru competiție, verifică `leagues` prin `league_id`.
+5. Nu trata automat toate rândurile din `fixtures` ca meciuri viitoare sau terminate: interpretează `status_short` și `status_long` în contextul evenimentului.
+6. Înainte de analiză, confirmă că evenimentul și echipele corespund exact meciului cerut.
+
+### 5.4. Reguli de extragere a istoricului unei echipe
+
+Sursa principală pentru istoricul rezultatelor este `fixtures_history`.
+
+- Caută echipa în ambele poziții: `home_team_id` și `away_team_id`. O căutare doar pe una dintre coloane pierde o parte din istoric.
+- Pentru meciurile de acasă, filtrează echipa în `home_team_id`.
+- Pentru meciurile din deplasare, filtrează echipa în `away_team_id`.
+- Pentru ultimele 10 meciuri relevante ale unei partide: ia ultimele 10 apariții acasă ale gazdei și ultimele 10 apariții în deplasare ale oaspetelui, separat.
+- Pentru forma generală pe ultimele 5 meciuri, caută echipa în ambele poziții și ordonează după `match_date` descrescător.
+- Folosește numai meciuri încheiate, verificând `status_short` (de exemplu, `FT`) și existența scorurilor. Nu presupune că orice rând din istoric este finalizat.
+- Returnează data, adversarul, competiția, statutul, scorul și terenul (acasă/deplasare), astfel încât rezultatul să poată fi verificat.
+- Dacă sunt disponibile mai puțin de 10 sau 5 meciuri eligibile, raportează numărul real; nu completa eșantionul cu date inventate.
+- Ordonează explicit după dată. Dacă există date egale, folosește un criteriu secundar stabil, precum `fixture_id`, dacă este disponibil în interogarea respectivă.
+- Pentru istoricul complet al unei echipe, caută ambele poziții și precizează că „complet” înseamnă toate înregistrările disponibile în baza de date, nu neapărat toate meciurile jucate vreodată.
+
+### 5.5. Reguli pentru H2H și statistici complementare
+
+- Pentru confruntări directe, folosește `h2h` și caută perechea de echipe în ambele ordini: `(team1_id = A AND team2_id = B)` sau `(team1_id = B AND team2_id = A)`.
+- Verifică data, echipele efective, scorul și numărul total de înregistrări. Nu interpreta un eșantion mic ca dovadă puternică.
+- Folosește `form_stats` și `teams_stats` pentru indicatori agregați, dar verifică sezonul, competiția și data actualizării înainte de a-i compara.
+- Folosește `match_stats` pentru detalii la nivel de meci; verifică asocierea prin `fixture_id` și `team_id`.
+- Folosește `prematch_data` pentru datele pre-meci disponibile; verifică `stage`, `data_type` și `collected_at`.
+- Consultă `odds` sau `predictions` numai când sunt relevante pentru cerere. Nu confunda predicțiile sistemului cu rezultate observate.
+- Separă întotdeauna datele observate (scoruri/statistici istorice) de estimări, cote și predicții.
+
+### 5.6. JOIN-uri, integritate și verificări
+
+- La inspecția efectuată, nu au fost găsite constrângeri FOREIGN KEY declarate pentru setul de tabele principale verificat. Prin urmare, relațiile trebuie construite explicit și validate; nu presupune că integritatea referențială este garantată de PostgreSQL.
+- Folosește identificatorii corespunzători: `fixture_id`, `team_id`, `league_id`; evită JOIN-urile doar după numele echipelor.
+- Înainte de agregări, verifică dacă JOIN-ul multiplică rândurile. Folosește cheile unice/compuse cunoscute și agregă la granularitatea corectă.
+- Verifică duplicatele, valorile NULL, statutul meciurilor și eșantionul efectiv înainte de calcularea procentelor.
+- Nu presupune că estimările de număr de rânduri din catalogul PostgreSQL sunt numărători exacte.
+
+### 5.7. Regula de siguranță SQL
+
+- Pentru extragerile și analizele noastre, folosește implicit numai interogări `SELECT` (inclusiv CTE-uri care se încheie în SELECT).
+- Nu executa `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `ALTER`, `DROP`, `CREATE`, proceduri cu efecte secundare sau alte operații de scriere fără cerere și aprobare explicită.
+- Nu modifica schema, datele, indexurile, serviciile, joburile automate sau fișierele aplicației în timpul unei analize.
+- Preferă interogări parametrizate; nu concatena valori externe direct în SQL.
+- Pentru comenzile trimise utilizatorului în Termius, respectă secțiunea 2: o singură comandă, explicată în prealabil, read-only și așteaptă rezultatul înainte de următoarea.
+
+### 5.8. Limitele documentației
+
+Această hartă descrie tabelele și traseele de căutare confirmate la inspecția din VPS. Nu afirmă că toate coloanele, toate relațiile, toate sursele externe sau toate joburile automate au fost documentate. Dacă o analiză depinde de un câmp sau de o relație neverificată, inspectează schema relevantă în mod read-only înainte de a formula interogarea finală.
+
+## 6. Modul de colaborare
 
 - Lucrăm pas cu pas și verificăm rezultatul fiecărei etape.
 - Nu trec la etapa următoare dacă este nevoie de confirmarea ta.
@@ -51,7 +135,7 @@ Reguli suplimentare:
 - Nu declar o operațiune reușită până când nu am confirmarea rezultatului.
 - Dacă observ o problemă sau o neconcordanță, o semnalez înainte să intervin.
 
-## 6. Întrebări și reguli noi
+## 7. Întrebări și reguli noi
 
 Acest README este documentul nostru de referință. Orice regulă nouă se discută cu tine înainte de a fi adăugată. Nu schimb regulile existente fără acordul tău.
 
