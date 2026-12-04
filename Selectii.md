@@ -50,8 +50,9 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 **Stadiu:** Date agregate și scoruri individuale verificate.
 
 ### 2. Al Khaleej – Al-Ittihad
+
 **ID-uri:** Al Khaleej Saihat 2928; Al-Ittihad FC 2938  
-**Statistici agregate primite:**
+**Eșantion:** 5 meciuri acasă pentru Al Khaleej și 5 meciuri în deplasare pentru Al-Ittihad.
 
 | Indicator | Al Khaleej (acasă) | Al-Ittihad (deplasare) |
 |---|---:|---:|
@@ -65,10 +66,28 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 | Media golurilor marcate | 1,60 | 2,00 |
 | Media golurilor primite | 1,60 | 1,40 |
 
-**Scoruri individuale:** de verificat.  
-**Stadiu:** Statistici agregate primite; verificarea scorurilor individuale este în așteptare.
+**Scorurile verificate – Al Khaleej acasă** (de la cel mai recent):
+1. 4–2 — 29.10.2026
+2. 2–0 — 15.10.2026
+3. 1–1 — 12.09.2026
+4. 0–0 — 07.09.2026
+5. 1–5 — 28.08.2026
+
+**Scorurile verificate – Al-Ittihad în deplasare** (de la cel mai recent):
+1. 1–1 — 30.10.2026
+2. 2–1 — 26.10.2026
+3. 4–1 — 20.10.2026
+4. 2–3 — 10.10.2026
+5. 1–1 — 14.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Scorurile individuale confirmă totalurile și mediile din tabel.
+
+**Observație statistică:** Al Khaleej a marcat în 4/5 meciuri acasă, iar Al-Ittihad în 5/5 deplasări. Al-Ittihad a primit gol în toate cele 5 deplasări; Al Khaleej a primit gol în 3/5 meciuri acasă. Indicatorii susțin varianta de minimum un gol în meci, fără a garanta rezultatul.
+
+**Stadiu:** Date agregate și scoruri individuale verificate.
 
 ### 3. Al-Nassr – Al-Qadisiyah
+
 **ID-uri:** Al-Nassr 2939; Al-Qadisiyah FC 2933  
 **Statistici agregate primite:**
 
@@ -88,6 +107,7 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 **Stadiu:** Statistici agregate primite; verificarea scorurilor individuale este în așteptare.
 
 ### 4. Bali United – PSM Makassar
+
 **ID-uri:** Bali United 2448; PSM Makassar 2441  
 **Statistici agregate primite:**
 
@@ -107,6 +127,7 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 **Stadiu:** Statistici agregate primite; verificarea scorurilor individuale este în așteptare.
 
 ### 5. Al-Ahli Jeddah – Al-Faisaly FC
+
 **ID-uri:** Al-Ahli Jeddah 2929; Al-Faisaly FC 2930  
 **Statistici agregate primite:**
 
