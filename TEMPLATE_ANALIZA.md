@@ -8,7 +8,7 @@ Copiază structura pentru fiecare zi sau lot. Nu completa câmpuri fără date v
 - Data/intervalul evenimentelor:
 - Fus orar:
 - Piață: Over 0.5 goluri în meci
-- Sursa programului:
+- Sursa programului:\n- Data/ora ultimei actualizări a sursei:\n- Sursa rezultatelor istorice:\n- Data/ora ultimei actualizări a datelor istorice:
 - Număr evenimente primite:
 - Număr evenimente unice:
 - Lotul curent:
@@ -32,6 +32,19 @@ Stadii permise: primit, identificat, analizat 5+5, aprofundat 10+10, în aștept
 - ID gazdă / ID oaspete:
 - Confirmarea identității: da / nu
 - Status înainte de start:
+
+### 1.1. Controlul calității datelor
+
+- Identitatea echipelor/ID-urile confirmate:
+- Competiția și sezonul confirmate:
+- Statutul și scorurile istorice confirmate:
+- Data/ora actualizării sursei:
+- Duplicate sau înregistrări suspecte:
+- Scoruri ori statistici contradictorii:
+- Număr meciuri solicitat / disponibil:
+- Calitatea datelor: ridicată / medie / scăzută / insuficientă
+- Motivul nivelului acordat:
+- Date care trebuie reverificate:
 
 ### 2. Filtrul inițial — ultimele 5 acasă / 5 deplasare
 
@@ -133,16 +146,47 @@ Verificare totaluri/scoruri:
 
 Ordonează doar după susținerea reală a datelor și nivelul riscurilor. Explică diferențele importante. Nu atribui procente exacte dacă nu provin dintr-un model calibrat și validat.
 
-## F. Control de completitudine
+## F. Fișa post-meci — se completează numai după încheiere
+
+- Scor final confirmat:
+- Sursa rezultatului:
+- Statut final:
+- Rezultat Over 0.5: câștigat / pierdut / neconfirmat
+- Riscul principal s-a materializat? da / parțial / nu
+- Ce a anticipat corect analiza:
+- Ce a contrazis analiza:
+- Cauza principală a diferenței: date / eșantion / interpretare / eveniment imprevizibil / risc deja identificat / neclar
+- Observație pentru evaluarea metodologiei:
+- Data verificării rezultatului:
+
+**Regulă:** această secțiune nu modifică verdictul și argumentele pre-meci. Corecturile de date se notează separat, cu explicație și momentul descoperirii.
+
+## G. Centralizator de performanță
+
+| Indicator | Valoare |
+|---|---:|
+| Evenimente analizate | |
+| Rezultate confirmate | |
+| Over 0.5 câștigate | |
+| Over 0.5 pierdute (0-0) | |
+| Rata observată | |
+| Verdict favorabil — rezultate confirmate / câștiguri | |
+| Favorabil cu rezerve — rezultate confirmate / câștiguri | |
+| Neconcludent — rezultate confirmate / câștiguri | |
+| Slab susținut — rezultate confirmate / câștiguri | |
+
+Raportăm întotdeauna numitorul. Nu interpretăm rata observată ca probabilitate predictivă calibrată.
+
+## H. Control de completitudine
 
 - [ ] Toate evenimentele primite apar în registru.
 - [ ] Duplicatele au fost identificate.
 - [ ] ID-urile și numele echipelor au fost confirmate.
 - [ ] Toate evenimentele au un stadiu și, unde este cazul, un motiv.
-- [ ] Scorurile individuale au fost verificate.
+- [ ] Calitatea și actualitatea datelor au fost evaluate.\n- [ ] Scorurile individuale au fost verificate.
 - [ ] Eșantioanele 5+5 și 10+10 sunt separate.
 - [ ] H2H recent și întâlnirile repetate în același an au fost verificate.
-- [ ] Datele lipsă și contradicțiile sunt declarate.
+- [ ] Datele lipsă și contradicțiile sunt declarate.\n- [ ] Argumentele contra au fost căutate activ și documentate.\n- [ ] Riscurile au severitate și impact argumentate.\n- [ ] Rezultatul post-meci este separat de analiza pre-meci, dacă meciul s-a încheiat.
 - [ ] Nicio estimare euristică nu este prezentată ca probabilitate calibrată.
 - [ ] Lista FINALE conține numai evenimente aprobate.
 - [ ] Numărul evenimentelor din registru este reconciliat cu numărul primit.
