@@ -1172,3 +1172,52 @@ Toate cele 30 de partide au fost analizate pe baza ultimelor 5 meciuri acasă al
 - MC Alger – Zamalek SC
 
 **Următoarea etapă:** verificarea suplimentară a celor 20 de partide selectate, înainte de reducerea la lista finală.
+
+
+## Clasament procentual – selecția preliminară de 20
+
+**Piață evaluată:** Peste 0,5 goluri în meci (minimum un gol; nu este „ambele echipe marchează”).  
+**Statut:** Estimări comparative orientative, nu probabilități oficiale și nu rezultate ale unui model statistic calibrat.
+
+| Loc | Meci | Estimare orientativă |
+|---:|---|---:|
+| 1 | Helmond Sport – Jong Utrecht | 98% |
+| 2 | Bayern München – SC Paderborn 07 | 98% |
+| 3 | Molde – Viking | 97% |
+| 4 | Bologna – AS Roma | 97% |
+| 5 | Toulouse – Paris Saint-Germain | 97% |
+| 6 | FC OSS – Almere City FC | 97% |
+| 7 | Bali United – PSM Makassar | 96% |
+| 8 | Al-Nassr – Al-Qadisiyah | 96% |
+| 9 | Al Shahaniya – Al-Gharafa | 96% |
+| 10 | Al-Ahli Jeddah – Al-Faisaly FC | 95% |
+| 11 | Olimpia – Club Sp. San Lorenzo | 95% |
+| 12 | Pardubice – Slavia Praha | 95% |
+| 13 | Al Khaleej – Al-Ittihad | 95% |
+| 14 | FC Tokyo – Kawasaki Frontale | 95% |
+| 15 | MVV – Dordrecht | 94% |
+| 16 | Urawa – Nagoya Grampus | 94% |
+| 17 | Universitario – Sport Huancayo | 93% |
+| 18 | Sporting CP – Maritimo | 93% |
+| 19 | FC Anyang – Gwangju FC | 93% |
+| 20 | Arminia Bielefeld – Dynamo Dresden | 93% |
+
+### Cum au fost stabilite estimările și ordinea
+
+Valorile au fost atribuite comparativ, după reunirea informațiilor disponibile în această analiză:
+
+1. **Eșantionul de teren relevant:** ultimele 5 meciuri acasă ale gazdei și ultimele 5 deplasări ale oaspetelui. Am urmărit dacă fiecare echipă a marcat, câte meciuri au fost fără gol și cât de des au primit gol.
+2. **Forma recentă generală:** rezultate și goluri marcate/primite în ultimele aproximativ 5–6 partide, acolo unde au fost disponibile.
+3. **xG și estimări externe:** totalul xG și contribuția ofensivă a fiecărei echipe, atunci când au fost găsite estimări. Aceste surse nu au fost uniforme pentru toate partidele.
+4. **Semnale de risc/contradicții:** meciuri recente fără gol, atac slab al uneia dintre echipe, modele cu estimări divergente și alte indicii care reduc încrederea relativă.
+5. **Clasament comparativ:** partidele cu goluri constante în eșantionul relevant, atacuri productive și susținere din estimările disponibile au fost plasate mai sus; cele cu mai multe semnale de prudență, mai jos.
+
+### Limitări importante
+
+- Procentele **nu** provin dintr-o formulă numerică documentată, dintr-un model calibrat sau dintr-un backtest. Sunt estimări euristice formulate pentru comparație, pe baza indicatorilor de mai sus.
+- Diferențe precum 97% față de 96% nu au precizie demonstrată și nu trebuie interpretate ca diferențe măsurate de probabilitate.
+- Procentele pentru peste 1,5 sau peste 2,5 goluri citate de unele surse nu au fost convertite direct în probabilități pentru peste 0,5.
+- Eșantioanele de 5–6 meciuri sunt mici, iar datele/xG nu au fost disponibile în mod egal pentru toate cele 20 de partide.
+- Prin urmare, acest top exprimă **ordinea noastră de încredere relativă**, nu certitudinea că va exista gol.
+
+**Rezumatul concluziei:** selecția și ordinea au rezultat din combinarea formei pe terenul relevant, a frecvenței marcării/primirii golurilor, a formei recente generale și a xG disponibil, cu prudență suplimentară acolo unde datele se contrazic. Procentele sunt etichete orientative ale acestei evaluări, nu probabilități validate.
