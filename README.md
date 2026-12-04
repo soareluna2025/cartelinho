@@ -176,3 +176,25 @@ Aceste controale nu schimbă filtrul inițial 5+5, verificarea extinsă 10+10 sa
 ---
 
 **Principiu de bază:** analiza trebuie să fie consecventă, verificabilă și completă; permisiunea de modificare internă se limitează la Cartelinho.
+
+
+## 9. Ciclul zilnic definitiv — fără arhivarea selecțiilor
+
+Cartelinho funcționează ca un atelier de lucru zilnic. Regulile și metoda rămân permanente; datele operaționale ale zilei sunt active numai până când utilizatorul decide să înceapă o rundă nouă.
+
+1. **Introducere:** utilizatorul transmite lista de meciuri propuse. Toate intrările sunt numărate și urmărite.
+2. **Analiză:** asistentul aplică `WORKFLOW_ANALIZA.md`, `REGULAMENT_SELECTII.md` și `TEMPLATE_ANALIZA.md`; rezultatele și stadiile zilei se țin în `Selectii.md`.
+3. **Discuție și selecție:** asistentul prezintă argumentele pro/contra; numai utilizatorul decide ce meciuri rămân.
+4. **FINALE:** numai meciurile aprobate explicit intră în `FINALE.md`. Lista nu se schimbă automat la miezul nopții sau la schimbarea datei.
+5. **Copiere:** pagina de lucru din directorul `docs/` oferă buton pentru copierea tuturor selecțiilor active într-un format potrivit pentru lipire în WhatsApp sau altă aplicație.
+6. **Curățare:** numai la comanda utilizatorului, prin acțiunea GitHub `Curăță ziua activă`, se golește `FINALE.md` și registrul zilei `Selectii.md`, apoi se pregătesc fișiere goale pentru data nouă.
+
+**Interdicții definitive:**
+- Nu arhivăm lista FINALE.
+- Nu copiem automat selecțiile într-un director de arhivă.
+- Nu ștergem și nu resetăm nimic automat la schimbarea datei.
+- Nu golim FINALE fără confirmarea explicită a utilizatorului.
+- Curățarea nu modifică documentele permanente: README, workflow, regulament, template și codurile reutilizabile.
+- Nu se mută niciun meci în FINALE fără aprobarea utilizatorului.
+
+**Important:** GitHub păstrează istoricul tehnic al commit-urilor. Cartelinho nu creează însă arhive operaționale sau liste zilnice separate. După curățare, fișierele active conțin numai structura goală pentru noua zi.
