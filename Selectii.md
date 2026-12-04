@@ -456,7 +456,62 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 13–30. Partide în așteptare
+### 13. Waalwijk – Jong AZ
+
+**ID-uri:** Waalwijk 417; Jong AZ 418  
+**Eșantion:** 5 meciuri acasă pentru Waalwijk și 5 meciuri în deplasare pentru Jong AZ.
+
+| Indicator | Waalwijk (acasă) | Jong AZ (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 8 | 9 |
+| Goluri primite | 6 | 10 |
+| Meciuri cu gol marcat | 5 | 4 |
+| Meciuri fără gol marcat | 0 | 1 |
+| Meciuri cu gol primit | 3 | 3 |
+| Meciuri fără gol primit | 2 | 2 |
+| Media golurilor marcate | 1,60 | 1,80 |
+| Media golurilor primite | 1,20 | 2,00 |
+
+**Scorurile verificate – Waalwijk acasă** (de la cel mai recent):
+1. 1–2 — 01.12.2026
+2. 4–0 — 14.11.2026
+3. 1–2 — 30.10.2026
+4. 1–1 — 18.10.2026
+5. 1–1 — 03.10.2026
+
+**Scorurile verificate – Jong AZ în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 0–3 — 23.11.2026
+2. 3–0 — 20.11.2026
+3. 1–2 — 30.10.2026
+4. 4–4 — 16.10.2026
+5. 1–1 — 14.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Waalwijk 8 goluri marcate și 6 primite; Jong AZ 9 marcate și 10 primite.
+
+**Observație statistică:** Waalwijk a marcat în toate cele 5 meciuri de acasă. Jong AZ a marcat în 4/5 deplasări, cu media de 1,80 goluri. Indicatorii sunt favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 14–30. Partide în așteptare
+
+14. Telstar – Groningen  
+15. Liège – Lokeren-Temse  
+16. Annecy – Laval  
+17. Dijon – Sochaux  
+18. MC Alger – Zamalek SC  
+19. Bayern München – SC Paderborn 07  
+20. Pisa – Sampdoria  
+21. Wycombe – Milton Keynes Dons  
+22. Bologna – AS Roma  
+23. Toulouse – Paris Saint-Germain  
+24. Sporting CP – Maritimo  
+25. Olimpia – Club Sp. San Lorenzo  
+26. Universitario – Sport Huancayo  
+27. JEF United Chiba – Kashima  
+28. Urawa – Nagoya Grampus  
+29. FC Anyang – Gwangju FC  
+30. Persijap – Arema FC
 
 13. Waalwijk – Jong AZ  
 14. Telstar – Groningen  
