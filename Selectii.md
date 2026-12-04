@@ -1125,3 +1125,50 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 ## Stadiu final al selecției
 
 Toate cele 30 de partide au fost analizate pe baza ultimelor 5 meciuri acasă ale gazdei și ultimelor 5 deplasări ale oaspeților. Pentru fiecare partidă au fost verificate 10 scoruri individuale.
+
+## Selecție preliminară – 20 de partide
+
+**Data selecției:** 4 decembrie 2026  
+**Obiectiv:** minimum un gol în meci.  
+**Bază:** clasamentul comparativ realizat pe baza ultimelor 5 meciuri acasă ale gazdei și ultimelor 5 deplasări ale oaspetelui, analizate în secțiunile de mai sus. Aceasta este o selecție preliminară, nu lista finală și nu o garanție a rezultatului.
+
+### Primele 10 – prioritate statistică ridicată
+
+1. Al-Nassr – Al-Qadisiyah
+2. FC OSS – Almere City
+3. Bologna – AS Roma
+4. Helmond Sport – Jong Utrecht
+5. Molde – Viking
+6. Toulouse – Paris Saint-Germain
+7. Bali United – PSM Makassar
+8. Bayern München – SC Paderborn 07
+9. Al-Ahli Jeddah – Al-Faisaly FC
+10. Urawa – Nagoya Grampus
+
+### Următoarele 10 – prioritate secundară
+
+11. FC Tokyo – Kawasaki Frontale
+12. Sporting CP – Maritimo
+13. Olimpia – Club Sp. San Lorenzo
+14. Universitario – Sport Huancayo
+15. FC Anyang – Gwangju FC
+16. Arminia Bielefeld – Dynamo Dresden
+17. Pardubice – Slavia Praha
+18. Al Khaleej – Al-Ittihad
+19. Al Shahaniya – Al-Gharafa
+20. MVV – Dordrecht
+
+### Partide rămase în afara selecției preliminare de 20
+
+- Waalwijk – Jong AZ
+- Telstar – Groningen
+- Liège – Lokeren-Temse
+- Dijon – Sochaux
+- Pisa – Sampdoria
+- Wycombe – Milton Keynes Dons
+- Persijap – Arema FC
+- Annecy – Laval
+- JEF United Chiba – Kashima
+- MC Alger – Zamalek SC
+
+**Următoarea etapă:** verificarea suplimentară a celor 20 de partide selectate, înainte de reducerea la lista finală.
