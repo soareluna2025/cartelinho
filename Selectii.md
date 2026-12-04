@@ -493,7 +493,61 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 14–30. Partide în așteptare
+### 14. Telstar – Groningen
+
+**ID-uri:** Telstar 427; Groningen 202  
+**Eșantion:** 5 meciuri acasă pentru Telstar și 5 meciuri în deplasare pentru Groningen.
+
+| Indicator | Telstar (acasă) | Groningen (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 10 | 12 |
+| Goluri primite | 13 | 13 |
+| Meciuri cu gol marcat | 4 | 5 |
+| Meciuri fără gol marcat | 1 | 0 |
+| Meciuri cu gol primit | 5 | 5 |
+| Meciuri fără gol primit | 0 | 0 |
+| Media golurilor marcate | 2,00 | 2,40 |
+| Media golurilor primite | 2,60 | 2,60 |
+
+**Scorurile verificate – Telstar acasă** (de la cel mai recent):
+1. 1–3 — 21.11.2026
+2. 4–2 — 01.11.2026
+3. 0–2 — 27.10.2026
+4. 3–4 — 17.10.2026
+5. 2–2 — 11.10.2026
+
+**Scorurile verificate – Groningen în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 3–4 — 08.11.2026
+2. 2–2 — 25.10.2026
+3. 5–1 — 11.10.2026
+4. 1–1 — 12.09.2026
+5. 1–5 — 23.08.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: Telstar 10 goluri marcate și 13 primite; Groningen 12 marcate și 13 primite.
+
+**Observație statistică:** Groningen a marcat și a primit gol în toate cele 5 deplasări. Telstar a primit gol în toate cele 5 meciuri de acasă și a marcat în 4/5. Indicatorii sunt foarte favorabili pentru minimum un gol în meci, fără garanție.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 15–30. Partide în așteptare
+
+15. Liège – Lokeren-Temse  
+16. Annecy – Laval  
+17. Dijon – Sochaux  
+18. MC Alger – Zamalek SC  
+19. Bayern München – SC Paderborn 07  
+20. Pisa – Sampdoria  
+21. Wycombe – Milton Keynes Dons  
+22. Bologna – AS Roma  
+23. Toulouse – Paris Saint-Germain  
+24. Sporting CP – Maritimo  
+25. Olimpia – Club Sp. San Lorenzo  
+26. Universitario – Sport Huancayo  
+27. JEF United Chiba – Kashima  
+28. Urawa – Nagoya Grampus  
+29. FC Anyang – Gwangju FC  
+30. Persijap – Arema FC
 
 14. Telstar – Groningen  
 15. Liège – Lokeren-Temse  
