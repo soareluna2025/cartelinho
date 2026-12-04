@@ -54,7 +54,7 @@ SELECT
     team_name,
     adversar,
     teren,
-    goluri_marcate || '-' || goluri_primite AS scor_din_perspectiva_echipei,
+    goluri_marcate::text || '-' || goluri_primite::text AS scor_din_perspectiva_echipei,
     COUNT(*) OVER () AS meciuri_analizate,
     SUM(CASE WHEN goluri_marcate > 0 THEN 1 ELSE 0 END) OVER () AS meciuri_cu_gol_marcat,
     SUM(CASE WHEN goluri_marcate = 0 THEN 1 ELSE 0 END) OVER () AS meciuri_fara_gol_marcat,
