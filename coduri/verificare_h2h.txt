@@ -1,0 +1,82 @@
+TITLU: Verificarea confruntarilor directe (H2H) pentru Over 0.5
+
+SCOP
+Acest instrument extrage confruntarile directe dintre două echipe din fixtures_history. Caută perechea în ambele ordini și afișează scorurile individuale, data, competiția și indicatorii agregați ai eșantionului.
+
+PARAMETRI
+În CTE-ul echipe înlocuiește:
+- TEAM_ID_A cu ID-ul primei echipe;
+- TEAM_ID_B cu ID-ul celei de-a doua echipe.
+
+COD SQL
+=======
+cd /root/scannerv2 && sudo -u postgres psql -X -d elefant -c "
+WITH echipe AS (
+    SELECT TEAM_ID_A::bigint AS team_a, TEAM_ID_B::bigint AS team_b
+),
+h2h AS (
+    SELECT
+        f.fixture_id,
+        f.match_date,
+        f.league_id,
+        f.home_team_id,
+        f.home_team_name,
+        f.away_team_id,
+        f.away_team_name,
+        f.home_goals,
+        f.away_goals,
+        EXTRACT(YEAR FROM f.match_date)::int AS an,
+        CASE
+            WHEN f.home_goals + f.away_goals > 0 THEN 1
+            ELSE 0
+        END AS over_05
+    FROM fixtures_history f
+    CROSS JOIN echipe e
+    WHERE (
+        (f.home_team_id = e.team_a AND f.away_team_id = e.team_b)
+        OR
+        (f.home_team_id = e.team_b AND f.away_team_id = e.team_a)
+    )
+      AND f.status_short = 'FT'
+      AND f.home_goals IS NOT NULL
+      AND f.away_goals IS NOT NULL
+)
+SELECT
+    fixture_id,
+    match_date,
+    an,
+    league_id,
+    home_team_name,
+    away_team_name,
+    home_goals || '-' || away_goals AS scor,
+    over_05,
+    COUNT(*) OVER () AS total_h2h,
+    SUM(over_05) OVER () AS h2h_cu_gol,
+    COUNT(*) OVER () - SUM(over_05) OVER () AS h2h_00,
+    ROUND(
+        100.0 * SUM(over_05) OVER () / NULLIF(COUNT(*) OVER (), 0),
+        2
+    ) AS frecventa_over_05_pct,
+    COUNT(*) FILTER (
+        WHERE an = EXTRACT(YEAR FROM CURRENT_DATE)::int
+    ) OVER () AS h2h_an_curent
+FROM h2h
+ORDER BY match_date DESC, fixture_id DESC;
+"
+
+CE RETURN EAZA
+- Fiecare confruntare directă eligibilă, în ordine cronologică inversă.
+- Scorul efectiv și anul confruntării.
+- Totalul H2H, numărul cu minimum un gol și numărul 0-0.
+- Frecvența empirică Over 0.5, împreună cu dimensiunea eșantionului.
+- Numărul confruntărilor din anul calendaristic curent.
+
+INTERPRETARE
+- over_05 = 1 înseamnă că meciul a avut cel puțin un gol; 0 înseamnă 0-0.
+- Un procent de 100% dintr-un eșantion mic nu este dovadă puternică.
+- Verifică separat rezultatele din anul curent. Dacă există cel puțin două întâlniri, notează dacă rezultatele repetă un tipar asemănător.
+- H2H este un semnal complementar, nu o regulă automată de eliminare.
+- Dacă nu există rânduri, nu există H2H eligibil în fixtures_history pentru ID-urile introduse.
+
+SIGURANȚĂ
+Interogarea folosește numai SELECT/CTE și nu modifică baza de date. Înlocuiește numai valorile numerice TEAM_ID_A și TEAM_ID_B. Confirmă ID-urile înainte de rulare.
