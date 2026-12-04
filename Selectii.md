@@ -1048,7 +1048,44 @@ Centralizarea informațiilor și a verificărilor pentru cele 30 de partide din 
 
 **Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
 
-### 29–30. Partide în așteptare
+### 29. FC Anyang – Gwangju FC
+
+**ID-uri:** FC Anyang 2748; Gwangju FC 2759  
+**Eșantion:** 5 meciuri acasă pentru FC Anyang și 5 meciuri în deplasare pentru Gwangju FC.
+
+| Indicator | FC Anyang (acasă) | Gwangju FC (deplasare) |
+|---|---:|---:|
+| Meciuri analizate | 5 | 5 |
+| Goluri marcate | 6 | 12 |
+| Goluri primite | 6 | 8 |
+| Meciuri cu gol marcat | 4 | 5 |
+| Meciuri fără gol marcat | 1 | 0 |
+| Meciuri cu gol primit | 4 | 4 |
+| Meciuri fără gol primit | 1 | 1 |
+| Media golurilor marcate | 1,20 | 2,40 |
+| Media golurilor primite | 1,20 | 1,60 |
+
+**Scorurile verificate – FC Anyang acasă** (de la cel mai recent):
+1. 1–0 — 28.11.2026
+2. 2–1 — 01.11.2026
+3. 1–1 — 24.10.2026
+4. 2–1 — 19.09.2026
+5. 0–3 — 06.09.2026
+
+**Scorurile verificate – Gwangju FC în deplasare** (goluri marcate–goluri primite din perspectiva echipei, de la cel mai recent):
+1. 4–2 — 28.11.2026
+2. 1–1 — 07.11.2026
+3. 3–0 — 24.10.2026
+4. 2–3 — 18.10.2026
+5. 2–2 — 20.09.2026
+
+**Verificare:** 5/5 meciuri disponibile pentru fiecare echipă. Totalurile calculate din scoruri: FC Anyang 6 goluri marcate și 6 primite; Gwangju FC 12 marcate și 8 primite.
+
+**Observație statistică:** FC Anyang a marcat în 4/5 meciuri de acasă, iar Gwangju FC în toate cele 5 deplasări. Ambele echipe au primit gol în 4/5 partide. Indicatorii sunt foarte favorabili pentru minimum un gol în meci.
+
+**Stadiu:** Date individuale verificate; totalurile și mediile au fost calculate din cele 10 scoruri furnizate.
+
+### 30. Partidă în așteptare
 
 20. Pisa – Sampdoria  
 21. Wycombe – Milton Keynes Dons  
