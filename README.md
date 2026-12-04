@@ -260,7 +260,16 @@ WITH ultimele AS (SELECT fixture_id, match_date, home_team_name, away_team_name,
 
 Notă: interogarea include meciurile în care echipa a fost fie gazdă, fie oaspete. Se afișează eșantionul efectiv; dacă există mai puțin de 5 meciuri eligibile, numitorul reflectă numărul disponibil.
 
-Comenzile următoare rămân de construit și validat: SQL-05 (H2H), SQL-06 (H2H din anul curent), SQL-07 (statistici Over 0.5) și SQL-08 (controlul calității datelor). Nu le considerăm validate până la testarea rezultatelor.
+**SQL-05 — Toate confruntările directe (H2H)**  
+Stare: testată cu Barcelona (`529`) și Atletico Madrid (`530`). Au fost returnate toate cele 25 de confruntări disponibile: 24 Over 0.5 și un singur 0-0, adică 96,00% (24/25). Meciul 0-0 identificat: Barcelona – Atletico Madrid, 2021-05-08. Înlocuim ambele ID-uri cu ID-urile confirmate pentru perechea analizată. Interogarea nu limitează istoricul la 5 sau 10 meciuri.
+
+```sql
+WITH h2h AS (SELECT fixture_id, match_date, home_team_name, away_team_name, home_goals, away_goals FROM public.fixtures_history WHERE ((home_team_id = 529 AND away_team_id = 530) OR (home_team_id = 530 AND away_team_id = 529)) AND status_short IN ('FT','PEN') AND home_goals IS NOT NULL AND away_goals IS NOT NULL) SELECT match_date, home_team_name, away_team_name, home_goals, away_goals, CASE WHEN home_goals + away_goals > 0 THEN 'OVER 0.5' ELSE '0-0' END AS rezultat, COUNT(*) OVER () AS total_h2h, COUNT(*) FILTER (WHERE home_goals + away_goals > 0) OVER () AS over05_h2h, ROUND(100.0 * COUNT(*) FILTER (WHERE home_goals + away_goals > 0) OVER () / NULLIF(COUNT(*) OVER (), 0), 2) AS procent_over05 FROM h2h ORDER BY match_date DESC, fixture_id DESC;
+```
+
+Notă: procentul este frecvența empirică din H2H, nu probabilitatea predictivă a următorului meci. Dacă nu există confruntări eligibile, interogarea returnează zero rânduri; nu se interpretează ca 0% Over 0.5.
+
+Comenzile următoare rămân de construit și validat: SQL-06 (H2H din anul curent), SQL-07 (statistici Over 0.5) și SQL-08 (controlul calității datelor). Nu le considerăm validate până la testarea rezultatelor.
 
 ### 4.7. Verificări de integritate deja executate
 
