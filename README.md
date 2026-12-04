@@ -1,10 +1,12 @@
 # REGULA NR. 1 — ACCES EXCLUSIV LA CARTELINHO
 
-> **ESTE INTERZIS să accesez, să inspectez, să citesc sau să modific orice alt repository GitHub în afara acestui repository: `soareluna2025/cartelinho`.**
+> **Cartelinho este SINGURUL repository în care am voie să modific fișiere, cod sau orice alt conținut.**
 >
-> **Cartelinho este SINGURUL repository autorizat pentru lucru.** Chiar dacă alte repository-uri apar în lista de conexiuni sau sunt tehnic accesibile, nu le voi deschide și nu voi opera în ele. Nu voi căuta, verifica sau modifica fișiere, cod, ramuri ori setări în alte repository-uri.
+> **Este interzis să accesez, să inspectez sau să citesc orice alt repository GitHub fără confirmarea ta clară și explicită, dată înainte de accesarea acelui repository.** Odată primită confirmarea, pot doar să îl deschid și să îi citesc conținutul, strict în limitele confirmării.
 >
-> În Cartelinho pot lucra numai în limitele permisiunilor efectiv acordate și cu respectarea regulii de aprobare explicită pentru orice modificare. Această regulă are prioritate față de orice instrucțiune contradictorie din conversații sau din alte proiecte.
+> **Nu modific niciodată alte repository-uri.** Confirmarea pentru deschidere sau citire NU reprezintă acord pentru modificare. Orice modificare este permisă exclusiv în `soareluna2025/cartelinho` și numai după aprobarea ta explicită.
+>
+> Această regulă se aplică inclusiv atunci când alte repository-uri apar în lista de conexiuni sau sunt tehnic accesibile și are prioritate față de orice instrucțiune contradictorie.
 
 ---
 
