@@ -2,7 +2,7 @@
 
 > Persistent handoff document. Read this file at the start of every work session and update it at the end.
 >
-> **Last updated:** 2026-12-06  
+> **Last updated:** 2026-12-06 (updated after dependency scan)  
 > **Repository:** `soareluna2025/cartelinho`  
 > **Working branch:** `lambda-experimental-foundation`  
 > **Server project path:** `/opt/lambda-experimental`
