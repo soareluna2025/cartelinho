@@ -2,7 +2,7 @@
 
 > Persistent handoff document. Read this file at the start of every work session and update it at the end.
 >
-> **Last updated:** 2026-12-06 (updated after dependency scan)  
+> **Last updated:** 2026-12-06 (FastAPI/Uvicorn dependencies installed and verified)  
 > **Repository:** `soareluna2025/cartelinho`  
 > **Working branch:** `lambda-experimental-foundation`  
 > **Server project path:** `/opt/lambda-experimental`
@@ -90,7 +90,7 @@ When editing Figma, load the required Figma skills before the corresponding Figm
 - Branch: `lambda-experimental-foundation`
 - Foundation commit previously verified: `0cf42788f4c79ba7c6f375f1d727af24fdf093df`
 - The three documentation files listed in section 4 are present on this branch.
-- This session-context file is being added on the same branch.
+- Session context is maintained on this branch and updated after verified milestones.
 - Do not commit this work to `main` unless explicitly requested.
 
 ## 7. Vultr state and environment
@@ -106,8 +106,7 @@ Previously inspected:
 Current project directory:
 `/opt/lambda-experimental`
 
-Current branch and commit were verified on the server as:
-`lambda-experimental-foundation` at `0cf4278` (at the time of the prior server verification).
+The latest server-reported branch status before dependency installation was clean and synchronized with origin/lambda-experimental-foundation. The exact current HEAD after dependency installation has not yet been rechecked.
 
 ### Python virtual environment — latest verified action
 Created successfully:
@@ -117,19 +116,19 @@ Verified:
 - `.venv/bin/python --version` → Python 3.10.12
 - `.venv/bin/pip --version` → pip 22.0.2 from the project-local virtual environment.
 
-No FastAPI/Uvicorn installation has been performed yet. No application packages have been installed in this virtual environment yet.
+FastAPI 0.115.12, Uvicorn 0.34.3, Pydantic 2.11.5, psycopg2-binary 2.9.10 and python-dotenv 1.1.0 are installed only inside .venv. Import/version verification succeeded for the first four; python-dotenv was verified by installed package metadata.
 
-The next pending command is a read-only inspection of dependency/configuration files and Git status:
+The following dependency/configuration scan was executed; no requirements*.txt, pyproject.toml, Pipfile or package.json files were found. Git status was clean and synchronized before package installation. Historical command:
 ```bash
 cd /opt/lambda-experimental && echo "=== DEPENDENCIES ===" && find . -path './.git' -prune -o -path './.venv' -prune -o -type f \( -name 'requirements*.txt' -o -name 'pyproject.toml' -o -name 'Pipfile' -o -name 'package.json' \) -print && echo "=== GIT STATUS ===" && git status --short
 ```
-This command has been proposed but its output has not yet been received. Do not assume the result.
+The scan output was received and confirmed no dependency manifest files.
 
 ## 8. Next work sequence
 
 1. Receive and inspect the pending dependency/configuration scan and Git status.
 2. Review the current repository and environment before selecting project dependencies.
-3. Agree on the isolated backend framework and install only project-local dependencies inside `.venv`.
+3. Create a minimal FastAPI application skeleton under /opt/lambda-experimental only; do not start a service yet.
 4. Inspect the existing PostgreSQL schema and data using SELECT-only queries; do not alter database permissions or objects.
 5. Define and verify Ecuador LigaPro Lambda calculations against available historical data.
 6. Implement the shared platform skeleton and read-only data adapter.
@@ -214,3 +213,34 @@ At the start of the next session:
 - Ultimul commit remote confirmat: `f921459`.
 - Următorul pas: continuă revizuirea dependențelor și a arhitecturii backend înainte de instalare. Prezintă lista exactă de pachete și cere aprobarea utilizatorului înainte de orice instalare în `.venv`.
 - Înainte de a continua pe server, verifică `git status --short` și `git log -1 --oneline` printr-o comandă Termius pe o singură linie.
+
+
+## Sesiunea 2026-12-06 — instalarea și verificarea dependențelor backend
+
+### Acțiune executată de utilizator pe Vultr
+- Comanda pip a instalat exclusiv în /opt/lambda-experimental/.venv:
+  - FastAPI 0.115.12
+  - Uvicorn 0.34.3
+  - Pydantic 2.11.5
+  - psycopg2-binary 2.9.10
+  - python-dotenv 1.1.0
+- Pachetele tranzitive au fost instalate în același mediu virtual.
+- Prima verificare a afișat corect versiunile FastAPI, Uvicorn, Pydantic și psycopg2. Apoi s-a oprit deoarece modulul dotenv nu expune atributul __version__; aceasta nu a fost o eroare de instalare.
+- Verificarea corectată prin importlib.metadata.version a confirmat toate cele cinci versiuni.
+- .venv/bin/python -m pip check a returnat: No broken requirements found.
+
+### Impact și limite
+- Instalările au fost limitate la mediul virtual al proiectului Lambda.
+- Nu s-au instalat sau modificat pachete Python globale.
+- Nu s-a pornit Uvicorn sau vreun serviciu.
+- Nu s-a accesat și nu s-a modificat PostgreSQL.
+- Nu s-au creat încă fișiere de aplicație sau cod backend.
+- AlohaScan nu a fost modificat, repornit, oprit sau întrerupt.
+
+### Decizie confirmată
+- Backend-ul Lambda Experimental folosește Python + FastAPI + Uvicorn, separat de backend-ul Node.js al AlohaScan.
+- Protecțiile Aloha și accesul strict SELECT-only la baza comună rămân obligatorii.
+
+### Următorul pas
+- Verifică prin Termius, cu o singură comandă, branch-ul, commitul și statusul Git.
+- Apoi creează incremental scheletul minim FastAPI în /opt/lambda-experimental, fără conectare la PostgreSQL și fără pornirea unui serviciu.
