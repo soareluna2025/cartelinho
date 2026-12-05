@@ -51,6 +51,8 @@ Future engines are registered with new identifiers; existing identifiers must no
 | GET | `/engines/{engine_id}` | Engine metadata and configuration identity |
 | GET | `/engines/{engine_id}/status` | LIVE status, last update and health |
 | GET | `/engines/{engine_id}/overview` | Dashboard summary metrics |
+| GET | `/engines/{engine_id}/trend` | Time-series data for the Lambda trend chart |
+| GET | `/engines/{engine_id}/activity` | Recent engine activity feed |
 | GET | `/engines/{engine_id}/matches` | Match list and analysis state |
 | GET | `/engines/{engine_id}/matches/{match_id}` | Full analysis payload for one match |
 | GET | `/engines/{engine_id}/events` | Live update stream; transport to be selected |
@@ -130,7 +132,13 @@ Match status and analysis status are separate concepts. Initial match status val
 
 The exact source IDs, kickoff semantics, score availability and Lambda definitions must be validated against the existing data before implementation.
 
-## 7. Live events
+## 7. Trend and activity models
+
+The trend endpoint returns timestamped, ordered observations for the chart. The aggregation interval and historical window must be explicit in the response; the frontend must not infer them.
+
+The activity endpoint returns recent, engine-scoped events suitable for the dashboard activity panel. Each item includes a stable event ID, timestamp, severity/category and display-safe message. It must not expose secrets, SQL statements or internal credentials.
+
+## 8. Live events
 
 The event stream should use a transport that works with the Vultr deployment and the frontend. Server-Sent Events (SSE) is the initial candidate for one-way dashboard updates; confirm operational constraints before choosing it.
 
@@ -143,7 +151,7 @@ Every event should include:
 
 Events must be scoped to one engine so dashboards cannot accidentally mix leagues.
 
-## 8. Frontend mapping requirement
+## 9. Frontend mapping requirement
 
 Before building a dashboard widget, record:
 1. the Figma component/widget name;
@@ -154,7 +162,7 @@ Before building a dashboard widget, record:
 
 The frontend must visibly distinguish live data, stale data, unavailable data and demo/sample data.
 
-## 9. Compatibility rules
+## 10. Compatibility rules
 
 - Additive optional fields may be introduced without breaking existing clients.
 - Do not silently rename or change the meaning of existing fields.
@@ -162,7 +170,7 @@ The frontend must visibly distinguish live data, stale data, unavailable data an
 - Every engine must satisfy the same shared response contract.
 - League-specific details belong in a documented engine-specific extension, not by changing common field meanings.
 
-## 10. Open decisions before implementation
+## 11. Open decisions before implementation
 
 - Backend language and framework, selected after inspecting the current server and repository.
 - Exact Lambda definitions and metric set for each league.
