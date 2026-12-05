@@ -11,10 +11,10 @@
 
 Build Lambda Experimental as a separate, multi-league football analysis platform. It is not a replacement for AlohaScan and must remain operationally independent from AlohaScan.
 
-Initial engines:
-- `ecuador-ligapro` — first implementation.
-- `italy-serie-a` — second implementation.
-- Further leagues can be added as independent engines later.
+First selected engine:
+- `mls-usa` — Major League Soccer, USA.
+
+No other league is currently selected or assigned an implementation order. The user will explicitly decide which league is added next and when.
 
 Each engine has its own league-specific calculations, configuration, analysis lifecycle, outputs, health and activity. Shared platform services provide the common API, engine registry, contracts and frontend shell.
 
@@ -63,17 +63,18 @@ API-Football is the external football-data provider feeding the existing Aloha d
 The intended architecture is documented in:
 - `lambda-experimental/docs/ARCHITECTURE.md`
 - `lambda-experimental/docs/API_CONTRACT.md`
-- `lambda-experimental/docs/ECUADOR_DASHBOARD_MAPPING.md`
+- `lambda-experimental/docs/MLS_DASHBOARD_MAPPING.md` (first selected dashboard)
+- `lambda-experimental/docs/ECUADOR_DASHBOARD_MAPPING.md` (older draft; not the active first-engine mapping)
 
 The API contract is a proposal, not an implemented service. Initial endpoints are read-only GET endpoints under `/api/v1`, including engine registry, status, overview, trend, activity, matches, match detail and events.
 
 The frontend must call the Lambda API only; it must never connect directly to PostgreSQL.
 
-The current repository contains foundation documentation only. No backend, frontend, engine calculation code, live API or live dashboard connection has been implemented yet. Do not describe proposed directories, endpoints or features as already operational.
+A minimal FastAPI application skeleton exists at `lambda-experimental/backend/platform/api/main.py` with `GET /health`. Python syntax, FastAPI import/routes and OpenAPI generation have been verified. No Uvicorn service has been started; no versioned `/api/v1` endpoints, frontend, MLS calculation code, database adapter or live dashboard connection have been implemented. Do not describe proposed endpoints or features as operational.
 
 ## 5. Figma reference
 
-Existing Figma file:
+Existing legacy Figma file (not yet adapted or approved as the MLS dashboard):
 - **Lambda Experimental — Ecuador LigaPro**
 - https://www.figma.com/design/84CAbVn7qWbiMdyC7GsmMR
 - Mobile dashboard frame: `5:54`, “Lambda Dashboard — iPhone”, 390 × 844.
@@ -130,10 +131,10 @@ The scan output was received and confirmed no dependency manifest files.
 2. Review the current repository and environment before selecting project dependencies.
 3. Create a minimal FastAPI application skeleton under /opt/lambda-experimental only; do not start a service yet.
 4. Inspect the existing PostgreSQL schema and data using SELECT-only queries; do not alter database permissions or objects.
-5. Define and verify Ecuador LigaPro Lambda calculations against available historical data.
-6. Implement the shared platform skeleton and read-only data adapter.
-7. Implement the Ecuador engine and connect its dashboard to the documented API.
-8. Add Italy Serie A as a separate engine using the shared contracts.
+5. Define the MLS season/competition scope and inspect available source data using SELECT-only queries.
+6. Agree the exact MLS Lambda definitions and validation method.
+7. Implement the MLS engine and connect its dashboard to the documented API.
+8. Add another league only when explicitly selected by the user.
 9. Verify end-to-end behavior without touching AlohaScan.
 
 ## 9. Session update protocol
@@ -244,3 +245,20 @@ At the start of the next session:
 ### Următorul pas
 - Verifică prin Termius, cu o singură comandă, branch-ul, commitul și statusul Git.
 - Apoi creează incremental scheletul minim FastAPI în /opt/lambda-experimental, fără conectare la PostgreSQL și fără pornirea unui serviciu.
+
+
+## Decision update — 2026-12-06: first engine is MLS
+
+This section supersedes earlier statements in this journal that named Ecuador LigaPro or Italy Serie A as the first/second engines.
+
+- The user explicitly selected **Major League Soccer (MLS), USA** as the first engine.
+- Canonical engine ID: `mls-usa`.
+- Canonical league ID: `mls`.
+- Display name: `Major League Soccer`.
+- No other league is currently selected or ordered. The user will decide each subsequent league and when it is added.
+- GitHub documentation updated: `docs/API_CONTRACT.md`, `docs/ARCHITECTURE.md`, and new `docs/MLS_DASHBOARD_MAPPING.md`.
+- `docs/ECUADOR_DASHBOARD_MAPPING.md` remains as an older draft only; it is not the active dashboard mapping.
+- Existing Figma file is still an Ecuador LigaPro concept. It has not been changed and is not an approved MLS design.
+- The minimal FastAPI skeleton was created locally under `lambda-experimental/backend/platform/api/main.py`; syntax, imports/routes and OpenAPI checks passed. The service has not been started.
+- No PostgreSQL access occurred during this documentation update. No database or AlohaScan changes were made.
+- Next action: synchronize the local Vultr clone with the documentation commits, inspect Git status (the local backend directory is currently untracked), then continue defining MLS data scope. Do not overwrite or discard the untracked backend files.
