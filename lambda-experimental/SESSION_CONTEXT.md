@@ -183,3 +183,9 @@ At the start of the next session:
 - Verifică din nou `git status --short` și confirmă că `.venv/` nu mai apare.
 - Apoi stabilește dependențele strict necesare pentru backend-ul Lambda înainte de orice instalare. Nu instala nimic până la revizuirea listei.
 
+### Confirmare suplimentară — 2026-12-06
+- După crearea regulii de ignore, `git status --short` raportează numai `?? .gitignore`.
+- `git check-ignore -v .venv/` confirmă regula `.gitignore:1:.venv/`.
+- Prin urmare, `.venv/` nu mai apare în status; fișierul `.gitignore` există local și este încă neînregistrat în Git.
+- Următoarea operațiune planificată: sincronizarea clonei cu commitul remote recent al jurnalului, apoi înregistrarea și publicarea fișierului `.gitignore` pe branch-ul `lambda-experimental-foundation`.
+
