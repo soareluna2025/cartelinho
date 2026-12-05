@@ -1,0 +1,157 @@
+# Lambda Experimental — Session Context
+
+> Persistent handoff document. Read this file at the start of every work session and update it at the end.
+>
+> **Last updated:** 2026-12-06  
+> **Repository:** `soareluna2025/cartelinho`  
+> **Working branch:** `lambda-experimental-foundation`  
+> **Server project path:** `/opt/lambda-experimental`
+
+## 1. Purpose
+
+Build Lambda Experimental as a separate, multi-league football analysis platform. It is not a replacement for AlohaScan and must remain operationally independent from AlohaScan.
+
+Initial engines:
+- `ecuador-ligapro` — first implementation.
+- `italy-serie-a` — second implementation.
+- Further leagues can be added as independent engines later.
+
+Each engine has its own league-specific calculations, configuration, analysis lifecycle, outputs, health and activity. Shared platform services provide the common API, engine registry, contracts and frontend shell.
+
+## 2. Non-negotiable safety boundaries
+
+### AlohaScan
+- Do not modify, interrupt, restart, stop, reload or reconfigure AlohaScan.
+- Do not modify anything under `/root/scannerv2`.
+- Do not modify Aloha files, configuration, deployment, PM2 processes, Nginx, firewall or system services.
+- Never use broad/global process commands that could affect Aloha.
+- Lambda must run separately under `/opt`, on its own process and port.
+- If an operation could affect Aloha, stop and request explicit approval before doing it.
+
+### Shared PostgreSQL database
+- Database: `elefant` (shared with AlohaScan).
+- Lambda access is strictly read-only: SELECT only.
+- Prohibited: INSERT, UPDATE, DELETE, UPSERT, TRUNCATE, CREATE, ALTER, DROP, migrations, triggers, functions, schema or permission changes.
+- Do not use privileged Aloha credentials unless read-only enforcement is verified.
+- If a dedicated read-only role or grant change is needed, stop and request explicit approval.
+- Never expose database credentials to the frontend or commit secrets to GitHub.
+
+### Server operations
+- Deployment and project files belong under `/opt/lambda-experimental`.
+- Inspect before installing or changing anything.
+- Do not overwrite or delete existing server content.
+- Do not install packages globally or change system Python packages.
+- User executes commands through Termius; every supplied shell command must be a single line.
+- Keep the work incremental and report exactly what was inspected or changed.
+- Do not expose Lambda publicly or change Nginx/firewall without an explicit approved plan.
+
+## 3. Tooling and responsibilities
+
+- **GitHub:** source of truth for Lambda code and documentation.
+- **Figma:** visual design reference and UI mapping.
+- **Vultr `/opt/lambda-experimental`:** separate Lambda runtime and deployment.
+- **PostgreSQL `elefant`:** read-only source data.
+- **Termius:** user-operated server terminal; one-line commands only.
+
+Data flow:
+`API-Football → AlohaScan PostgreSQL → Lambda Experimental → Lambda Dashboard`
+
+API-Football is the external football-data provider feeding the existing Aloha data. Lambda's internal API is the interface consumed by its dashboard. Lambda does not replace API-Football and must not change Aloha.
+
+## 4. Architecture and implementation status
+
+The intended architecture is documented in:
+- `lambda-experimental/docs/ARCHITECTURE.md`
+- `lambda-experimental/docs/API_CONTRACT.md`
+- `lambda-experimental/docs/ECUADOR_DASHBOARD_MAPPING.md`
+
+The API contract is a proposal, not an implemented service. Initial endpoints are read-only GET endpoints under `/api/v1`, including engine registry, status, overview, trend, activity, matches, match detail and events.
+
+The frontend must call the Lambda API only; it must never connect directly to PostgreSQL.
+
+The current repository contains foundation documentation only. No backend, frontend, engine calculation code, live API or live dashboard connection has been implemented yet. Do not describe proposed directories, endpoints or features as already operational.
+
+## 5. Figma reference
+
+Existing Figma file:
+- **Lambda Experimental — Ecuador LigaPro**
+- https://www.figma.com/design/84CAbVn7qWbiMdyC7GsmMR
+- Mobile dashboard frame: `5:54`, “Lambda Dashboard — iPhone”, 390 × 844.
+
+The frame includes header/DEMO state, Matches and Lambda KPIs, Model Status, Lambda trend, Matches list, Activity and bottom navigation.
+
+Figma sample values and fixtures are fictitious placeholders. They must remain visibly marked DEMO until connected to verified live data. Accuracy must remain hidden or marked not validated until its method, sample and evaluation window are documented.
+
+When editing Figma, load the required Figma skills before the corresponding Figma tool calls.
+
+## 6. GitHub state
+
+- Repository: `soareluna2025/cartelinho`
+- Branch: `lambda-experimental-foundation`
+- Foundation commit previously verified: `0cf42788f4c79ba7c6f375f1d727af24fdf093df`
+- The three documentation files listed in section 4 are present on this branch.
+- This session-context file is being added on the same branch.
+- Do not commit this work to `main` unless explicitly requested.
+
+## 7. Vultr state and environment
+
+Previously inspected:
+- Node.js 20.20.2; npm 10.8.2.
+- Python 3.10.12; pip 22.0.2.
+- Git 2.34.1.
+- Python packages globally present included NumPy, pandas, SciPy and psycopg2-binary.
+- FastAPI, Uvicorn, Flask and asyncpg were not installed globally at the time of inspection.
+- Do not alter global packages.
+
+Current project directory:
+`/opt/lambda-experimental`
+
+Current branch and commit were verified on the server as:
+`lambda-experimental-foundation` at `0cf4278` (at the time of the prior server verification).
+
+### Python virtual environment — latest verified action
+Created successfully:
+`/opt/lambda-experimental/.venv`
+
+Verified:
+- `.venv/bin/python --version` → Python 3.10.12
+- `.venv/bin/pip --version` → pip 22.0.2 from the project-local virtual environment.
+
+No FastAPI/Uvicorn installation has been performed yet. No application packages have been installed in this virtual environment yet.
+
+The next pending command is a read-only inspection of dependency/configuration files and Git status:
+```bash
+cd /opt/lambda-experimental && echo "=== DEPENDENCIES ===" && find . -path './.git' -prune -o -path './.venv' -prune -o -type f \( -name 'requirements*.txt' -o -name 'pyproject.toml' -o -name 'Pipfile' -o -name 'package.json' \) -print && echo "=== GIT STATUS ===" && git status --short
+```
+This command has been proposed but its output has not yet been received. Do not assume the result.
+
+## 8. Next work sequence
+
+1. Receive and inspect the pending dependency/configuration scan and Git status.
+2. Review the current repository and environment before selecting project dependencies.
+3. Agree on the isolated backend framework and install only project-local dependencies inside `.venv`.
+4. Inspect the existing PostgreSQL schema and data using SELECT-only queries; do not alter database permissions or objects.
+5. Define and verify Ecuador LigaPro Lambda calculations against available historical data.
+6. Implement the shared platform skeleton and read-only data adapter.
+7. Implement the Ecuador engine and connect its dashboard to the documented API.
+8. Add Italy Serie A as a separate engine using the shared contracts.
+9. Verify end-to-end behavior without touching AlohaScan.
+
+## 9. Session update protocol
+
+At the end of every work session, update this file on the active Lambda branch with:
+- session date;
+- exact files created/changed;
+- commands or inspections completed and their relevant results;
+- current branch and commit when verified;
+- packages installed and their scope (must be project-local);
+- database access performed and confirmation it was SELECT-only;
+- decisions made and decisions still open;
+- errors or blockers;
+- exact next action and the command to run, if applicable.
+
+At the start of the next session:
+1. Read this file first.
+2. Verify the live Git branch/status and server state before relying on old state.
+3. Continue from the recorded next action.
+4. If actual server/GitHub state differs from this document, trust verified current state and update the document.
