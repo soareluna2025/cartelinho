@@ -1,7 +1,7 @@
 # Lambda Experimental — API Contract
 
 **Version:** v1 draft  
-**Status:** proposed interface; not yet implemented  
+**Status:** proposed interface; not yet fully implemented  
 **Audience:** backend and frontend
 
 This contract is the integration boundary between the shared platform, independent league engines and the LIVE dashboards. The frontend consumes this API only; it does not connect directly to PostgreSQL.
@@ -14,7 +14,7 @@ This contract is the integration boundary between the shared platform, independe
 - Identifiers: stable lowercase slugs.
 - Missing or unavailable values: `null`, never fabricated zeroes.
 - All responses include a predictable envelope.
-- The API must identify the engine and league for every engine-specific payload.
+- The API identifies the engine and league for every engine-specific payload.
 
 ### Response envelope
 
@@ -32,16 +32,15 @@ This contract is the integration boundary between the shared platform, independe
 
 For errors, `data` is null and `error` contains a stable `code` and human-readable `message`.
 
-## 2. Engine identity
+## 2. Selected engine
 
-Canonical engine identifiers:
+The first engine selected by the user is:
 
-| Engine ID | League ID | Display name |
-|---|---|---|
-| `ecuador-ligapro` | `ecuador-ligapro` | Ecuador LigaPro |
-| `italy-serie-a` | `italy-serie-a` | Italy Serie A |
+| Engine ID | League ID | Display name | Country |
+|---|---|---|---|
+| `mls-usa` | `mls` | Major League Soccer | USA |
 
-Future engines are registered with new identifiers; existing identifiers must not be repurposed.
+This is the only league selected for implementation at this stage. No order or implementation date is assigned to any other league. Future engines are added only when explicitly selected by the user; existing identifiers must not be repurposed.
 
 ## 3. Initial endpoints
 
@@ -72,8 +71,8 @@ Example:
 
 ```json
 {
-  "engine_id": "ecuador-ligapro",
-  "league_id": "ecuador-ligapro",
+  "engine_id": "mls-usa",
+  "league_id": "mls",
   "status": "running",
   "last_started_at": "2026-01-01T10:00:00Z",
   "last_updated_at": "2026-01-01T12:00:00Z",
@@ -84,6 +83,8 @@ Example:
 
 Allowed `data_source_status` values: `connected`, `disconnected`, `degraded`, `unknown`.
 
+The example is illustrative only; it does not assert that the engine is currently running or connected.
+
 ## 5. Overview model
 
 The overview returns only metrics that the engine can calculate and substantiate. Every metric includes a value and, where relevant, a measurement timestamp or sample size.
@@ -92,17 +93,17 @@ Proposed shape:
 
 ```json
 {
-  "engine_id": "ecuador-ligapro",
-  "league_id": "ecuador-ligapro",
+  "engine_id": "mls-usa",
+  "league_id": "mls",
   "metrics": {
     "matches_tracked": { "value": null, "as_of": null },
     "matches_analyzed": { "value": null, "as_of": null },
-    "lambda_average": { "value": null, "sample_size": 0, "as_of": null }
+    "lambda_average": { "value": null, "sample_size": null, "as_of": null }
   }
 }
 ```
 
-The metric list is provisional. Final metric definitions, units, rounding and calculation windows must be agreed before frontend implementation. Do not display placeholder nulls as live statistics.
+The metric list is provisional. Final metric definitions, units, rounding and calculation windows must be agreed before frontend implementation. Do not display placeholder nulls as live statistics. A sample size that is not yet known remains null rather than being represented as a fabricated zero.
 
 ## 6. Match model
 
@@ -111,8 +112,8 @@ Minimum shared fields:
 ```json
 {
   "match_id": "source-or-platform-match-id",
-  "engine_id": "ecuador-ligapro",
-  "league_id": "ecuador-ligapro",
+  "engine_id": "mls-usa",
+  "league_id": "mls",
   "kickoff_at": "2026-01-01T18:00:00Z",
   "status": "scheduled",
   "home_team": { "id": "home-id", "name": "Home team" },
@@ -130,7 +131,7 @@ Minimum shared fields:
 
 Match status and analysis status are separate concepts. Initial match status values: `scheduled`, `live`, `halftime`, `finished`, `postponed`, `cancelled`, `unknown`. Initial analysis status values: `pending`, `processing`, `complete`, `unavailable`, `error`.
 
-The exact source IDs, kickoff semantics, score availability and Lambda definitions must be validated against the existing data before implementation.
+The exact MLS source IDs, kickoff semantics, score availability, season/competition identifiers and Lambda definitions must be validated against available source data before implementation.
 
 ## 7. Trend and activity models
 
@@ -160,7 +161,7 @@ Before building a dashboard widget, record:
 4. its unit and formatting;
 5. loading, empty, stale and error states.
 
-The frontend must visibly distinguish live data, stale data, unavailable data and demo/sample data.
+The frontend must visibly distinguish live data, stale data, unavailable data and demo/sample data. The existing Ecuador Figma file is not yet an MLS dashboard specification; MLS-specific visual mapping remains pending.
 
 ## 10. Compatibility rules
 
@@ -172,9 +173,9 @@ The frontend must visibly distinguish live data, stale data, unavailable data an
 
 ## 11. Open decisions before implementation
 
-- Backend language and framework, selected after inspecting the current server and repository.
-- Exact Lambda definitions and metric set for each league.
+- Exact MLS Lambda definitions and metric set.
 - PostgreSQL source tables and columns, verified using read-only inspection.
+- MLS season/competition scope and match eligibility rules.
 - Live event transport and refresh cadence.
 - Authentication and external exposure requirements for the dashboard API.
-- Exact Figma widget-to-field mapping.
+- MLS-specific Figma design and exact widget-to-field mapping.
