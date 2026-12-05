@@ -155,3 +155,31 @@ At the start of the next session:
 2. Verify the live Git branch/status and server state before relying on old state.
 3. Continue from the recorded next action.
 4. If actual server/GitHub state differs from this document, trust verified current state and update the document.
+
+## Sesiunea 2026-12-06 — mediu Python și Git ignore
+
+### Verificat
+- `python3 -m venv --help` confirmă că modulul venv este disponibil.
+- Creat mediul virtual local la `/opt/lambda-experimental/.venv`.
+- Verificat executabilul din mediu: Python 3.10.12.
+- Verificat pip izolat: versiunea 22.0.2 din `.venv/lib/python3.10/site-packages`.
+- Căutarea fișierelor de dependențe nu a găsit `requirements*.txt`, `pyproject.toml`, `Pipfile` sau `package.json`.
+- Repository-ul nu avea `.gitignore`.
+- Creat `.gitignore` cu regula unică `.venv/`.
+- `git check-ignore -v .venv/` confirmă că mediul virtual este ignorat de Git.
+- Ultimul `git status --short` raportat înainte de adăugarea regulii arăta `?? .venv/`; după adăugarea regulii, nu a fost încă raportat un nou status.
+
+### Pachete
+- Nu s-a instalat niciun pachet pentru Lambda.
+- Pachetele Python globale nu au fost modificate.
+- Instalările viitoare, dacă sunt aprobate, vor fi numai în mediul izolat `.venv`.
+
+### Protecții obligatorii
+- AlohaScan rămâne complet neatins: fără modificări de fișiere, procese, PM2, Nginx, firewall sau configurări.
+- Baza PostgreSQL comună se accesează exclusiv prin operații SELECT; fără scrieri sau modificări de schemă/permisiuni.
+- Nu se execută operațiuni care pot afecta Aloha fără aprobarea explicită a utilizatorului.
+
+### Următorul pas
+- Verifică din nou `git status --short` și confirmă că `.venv/` nu mai apare.
+- Apoi stabilește dependențele strict necesare pentru backend-ul Lambda înainte de orice instalare. Nu instala nimic până la revizuirea listei.
+
