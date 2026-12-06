@@ -1,6 +1,7 @@
 import unittest
 
 from backend.platform.audit.mls_recovery_registry import build_registry
+from lambda_experimental.registry import validate_registry
 
 
 class MlsRecoveryRegistryTests(unittest.TestCase):
@@ -62,7 +63,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
         self.assertEqual(result["counts"]["asa_score_confirmed"], 1)
         self.assertEqual(result["counts"]["asa_xg_pair_available"], 1)
         self.assertEqual(result["validation_status_counts"]["ASA_SCORE_CONFIRMED_XG_COMPLETE"], 1)
-        record = result["records"][0]
+        record = result["matches"][0]
         field = record["fields"]["home_xg"]
         self.assertEqual(field["value"], 1.7)
         self.assertEqual(field["source_id"], "asa-123")
@@ -71,11 +72,16 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
         self.assertEqual(field["collected_at"], "2026-12-06T15:00:01Z")
         self.assertEqual(record["validation"]["status"], "ASA_SCORE_CONFIRMED_XG_COMPLETE")
 
+    def test_output_passes_shared_canonical_registry_validator(self):
+        report = validate_registry(build_registry(self.artifact))
+        self.assertTrue(report["validation_passed"], report["invalid_records"])
+        self.assertEqual(report["total_matches"], 1)
+
     def test_score_confirmation_is_independent_of_xg_availability(self):
         self.artifact["matches"][0]["asa_xgoals"] = {
             "status": "not_found_for_matched_game_id"
         }
-        record = build_registry(self.artifact)["records"][0]
+        record = build_registry(self.artifact)["matches"][0]
         self.assertTrue(record["source_matches"]["asa_score_match"])
         self.assertEqual(
             record["validation"]["status"],
@@ -86,7 +92,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
 
     def test_rejects_xg_record_linked_to_different_game(self):
         self.artifact["matches"][0]["asa_xgoals"]["record"]["game_id"] = "asa-other"
-        record = build_registry(self.artifact)["records"][0]
+        record = build_registry(self.artifact)["matches"][0]
         self.assertFalse(record["source_matches"]["asa_xgoals_link_valid"])
         self.assertNotIn("home_xg", record["fields"])
         self.assertEqual(
@@ -97,7 +103,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
     def test_reports_partial_xg_without_claiming_complete_pair(self):
         del self.artifact["matches"][0]["asa_xgoals"]["record"]["away_xgoals"]
         result = build_registry(self.artifact)
-        record = result["records"][0]
+        record = result["matches"][0]
         self.assertIn("home_xg", record["fields"])
         self.assertNotIn("away_xg", record["fields"])
         self.assertFalse(record["validation"]["xg_available"])
@@ -105,7 +111,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
 
     def test_swaps_xg_sides_when_asa_home_away_orientation_is_reversed(self):
         self.artifact["matches"][0]["asa"]["orientation"] = "reversed"
-        record = build_registry(self.artifact)["records"][0]
+        record = build_registry(self.artifact)["matches"][0]
         self.assertEqual(record["fields"]["home_xg"]["value"], 0.8)
         self.assertEqual(record["fields"]["home_xg"]["raw_field"], "away_xgoals")
         self.assertEqual(record["fields"]["away_xg"]["value"], 1.7)
@@ -117,7 +123,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
 
     def test_does_not_promote_xg_when_asa_orientation_is_unknown(self):
         self.artifact["matches"][0]["asa"]["orientation"] = None
-        record = build_registry(self.artifact)["records"][0]
+        record = build_registry(self.artifact)["matches"][0]
         self.assertNotIn("home_xg", record["fields"])
         self.assertNotIn("away_xg", record["fields"])
         self.assertEqual(
@@ -127,7 +133,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
 
     def test_rejects_negative_xg_value(self):
         self.artifact["matches"][0]["asa_xgoals"]["record"]["home_xgoals"] = -0.2
-        record = build_registry(self.artifact)["records"][0]
+        record = build_registry(self.artifact)["matches"][0]
         self.assertNotIn("home_xg", record["fields"])
         self.assertIn("away_xg", record["fields"])
         self.assertEqual(
@@ -137,14 +143,14 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
 
     def test_rejects_boolean_as_numeric_xg(self):
         self.artifact["matches"][0]["asa_xgoals"]["record"]["home_xgoals"] = True
-        record = build_registry(self.artifact)["records"][0]
+        record = build_registry(self.artifact)["matches"][0]
         self.assertNotIn("home_xg", record["fields"])
 
     def test_flags_score_conflict(self):
         self.artifact["matches"][0]["asa"]["score_match"] = False
         result = build_registry(self.artifact)
         self.assertEqual(
-            result["records"][0]["validation"]["status"],
+            result["matches"][0]["validation"]["status"],
             "REVIEW_SCORE_MISMATCH",
         )
         self.assertEqual(result["counts"]["review_required"], 1)
