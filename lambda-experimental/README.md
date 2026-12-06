@@ -1,89 +1,54 @@
-# Lambda Experimental
+# Lambda
 
-Standalone platform for building and refining independent mathematical Lambda
-engines, one football competition at a time.
+Platformă independentă pentru motoare Lambda separate pe fiecare competiție.
+Nu este produs de ponturi, cote, pariuri sau predicții de meci.
 
-This is **not** a betting, tips, odds, selections or match-prediction product.
-MLS (`mls-usa`) is the first laboratory.
+## Prima interfață: MLS
 
-## Current MLS implementation
+Interfața mobilă are următoarele ecrane:
+1. Ecran de intrare: `Λ LAMBDA`.
+2. Alegerea competiției: Major League Soccer (MLS).
+3. MLS: Lambda total și modulele MLS Vest, MLS Est, MLS Cup.
+4. Clasamente Vest/Est, cu poziție, nume și placeholder Lambda.
+5. MLS Cup: structură verticală Vest – Finală – Est.
+6. Ecran echipă: Lambda și ultimele cinci meciuri.
 
-- Read-only data adapter for completed MLS matches in PostgreSQL
-  `elefant.public.fixtures_history`, seasons 2018–2026, status `FT`.
-- Dedicated `cartelinho_reader` role; the transaction is verified read-only
-  before the historical data query.
-- Chronological Lambda v0.1 calculation. Each match is calculated only from
-  earlier MLS calendar dates; all fixtures on the same date are calculated
-  from the same prior-day history to prevent same-day result leakage. The league
-  baseline has a 30-match warm-up and team rates use a rolling window with prior
-  shrinkage.
-- Outputs `lambda_home`, `lambda_away`, and
-  `lambda_total = lambda_home + lambda_away`.
-- Three rolling windows (10/20/30) are compared on the latest 20% of unique
-  calendar dates using chronological holdout MAE and bias. With at least 10
-  evaluated holdout matches, the best candidate is automatically selected for
-  that run and recalculated daily; no permanent formula release is implied.
-- FastAPI endpoints, persisted latest run, history endpoint, and an HTML
-  dashboard served from the same application.
-- Daily job entrypoint and isolated systemd service/timer definitions are
-  included. The timer is configured for 04:15 host-local time; it is not active
-  until the units are installed, enabled and verified on the host.
+Valorile Lambda sunt intenționat afișate ca `—`. În această etapă nu se execută formule, învățare sau calcule și nu se afișează rezultate ale motorului existent. Echipele, clasamentele, seriile și scorurile nu sunt inventate: API-ul returnează colecții goale până când schema și sursele de date permise sunt verificate.
 
-The first formula is a versioned experimental baseline based on historical
-regulation-time goals, not external xG. It is not claimed to be the final
-Lambda definition. The dashboard identifies the formula version and shows
-the diagnostic nature of the comparison. No future match values or betting
-outputs are generated.
+## API
 
-## Run locally on the server
+- `GET /health`
+- `GET /api/v1/leagues`
+- `GET /api/v1/mls/overview`
+- `GET /api/v1/mls/standings/west`
+- `GET /api/v1/mls/standings/east`
+- `GET /api/v1/mls/cup`
+- `GET /api/v1/mls/teams/{team_id}`
 
-From the repository root `/opt/lambda-experimental`:
+API-ul de prezentare folosește exclusiv conexiune PostgreSQL read-only prin rolul `cartelinho_reader` și fișierul de parole protejat `/opt/lambda-experimental/.pgpass`, prin helperul existent `_connect_read_only`. Nu citește credențiale AlohaScan și nu face apeluri API externe.
 
-~~~bash
-PYTHONPATH=lambda-experimental:lambda-experimental/src .venv/bin/python -m pytest -q lambda-experimental/tests lambda-experimental/backend/tests
-~~~
+## Reguli de date și siguranță
 
-Start the dashboard/API in the isolated virtual environment:
+- Baza `elefant` este accesată numai cu rolul `cartelinho_reader`, în tranzacții read-only.
+- Nu se execută INSERT, UPDATE, DELETE, DDL, migrații sau modificări de permisiuni.
+- Nu se folosesc site-ul, domeniile, API-urile sau datele oficiale MLS. Fluxurile de recuperare oficială au fost eliminate din această ramură.
+- Nu se apelează direct API-Football.
+- Nu se modifică AlohaScan, PM2, cron, Nginx, firewall sau serviciile sale.
+- Nu se comit credențiale, parole, IP-uri private sau stringuri de conexiune.
+- Orice câmp neverificat sau indisponibil este reprezentat prin `—`.
 
-~~~bash
-cd /opt/lambda-experimental/lambda-experimental
-PYTHONPATH=. ../.venv/bin/uvicorn backend.platform.api.app:app --host 127.0.0.1 --port 8765
-~~~
+## Rulare locală
 
-The dashboard is served at `/`. The calculation button calls
-`POST /api/v1/engines/mls-usa/run`; the latest report is available from
-`GET /api/v1/engines/mls-usa/latest`.
+Din directorul proiectului:
 
-Run one scheduled-learning cycle manually:
+```bash
+PYTHONPATH=. .venv/bin/uvicorn backend.platform.api.app:app --host 127.0.0.1 --port 8765
+```
 
-~~~bash
-cd /opt/lambda-experimental/lambda-experimental
-PYTHONPATH=. ../.venv/bin/python -m backend.platform.jobs.daily_mls_learning
-~~~
+Testele contractului API:
 
-The systemd units are in `deploy/systemd/`. After the host prerequisites and
-read-only database connection are verified, install the two unit files under
-`/etc/systemd/system/`, run `systemctl daemon-reload`, then enable and start
-`lambda-mls-learning.timer`. The timer launches only the MLS learning job at
-04:15 local time. It writes reports under `lambda-experimental/data/`; the
-existing PostgreSQL database remains read-only. Installation has not yet been
-performed on the VPS.
+```bash
+PYTHONPATH=. .venv/bin/pytest -q backend/tests/test_api_app.py
+```
 
-## Safety boundary
-
-- All project code, tests, documentation and generated artifacts live under
-  this directory.
-- Existing AlohaScan PostgreSQL access is read-only and uses only the
-  dedicated `cartelinho_reader` role.
-- No database writes, schema changes, migrations or permission changes.
-- AlohaScan processes and files are not modified.
-- No credentials, tokens, private connection strings or raw secrets are
-  committed.
-- No other competition is included in the MLS calculation or learning data.
-- No external API requests are made by the current calculation run.
-
-## Tests
-
-The offline suite covers API contracts, dashboard serving, chronological
-calculation, no-future-data leakage, candidate comparison and existing
-source-recovery validation.
+Aceste comenzi sunt instrucțiuni; testele și pornirea pe server trebuie confirmate separat înainte de a declara aplicația verificată sau funcțională.
