@@ -48,11 +48,11 @@ The existing AlohaScan-fed PostgreSQL archive remains a separate read-only histo
 
 Data flow for the approved exception:
 
-`API-Football (MLS only) → isolated MLS raw archive → canonical MLS data → independent MLS engine → Lambda internal API/dashboard`
+`API-Football (MLS only) → isolated MLS raw archive → separate MLS recovery/audit artifacts (not connected to the Ecuador serving API)`
 
-The broader future serving architecture remains:
+The selected Ecuador serving architecture is:
 
-`Lambda Experimental engines → Lambda Serving API → AlohaScan consumer`
+`AlohaScan PostgreSQL (SELECT-only) → Ecuador LigaPro adapter → independent Ecuador engine → Lambda API → Ecuador dashboard`
 
 Serving API outputs must be independently calculated, documented, validated and explicitly approved before release. AlohaScan must not consume that API until the user separately approves integration. No Aloha code, configuration, process or database change is authorized.
 
@@ -222,7 +222,7 @@ Never substitute demo values for unavailable live data. Unknown values remain nu
           ecuador_ligapro/
       config/
         engines/
-          mls_usa/
+          ecuador_ligapro/
       tests/
 
 This is a target layout, not a claim that all components exist. The currently verified backend has a FastAPI entrypoint with initial Ecuador engine registry/metadata/status endpoints. The SELECT-only PostgreSQL adapter, Ecuador source adapter, Ecuador Lambda model, analytics endpoints and dashboard connection are not implemented yet. The separate MLS recovery artifacts are not the first engine.
