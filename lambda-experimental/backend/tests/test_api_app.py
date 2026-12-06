@@ -77,3 +77,39 @@ def test_dashboard_is_served_from_the_frontend_directory():
     assert response.status_code == 200
     assert "Lambda Experimental" in response.text
     assert "Rulează calculul pe date reale" in response.text
+
+
+def test_lambda_api_does_not_label_in_sample_mae_as_holdout_validation(monkeypatch):
+    from backend.platform.api import mls_lambda_routes as routes
+
+    captured = {}
+    monkeypatch.setattr(routes, "_read_mls_history", lambda: [{"fixture_id": "1"}])
+    monkeypatch.setattr(routes, "_configured_league_id", lambda: 253)
+    monkeypatch.setattr(
+        routes,
+        "select_candidate",
+        lambda rows: {
+            "best_candidate": None,
+            "promotion_status": "no_candidate_selected_insufficient_validation",
+            "learning_status": "insufficient_validation_history",
+        },
+    )
+    monkeypatch.setattr(routes, "select_active_config", lambda learning: object())
+    monkeypatch.setattr(
+        routes,
+        "run_chronological_engine",
+        lambda rows, config: {
+            "formula_version": "mls-lambda-w20-p8",
+            "latest_historical_lambda": None,
+            "metrics": {"mae_goals": 1.234, "evaluation": "in_sample_diagnostic"},
+            "lambda_rows": [],
+        },
+    )
+    monkeypatch.setattr(routes, "_persist_report", lambda report: captured.update(report))
+
+    response = client.post("/api/v1/engines/mls-usa/run")
+
+    assert response.status_code == 200
+    assert response.json()["metrics"] is None
+    assert captured["active_diagnostic"]["metrics"]["evaluation"] == "in_sample_diagnostic"
+    assert captured["learning"]["best_candidate"] is None
