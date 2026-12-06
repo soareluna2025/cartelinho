@@ -24,7 +24,7 @@ ENGINE = {
     "selected": True,
     "product_type": "lambda_learning_engine",
     "implementation_status": "lambda_engine_and_dashboard_implemented",
-    "learning_status": "manual_chronological_run_available",
+    "learning_status": "daily_job_code_ready_timer_not_installed",
     "prediction_features": False,
     "betting_features": False,
 }
@@ -103,13 +103,14 @@ def get_engine_status(engine_id: str) -> dict[str, Any]:
     return _envelope({
         "engine_id": ENGINE["engine_id"],
         "league_id": ENGINE["league_id"],
-        "status": "running",
+        "status": "available",
         "learning_status": learning_status,
         "last_started_at": None,
         "last_learning_run_at": last_run,
         "last_updated_at": last_run,
         "data_source_status": data_status,
         "last_error": None,
+        "scheduled_automation": "configured_in_repository_not_installed",
         "implementation_status": ENGINE["implementation_status"],
     })
 
