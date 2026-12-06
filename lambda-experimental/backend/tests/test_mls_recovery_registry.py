@@ -101,6 +101,21 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
         self.assertFalse(record["validation"]["xg_available"])
         self.assertEqual(result["counts"]["asa_xg_partial"], 1)
 
+    def test_rejects_negative_xg_value(self):
+        self.artifact["matches"][0]["asa_xgoals"]["record"]["home_xgoals"] = -0.2
+        record = build_registry(self.artifact)["records"][0]
+        self.assertNotIn("home_xg", record["fields"])
+        self.assertIn("away_xg", record["fields"])
+        self.assertEqual(
+            record["validation"]["status"],
+            "ASA_SCORE_CONFIRMED_XG_PARTIAL",
+        )
+
+    def test_rejects_boolean_as_numeric_xg(self):
+        self.artifact["matches"][0]["asa_xgoals"]["record"]["home_xgoals"] = True
+        record = build_registry(self.artifact)["records"][0]
+        self.assertNotIn("home_xg", record["fields"])
+
     def test_flags_score_conflict(self):
         self.artifact["matches"][0]["asa"]["score_match"] = False
         result = build_registry(self.artifact)
