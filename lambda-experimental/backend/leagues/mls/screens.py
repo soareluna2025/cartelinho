@@ -74,11 +74,11 @@ def team(team_id: str) -> dict[str, Any]:
         team_name = "—"
         for fixture_id, match_date, home_id, home_name, away_id, away_name, home_goals, away_goals in rows:
             is_home = home_id == numeric_team_id
-            team_name = home_name if is_home else away_name
+            team_name = (home_name if is_home else away_name) or "—"
             matches.append({
                 "fixture_id": fixture_id,
                 "date": match_date.isoformat() if match_date else "—",
-                "opponent": away_name if is_home else home_name,
+                "opponent": (away_name if is_home else home_name) or "—",
                 "venue": "Acasă" if is_home else "Deplasare",
                 "home_away": "home" if is_home else "away",
                 "score": f"{home_goals if home_goals is not None else '—'} : {away_goals if away_goals is not None else '—'}",
