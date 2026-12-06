@@ -96,13 +96,17 @@ class MLSAuditOfflineTests(unittest.TestCase):
             scenario(("source", "duplicate_identity_groups")),
         ])
 
-        report = audit.run_mls_postgres_audit(connection)
+        report = audit.run_mls_postgres_audit(connection, audit.MLSAuditConfig(league_id=9001))
 
         self.assertEqual(report["engine_id"], "mls-usa")
         self.assertEqual(report["quality_score"], 100)
         self.assertEqual(report["issues"], [])
         self.assertTrue(report["database_access"]["verified_transaction_read_only"])
         self.assertTrue(connection.rollback_called)
+        self.assertTrue(all(
+            params is None or 9001 not in params or params[0] == 9001
+            for _, params in connection.cursor_instance.executed
+        ))
         self.assertTrue(all(
             query.lstrip().upper().startswith(("SET TRANSACTION", "SHOW", "SELECT", "WITH"))
             for query, _ in connection.cursor_instance.executed
@@ -133,7 +137,7 @@ class MLSAuditOfflineTests(unittest.TestCase):
             scenario(("source", "duplicate_identity_groups")),
         ])
 
-        report = audit.run_mls_postgres_audit(connection)
+        report = audit.run_mls_postgres_audit(connection, audit.MLSAuditConfig(league_id=9001))
         codes = {issue["code"] for issue in report["issues"]}
 
         self.assertIn("MATCH_STATS_MISSING", codes)
@@ -154,7 +158,7 @@ class MLSAuditOfflineTests(unittest.TestCase):
         connection = FakeConnection([])
         connection.cursor_instance = FailingCursor([])
         with self.assertRaises(RuntimeError):
-            audit.run_mls_postgres_audit(connection)
+            audit.run_mls_postgres_audit(connection, audit.MLSAuditConfig(league_id=9001))
         self.assertTrue(connection.rollback_called)
 
 
