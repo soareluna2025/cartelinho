@@ -54,8 +54,8 @@ def _provenance(
 
 def _xg_field(record: dict[str, Any], side: str) -> tuple[str | None, Any]:
     return _first(record, (
-        f"{side}_xg", f"{side}_xgoals", f"{side}_xgoals_total",
-        f"{side}_expected_goals", f"{side}_xg_total",
+        f"{side}_team_xgoals", f"{side}_xg", f"{side}_xgoals",
+        f"{side}_xgoals_total", f"{side}_expected_goals", f"{side}_xg_total",
     ))
 
 
@@ -90,6 +90,25 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
     )
     asa_orientation = asa.get("orientation")
     xg_orientation_valid = asa_orientation in ("home_away", "reversed")
+    xg_score_match = (
+        xg_link_valid
+        and all(
+            xg_record.get(f"{side}_goals") == asa_game.get(f"{side}_score")
+            for side in ("home", "away")
+        )
+    )
+    if xg_orientation_valid and asa_game and xg_record:
+        expected_xg_teams = (
+            (asa_game.get("home_team_id"), asa_game.get("away_team_id"))
+            if asa_orientation == "home_away"
+            else (asa_game.get("away_team_id"), asa_game.get("home_team_id"))
+        )
+        xg_team_identity_valid = (
+            (xg_record.get("home_team_id"), xg_record.get("away_team_id"))
+            == expected_xg_teams and all(expected_xg_teams)
+        )
+    else:
+        xg_team_identity_valid = False
     xg_meta = _source_meta(artifact, "asa_game_xgoals")
     postgres_meta = _source_meta(artifact, "postgres_targets")
     if not postgres_meta.get("collected_at"):
@@ -113,7 +132,10 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
             fields[canonical]["validation_status"] = "reference_identity_score"
             fields[canonical]["validation"] = "reference_identity_score"
 
-    if xg_link_valid and xg_orientation_valid:
+    if (
+        xg_link_valid and xg_orientation_valid
+        and xg_score_match and xg_team_identity_valid
+    ):
         source_sides = (
             {"home": "home", "away": "away"}
             if asa_orientation == "home_away"
@@ -143,6 +165,10 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
         validation_status = "ASA_SCORE_CONFIRMED_XG_LINK_MISSING"
     elif not xg_orientation_valid:
         validation_status = "ASA_SCORE_CONFIRMED_XG_ORIENTATION_UNRESOLVED"
+    elif not xg_team_identity_valid:
+        validation_status = "ASA_SCORE_CONFIRMED_XG_TEAM_IDENTITY_MISMATCH"
+    elif not xg_score_match:
+        validation_status = "ASA_SCORE_CONFIRMED_XG_SCORE_MISMATCH"
     elif xg_pair_available:
         validation_status = "ASA_SCORE_CONFIRMED_XG_COMPLETE"
     elif "home_xg" in fields or "away_xg" in fields:
@@ -178,6 +204,8 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
             "asa_xgoals_link_valid": xg_link_valid,
             "asa_orientation": asa_orientation,
             "asa_xgoals_orientation_valid": xg_orientation_valid,
+            "asa_xgoals_score_match": xg_score_match,
+            "asa_xgoals_team_identity_match": xg_team_identity_valid,
             "mls_official_match_id": str(official_id) if official_id is not None else None,
             "mls_official_status": official_status,
         },
@@ -231,6 +259,8 @@ def build_registry(artifact: dict[str, Any]) -> dict[str, Any]:
             r["validation"]["status"] in (
                 "ASA_SCORE_CONFIRMED_XG_LINK_MISSING",
                 "ASA_SCORE_CONFIRMED_XG_ORIENTATION_UNRESOLVED",
+                "ASA_SCORE_CONFIRMED_XG_TEAM_IDENTITY_MISMATCH",
+                "ASA_SCORE_CONFIRMED_XG_SCORE_MISMATCH",
                 "ASA_SCORE_CONFIRMED_XG_PARTIAL",
                 "ASA_SCORE_CONFIRMED_XG_VALUES_MISSING",
             ) for r in records
