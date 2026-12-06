@@ -98,10 +98,11 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
         )
     )
     if xg_orientation_valid and asa_game and xg_record:
+        # ASA xGoals uses the same home/away orientation as the ASA games record.
+        # The separate ASA-to-PostgreSQL orientation is applied only when mapping xG
+        # values onto the target fixture.
         expected_xg_teams = (
-            (asa_game.get("home_team_id"), asa_game.get("away_team_id"))
-            if asa_orientation == "home_away"
-            else (asa_game.get("away_team_id"), asa_game.get("home_team_id"))
+            asa_game.get("home_team_id"), asa_game.get("away_team_id")
         )
         xg_team_identity_valid = (
             (xg_record.get("home_team_id"), xg_record.get("away_team_id"))
@@ -270,6 +271,8 @@ def build_registry(artifact: dict[str, Any]) -> dict[str, Any]:
                 "UNMATCHED_ASA", "REVIEW_SCORE_MISMATCH",
                 "ASA_SCORE_CONFIRMED_XG_LINK_MISSING",
                 "ASA_SCORE_CONFIRMED_XG_ORIENTATION_UNRESOLVED",
+                "ASA_SCORE_CONFIRMED_XG_TEAM_IDENTITY_MISMATCH",
+                "ASA_SCORE_CONFIRMED_XG_SCORE_MISMATCH",
                 "ASA_SCORE_CONFIRMED_XG_PARTIAL",
                 "ASA_SCORE_CONFIRMED_XG_VALUES_MISSING",
             ) for r in records
