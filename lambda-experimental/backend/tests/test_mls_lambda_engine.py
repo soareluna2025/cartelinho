@@ -1,6 +1,7 @@
 from backend.engines.mls_usa.lambda_engine import (
     LambdaConfig,
     run_chronological_engine,
+    select_active_config,
     select_candidate,
 )
 
@@ -48,12 +49,15 @@ def test_chronological_calculation_does_not_depend_on_future_scores():
     assert matching["lambda_away"] == first_latest["lambda_away"]
 
 
-def test_candidate_comparison_never_auto_promotes():
+def test_candidate_selection_uses_chronological_holdout_and_updates_active_config():
     result = select_candidate(make_rows())
-    assert result["learning_status"] == "candidate_comparison_complete"
-    assert result["promotion_status"] == "not_promoted"
+    assert result["learning_status"] == "chronological_holdout_selection_complete"
+    assert result["promotion_status"] == "auto_selected_for_active_calculation"
+    assert result["validation_start_date"] is not None
     assert len(result["candidate_results"]) == 3
     assert result["best_candidate"] is not None
+    assert result["best_candidate"]["metrics"]["evaluation"] == "chronological_last_20_percent_holdout"
+    assert select_active_config(result).version == result["best_candidate"]["formula_version"]
 
 
 def test_empty_or_tiny_dataset_is_reported_as_insufficient():
