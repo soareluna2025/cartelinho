@@ -227,12 +227,16 @@ def match_asa_candidate(target: dict[str, Any], games: list[dict[str, Any]],
         day_gap = abs((game_date.date() - target_date.date()).days)
         if day_gap > 1:
             continue
+        asa_home_score = pick(game, "home_score")
+        asa_away_score = pick(game, "away_score")
         score_match = (
-            int(pick(game, "home_score") or -999) == int(target["home_goals"]) and
-            int(pick(game, "away_score") or -999) == int(target["away_goals"])
+            asa_home_score is not None and asa_away_score is not None and
+            (int(asa_home_score) == int(target["home_goals"]) and
+             int(asa_away_score) == int(target["away_goals"]))
         ) if orientation == "home_away" else (
-            int(pick(game, "home_score") or -999) == int(target["away_goals"]) and
-            int(pick(game, "away_score") or -999) == int(target["home_goals"])
+            asa_home_score is not None and asa_away_score is not None and
+            (int(asa_home_score) == int(target["away_goals"]) and
+             int(asa_away_score) == int(target["home_goals"]))
         )
         candidates.append({
             "game": game, "orientation": orientation, "day_gap": day_gap,
