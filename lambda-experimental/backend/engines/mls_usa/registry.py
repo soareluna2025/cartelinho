@@ -59,6 +59,18 @@ def audit_registry(payload: dict[str, Any]) -> dict[str, Any]:
                 "code": "REQUIRED_FIELDS_MISSING",
                 "fields": missing,
             })
+        else:
+            empty_identity = [
+                field for field in ("season", "kickoff_utc", "home_team", "away_team")
+                if match.get(field) is None or str(match.get(field)).strip() == ""
+            ]
+            if empty_identity:
+                issues.append({
+                    "index": index,
+                    "fixture_id": match.get("fixture_id"),
+                    "code": "MATCH_IDENTITY_INCOMPLETE",
+                    "fields": empty_identity,
+                })
 
         fixture_id = match.get("fixture_id")
         if fixture_id is None or str(fixture_id).strip() == "":
