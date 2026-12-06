@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from backend.platform.api.mls_screens_routes import router as screens_router
+from backend.leagues.mls.screens import router as screens_router
 
 API_VERSION = "v1"
 FRONTEND_DIR = Path(__file__).resolve().parents[3] / "frontend"
