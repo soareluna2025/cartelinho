@@ -332,6 +332,13 @@ def main() -> int:
     run_dir.mkdir(parents=True, exist_ok=False)
 
     targets = read_targets()
+    postgres_targets_meta = {
+        "source": "public.fixtures_history LEFT JOIN public.match_stats",
+        "database": "elefant",
+        "access": "SELECT only",
+        "transaction_read_only_verified": True,
+        "collected_at": utc_now().isoformat(),
+    }
     if not targets:
         raise RuntimeError("No missing MLS 2026 matches found; refusing empty run")
 
@@ -402,6 +409,7 @@ def main() -> int:
         "scope": {"league_id": 253, "season": 2026, "target_matches": len(targets),
                   "date_start": start_date, "date_end": end_date},
         "sources": {
+            "postgres_targets": {"metadata": postgres_targets_meta},
             "asa_games": {"metadata": asa_games_meta, "payload": asa_games},
             "asa_game_xgoals": {"metadata": asa_xg_meta, "payload": asa_xg},
             "asa_teams": {"metadata": asa_teams_meta, "payload": asa_teams},
