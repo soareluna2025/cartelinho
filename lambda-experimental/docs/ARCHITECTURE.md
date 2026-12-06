@@ -40,6 +40,22 @@ If no suitable official API exists or it has gaps, use official websites and rec
 
 MLS is the first engine and the MLS Stats API is the initial official-source candidate. Its actual coverage, especially for 2018–2023, must be verified. Regular Season and MLS Cup Playoffs remain separate competition phases.
 
+## API-Football restriction and approved data flow
+
+**Lambda Experimental must never make direct calls to API-Football.** The provider has clarified that its API access is intended for a single user; Lambda must not use that account/API as a data source, create its own API-Football integration, or fan out calls across league engines.
+
+The existing AlohaScan integration already retrieves API-Football data and stores it in the shared PostgreSQL database. Lambda may consume only the specifically approved raw fields already present there, through the dedicated read-only role and SELECT-only access. This is reuse of the existing database archive, not permission for Lambda to call API-Football.
+
+For additional or missing competition data, each engine should investigate the relevant official league, organizer or federation API/feed, subject to its own access terms and technical limits. Do not substitute direct API-Football calls.
+
+The target serving architecture is:
+
+`Existing API-Football ingestion → AlohaScan PostgreSQL → Lambda Experimental engines → Lambda Serving API → AlohaScan consumer`
+
+The Lambda Serving API is a separate publication layer for independently calculated, validated and explicitly approved Lambda outputs. It may be designed before model completion, but only validated/released outputs may be exposed as production results. AlohaScan must not consume it until the user separately approves that integration. No Aloha code, process, configuration or database write is authorized by this design.
+
+Long-term capacity target: up to approximately 200 independent competition engines, added only when the user explicitly selects each competition. This is a roadmap target, not a claim that 200 engines exist or that their models are already validated.
+
 ## Model-quality rule
 
 The goal is the strongest reliable league-specific Lambda estimate supported by evidence, not the largest number of inputs or a promised accuracy level. Use time-valid pre-match features, chronological walk-forward backtesting, leakage controls, calibration checks and reproducible model versions. Matches with identical kickoff timestamps must not inform one another. Do not publish accuracy claims without a documented metric, sample, evaluation window and reproducible validation.
