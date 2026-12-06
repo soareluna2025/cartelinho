@@ -120,3 +120,32 @@ def test_lambda_data_directory_honors_shared_data_root_environment(monkeypatch, 
 
     monkeypatch.setenv("LAMBDA_MLS_DATA_DIR", str(tmp_path))
     assert _data_dir() == tmp_path / "mls-usa" / "lambda"
+
+
+def test_persisted_run_archives_do_not_duplicate_full_lambda_history(monkeypatch, tmp_path):
+    import json
+    from backend.platform.api import mls_lambda_routes as routes
+
+    monkeypatch.setattr(routes, "_data_dir", lambda: tmp_path)
+    report = {
+        "engine_id": "mls-usa",
+        "generated_at": "2026-12-06T00:00:00+00:00",
+        "active_diagnostic": {
+            "formula_version": "mls-lambda-w20-p8",
+            "matches_calculated": 1,
+            "lambda_rows": [{"fixture_id": "1"}],
+        },
+        "learning": {"promotion_status": "not_promoted"},
+        "lambda_history": [{"fixture_id": "1", "lambda_total": 2.5}],
+    }
+
+    routes._persist_report(report)
+
+    latest = json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))
+    archives = list((tmp_path / "runs").glob("*.json"))
+    assert latest["lambda_history"] == report["lambda_history"]
+    assert len(archives) == 1
+    archived = json.loads(archives[0].read_text(encoding="utf-8"))
+    assert "lambda_history" not in archived
+    assert "lambda_rows" not in archived["active_diagnostic"]
+    assert archived["lambda_points"] == 1
