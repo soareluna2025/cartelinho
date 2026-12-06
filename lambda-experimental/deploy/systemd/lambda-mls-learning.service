@@ -1,0 +1,29 @@
+[Unit]
+Description=Lambda Experimental - daily MLS-only learning run
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/opt/lambda-experimental/lambda-experimental
+EnvironmentFile=-/opt/lambda-experimental/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PGPASSFILE=/opt/lambda-experimental/.pgpass
+ExecStart=/opt/lambda-experimental/.venv/bin/python -m backend.platform.jobs.daily_mls_learning
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+ReadWritePaths=/opt/lambda-experimental/lambda-experimental/data/mls-usa/lambda
+
+[Install]
+WantedBy=multi-user.target
