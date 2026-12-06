@@ -73,22 +73,27 @@ def _read_mls_history() -> list[dict[str, Any]]:
 
 def _persist_report(report: dict[str, Any]) -> None:
     directory = _data_dir()
+    runs_dir = directory / "runs"
+    runs_dir.mkdir(parents=True, exist_ok=True)
     directory.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    archived_path = runs_dir / (stamp + ".json")
+    latest_path = directory / "latest.json"
+    payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    archived_path.write_text(payload, encoding="utf-8")
     fd, temp_name = tempfile.mkstemp(prefix=".latest-", suffix=".tmp", dir=directory)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(report, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
+            handle.write(payload)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temp_name, directory / "latest.json")
+        os.replace(temp_name, latest_path)
     except Exception:
         try:
             os.unlink(temp_name)
         except FileNotFoundError:
             pass
         raise
-
 
 @router.post("/run")
 def run_lambda_learning() -> dict[str, Any]:
