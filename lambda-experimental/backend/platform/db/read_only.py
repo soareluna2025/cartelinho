@@ -1,14 +1,7 @@
-"""Dedicated PostgreSQL reader for Lambda Experimental.
-
-No connection is opened at import time. The connection is configured read-only
-and every helper verifies PostgreSQL's transaction_read_only setting.
-"""
+"""Shared SELECT-only query helper; connection identity is fixed in backend.core."""
 from __future__ import annotations
-
-import os
 from typing import Any
-
-import psycopg2
+from backend.core.read_only_db import connect_read_only as _connect_read_only
 
 
 class ReadOnlyDatabaseError(RuntimeError):
@@ -16,48 +9,22 @@ class ReadOnlyDatabaseError(RuntimeError):
 
 
 def connect_read_only(dsn: str | None = None) -> Any:
-    """Open a dedicated read-only connection using LAMBDA_READONLY_DSN by default."""
-    connection_dsn = dsn or os.environ.get("LAMBDA_READONLY_DSN")
-    if not connection_dsn:
-        raise ReadOnlyDatabaseError("LAMBDA_READONLY_DSN is not configured")
-
-    connection = psycopg2.connect(
-        connection_dsn,
-        connect_timeout=5,
-        options="-c default_transaction_read_only=on",
-    )
+    if dsn is not None:
+        raise ReadOnlyDatabaseError("Custom database DSNs are prohibited")
     try:
-        with connection.cursor() as cursor:
-            cursor.execute("SHOW transaction_read_only")
-            if cursor.fetchone()[0] != "on":
-                raise ReadOnlyDatabaseError(
-                    "PostgreSQL connection did not enter read-only mode"
-                )
-        connection.rollback()
-        return connection
-    except Exception:
-        connection.close()
-        raise
+        return _connect_read_only()
+    except Exception as exc:
+        raise ReadOnlyDatabaseError(str(exc)) from exc
 
 
-def execute_select(
-    connection: Any,
-    query: str,
-    params: tuple[Any, ...] | None = None,
-) -> list[dict[str, Any]]:
-    """Execute a read query, return rows as dictionaries, and rollback the transaction.
-
-    PostgreSQL's read-only transaction is the authoritative write-prevention
-    mechanism; the lexical check is an additional guard against accidental
-    non-read statements in this adapter.
-    """
+def execute_select(connection: Any, query: str, params: tuple[Any, ...] | None = None) -> list[dict[str, Any]]:
+    """Execute one SELECT/WITH/SHOW query in a verified read-only transaction."""
     if connection.closed:
         raise ReadOnlyDatabaseError("PostgreSQL connection is closed")
     statement = query.lstrip().lower()
-    if not (statement.startswith("select ") or statement.startswith("select\\n")
+    if not (statement.startswith("select ") or statement.startswith("select\n")
             or statement.startswith("with ") or statement.startswith("show ")):
         raise ReadOnlyDatabaseError("Only SELECT/WITH/SHOW statements are accepted")
-
     try:
         with connection.cursor() as cursor:
             cursor.execute("SET TRANSACTION READ ONLY")
