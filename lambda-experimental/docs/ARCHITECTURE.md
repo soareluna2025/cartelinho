@@ -81,7 +81,7 @@ The goal is the strongest reliable league-specific Lambda estimate supported by 
 
 ## Implementation status
 
-The repository now contains a FastAPI application entrypoint with GET /health and initial versioned endpoints for the engine registry, engine metadata and engine status. The MLS audit router is mounted but remains manually triggered; importing the application opens no database connection and starts no background jobs. The engine is honestly reported as stopped with unknown source status until real collectors and model execution are implemented. The full overview, trend, activity, matches and match-detail API, official MLS connector, league model and dashboard connection remain unimplemented. The detailed design, data categories, provenance contract, validation lifecycle, repository layout and implementation sequence are specified in [MULTI_LEAGUE_ENGINE_ARCHITECTURE.md](MULTI_LEAGUE_ENGINE_ARCHITECTURE.md).
+The repository now contains a FastAPI application entrypoint with GET /health and initial versioned endpoints for the Ecuador LigaPro engine registry, metadata and status. Ecuador is honestly reported as stopped with unknown source status until the read-only database adapter, Ecuador source mapping and model execution are implemented. The separate MLS recovery/audit utilities are not mounted in the Ecuador serving API. The full overview, trend, activity, matches and match-detail API, Ecuador source adapter, league model and dashboard connection remain unimplemented. The detailed design, data categories, provenance contract, validation lifecycle, repository layout and implementation sequence are specified in [MULTI_LEAGUE_ENGINE_ARCHITECTURE.md](MULTI_LEAGUE_ENGINE_ARCHITECTURE.md).
 
 ## Implementation order
 
