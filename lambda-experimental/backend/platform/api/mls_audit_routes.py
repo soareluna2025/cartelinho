@@ -81,9 +81,29 @@ def run_mls_audit() -> dict[str, Any]:
     connection = None
     try:
         connection = _connect_read_only()
+        raw_league_id = os.environ.get("LAMBDA_MLS_POSTGRES_LEAGUE_ID")
+        if not raw_league_id:
+            raise RuntimeError(
+                "LAMBDA_MLS_POSTGRES_LEAGUE_ID is not configured; "
+                "discover the internal MLS league_id before running this audit"
+            )
+        try:
+            postgres_league_id = int(raw_league_id)
+        except ValueError as exc:
+            raise RuntimeError(
+                "LAMBDA_MLS_POSTGRES_LEAGUE_ID must be a positive integer"
+            ) from exc
+        if postgres_league_id <= 0:
+            raise RuntimeError(
+                "LAMBDA_MLS_POSTGRES_LEAGUE_ID must be a positive integer"
+            )
         report = run_mls_postgres_audit(
             connection,
-            MLSAuditConfig(league_id=253, first_season=2024, last_season=2026),
+            MLSAuditConfig(
+                league_id=postgres_league_id,
+                first_season=2024,
+                last_season=2026,
+            ),
         )
         _save_latest_report(report)
         return report
