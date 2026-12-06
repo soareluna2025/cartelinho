@@ -42,8 +42,12 @@ PYTHONPATH=lambda-experimental .venv/bin/python -m pytest -q lambda-experimental
 - ASA game linkage and final-score agreement are evaluated independently
   from xG availability.
 - xG fields are accepted only when the xG record's game ID equals the
-  matched ASA game ID. Each numeric xG field retains its own source ID,
-  source URL, collection timestamp and original field name.
+  matched ASA game ID. The ASA home/away orientation is applied so normalized
+  home and away xG refer to the target fixture teams, including reversed
+  source orientation. Unknown orientation blocks xG promotion.
+- Each numeric xG field retains its own source ID, source URL, collection
+  timestamp, original source-side field name and orientation mapping.
+- Negative, non-finite, boolean and non-numeric xG values are rejected.
 - A complete xG pair requires both home and away numeric values. A partial
   pair is reported as partial and is never represented as complete.
 - Validation statuses distinguish score conflicts, unmatched ASA games,
