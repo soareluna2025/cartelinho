@@ -311,3 +311,24 @@ Lambda Experimental va fi o platformă centrală cu motoare independente pentru 
 2. Citește specificația nouă înainte de orice implementare.
 3. Continuă cu verificarea tehnică a MLS Stats API: endpoints, acces, terms, rate limits și acoperire istorică.
 4. Nu implementa conectorul și nu adăuga alt campionat până la verificarea sursei și deciziile utilizatorului.
+
+
+## Decizie obligatorie — fără apeluri Lambda către API-Football (2026-12-06)
+
+Confirmată explicit de utilizator și aplicabilă tuturor motoarelor, serviciilor și proceselor Lambda Experimental:
+
+- **Lambda Experimental nu face niciun apel direct către API-Football.** Nu implementează client API-Football, nu trimite request-uri către endpoint-urile API-Football și nu distribuie apeluri prin motoarele competițiilor.
+- Motivul: furnizorul a clarificat că accesul API-Football este destinat unui singur utilizator.
+- Integrarea existentă AlohaScan preia deja datele API-Football și le stochează în PostgreSQL. Lambda poate citi numai câmpurile brute aprobate care există deja în baza comună, folosind rolul dedicat read-only și SELECT-only. Acest lucru nu autorizează apeluri API-Football din Lambda.
+- Pentru completare/verificare, fiecare motor investighează API-ul/feed-ul oficial al ligii, organizatorului sau federației respective, în limitele termenilor și accesului oferit de sursa respectivă. API-Football nu este fallback pentru Lambda.
+- Fluxul țintă: `API-Football ingestion existent → PostgreSQL AlohaScan → Lambda Experimental → Lambda Serving API → consumator AlohaScan`.
+- Lambda Serving API este un strat separat de publicare a rezultatelor calculate independent de Lambda Experimental, numai după validare documentată și aprobare de publicare. Nu scrie în PostgreSQL Aloha.
+- Serving API poate fi proiectat/dezvoltat înainte ca toate motoarele să fie validate, dar nu trebuie să publice rezultate nevalidate ca rezultate aprobate. AlohaScan nu îl consumă până când utilizatorul nu aprobă separat integrarea. Nu este autorizată nicio modificare Aloha.
+- Obiectiv pe termen lung: până la aproximativ 200 de motoare independente, fiecare adăugat numai la selecția explicită a utilizatorului. Este un obiectiv, nu numărul actual de motoare și nu o garanție de acuratețe.
+- Această regulă este documentată în `docs/ARCHITECTURE.md` și `docs/MULTI_LEAGUE_ENGINE_ARCHITECTURE.md`.
+
+### Publicare documentație
+- Actualizat `lambda-experimental/docs/ARCHITECTURE.md` — commit `fb6da976383a9b8572c3514d50ce485ca821028c`.
+- Actualizat `lambda-experimental/docs/MULTI_LEAGUE_ENGINE_ARCHITECTURE.md` — commit `73642220db8c05e4290025440b581d20c1618c0a`.
+- Urmează actualizarea acestui jurnal pentru a păstra decizia și handoff-ul.
+- Acestea au fost exclusiv modificări de documentație GitHub pe branch-ul `lambda-experimental-foundation`; nu s-au rulat comenzi pe server, nu s-a accesat/modificat PostgreSQL și AlohaScan nu a fost atins.
