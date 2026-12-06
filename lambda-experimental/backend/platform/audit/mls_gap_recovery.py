@@ -113,6 +113,10 @@ def team_similarity(a: Any, b: Any) -> float:
 def match_candidate(target: dict[str, Any], candidates: list[dict[str, Any]],
                     source: str) -> dict[str, Any] | None:
     target_date = parse_date(target["match_date"])
+    target_home = pick(target, "home_team", "home_team_name")
+    target_away = pick(target, "away_team", "away_team_name")
+    if not target_home or not target_away:
+        raise ValueError(f"Target match is missing team names: {target}")
     scored = []
     for row in candidates:
         home = pick(row, "home_team_name", "home_team", "home_name", "home_club_name")
@@ -124,10 +128,10 @@ def match_candidate(target: dict[str, Any], candidates: list[dict[str, Any]],
         day_gap = abs((date.date() - target_date.date()).days)
         if day_gap > 1:
             continue
-        direct = (team_similarity(target["home_team"], home) +
-                  team_similarity(target["away_team"], away)) / 2
-        reverse = (team_similarity(target["home_team"], away) +
-                   team_similarity(target["away_team"], home)) / 2
+        direct = (team_similarity(target_home, home) +
+                  team_similarity(target_away, away)) / 2
+        reverse = (team_similarity(target_home, away) +
+                   team_similarity(target_away, home)) / 2
         orientation = "home_away" if direct >= reverse else "reversed"
         score = max(direct, reverse)
         scored.append((score - day_gap * 0.04, score, day_gap, orientation, row))
