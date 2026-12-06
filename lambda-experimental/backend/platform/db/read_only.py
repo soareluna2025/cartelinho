@@ -9,14 +9,13 @@ import os
 from typing import Any
 
 import psycopg2
-from psycopg2.extensions import connection as Connection
 
 
 class ReadOnlyDatabaseError(RuntimeError):
     """Raised when a read-only database guarantee cannot be verified."""
 
 
-def connect_read_only(dsn: str | None = None) -> Connection:
+def connect_read_only(dsn: str | None = None) -> Any:
     """Open a dedicated read-only connection using LAMBDA_READONLY_DSN by default."""
     connection_dsn = dsn or os.environ.get("LAMBDA_READONLY_DSN")
     if not connection_dsn:
@@ -42,7 +41,7 @@ def connect_read_only(dsn: str | None = None) -> Connection:
 
 
 def execute_select(
-    connection: Connection,
+    connection: Any,
     query: str,
     params: tuple[Any, ...] | None = None,
 ) -> list[dict[str, Any]]:
@@ -55,7 +54,7 @@ def execute_select(
     if connection.closed:
         raise ReadOnlyDatabaseError("PostgreSQL connection is closed")
     statement = query.lstrip().lower()
-    if not (statement.startswith("select ") or statement.startswith("select\n")
+    if not (statement.startswith("select ") or statement.startswith("select\\n")
             or statement.startswith("with ") or statement.startswith("show ")):
         raise ReadOnlyDatabaseError("Only SELECT/WITH/SHOW statements are accepted")
 
