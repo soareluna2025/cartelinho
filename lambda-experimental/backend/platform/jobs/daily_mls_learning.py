@@ -8,7 +8,11 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from backend.engines.mls_usa.lambda_engine import CANDIDATE_CONFIGS, run_chronological_engine, select_candidate
+from backend.engines.mls_usa.lambda_engine import (
+    run_chronological_engine,
+    select_active_config,
+    select_candidate,
+)
 from backend.platform.api.mls_lambda_routes import (
     _configured_league_id,
     _persist_report,
@@ -20,8 +24,8 @@ def main() -> int:
     rows = _read_mls_history()
     if not rows:
         raise RuntimeError("No completed MLS FT history returned; refusing empty learning run")
-    active = run_chronological_engine(rows, CANDIDATE_CONFIGS[1])
     learning = select_candidate(rows)
+    active = run_chronological_engine(rows, select_active_config(learning))
     report = {
         "engine_id": "mls-usa",
         "generated_at": datetime.now(timezone.utc).isoformat(),
