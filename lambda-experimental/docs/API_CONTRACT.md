@@ -1,7 +1,7 @@
 # Lambda Experimental — API Contract
 
 **Version:** v1 draft  
-**Status:** partially implemented; initial platform and engine endpoints are available, while match analytics endpoints remain planned  
+**Status:** partially implemented for the first selected engine, Ecuador LigaPro; match analytics endpoints remain planned  
 **Audience:** backend and frontend
 
 This contract is the integration boundary between the shared platform, independent league engines and the LIVE dashboards. The frontend consumes this API only; it does not connect directly to PostgreSQL.
@@ -34,11 +34,11 @@ For errors, `data` is null and `error` contains a stable `code` and human-readab
 
 ## 2. Selected engine
 
-The first engine selected by the user is:
+The first engine selected by the user is Ecuador LigaPro:
 
 | Engine ID | League ID | Display name | Country |
 |---|---|---|---|
-| `mls-usa` | `mls` | Major League Soccer | USA |
+| `ecuador-ligapro` | `ecuador-ligapro` | Ecuador LigaPro | Ecuador |
 
 This is the only league selected for implementation at this stage. No order or implementation date is assigned to any other league. Future engines are added only when explicitly selected by the user; existing identifiers must not be repurposed.
 
@@ -195,4 +195,4 @@ The FastAPI application entrypoint is `backend.platform.api.app:app`. The follow
 
 All versioned platform responses use the documented `data/meta/error` envelope. Unknown engine IDs return a structured 404. The audit router performs no database access during import or application startup; the explicit POST request is the only route that initiates the read-only audit.
 
-The overview, trend, activity, matches, match detail and live event endpoints remain unimplemented. They must be added only when they can return real, validated data; no demo or fabricated live values are permitted.
+The overview, trend, activity, matches, match detail and live event endpoints for Ecuador LigaPro remain unimplemented. They must be added only when they can return real, validated data; no demo or fabricated live values are permitted.
