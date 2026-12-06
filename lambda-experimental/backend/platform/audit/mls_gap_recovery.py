@@ -164,12 +164,18 @@ def match_candidate(target: dict[str, Any], candidates: list[dict[str, Any]],
 
 
 def asa_team_identity(name: Any, teams: list[dict[str, Any]]) -> dict[str, Any] | None:
+    # Explicit, reviewable aliases only; avoid fuzzy collisions such as LA Galaxy vs LAFC.
+    aliases = {
+        "dc united": "D.C. United",
+        "los angeles galaxy": "LA Galaxy",
+    }
+    lookup_name = aliases.get(str(name or "").strip().lower(), name)
     scored = []
     for team in teams:
         team_id = pick(team, "team_id", "id")
         names = [pick(team, "team_name"), pick(team, "team_short_name"),
                  pick(team, "team_abbreviation")]
-        score = max((team_similarity(name, value) for value in names if value), default=0.0)
+        score = max((team_similarity(lookup_name, value) for value in names if value), default=0.0)
         if team_id is not None:
             scored.append((score, team))
     scored.sort(key=lambda x: x[0], reverse=True)
