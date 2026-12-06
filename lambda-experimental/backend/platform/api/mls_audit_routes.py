@@ -14,7 +14,7 @@ from typing import Any
 import psycopg2
 from fastapi import APIRouter, HTTPException
 
-from platform.audit.mls_postgres import MLSAuditConfig, run_mls_postgres_audit
+from backend.platform.audit.mls_postgres import MLSAuditConfig, run_mls_postgres_audit
 
 router = APIRouter(prefix="/api/audit/mls", tags=["MLS Data Audit"])
 
