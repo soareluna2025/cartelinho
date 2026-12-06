@@ -332,3 +332,31 @@ Confirmată explicit de utilizator și aplicabilă tuturor motoarelor, serviciil
 - Actualizat `lambda-experimental/docs/MULTI_LEAGUE_ENGINE_ARCHITECTURE.md` — commit `73642220db8c05e4290025440b581d20c1618c0a`.
 - Urmează actualizarea acestui jurnal pentru a păstra decizia și handoff-ul.
 - Acestea au fost exclusiv modificări de documentație GitHub pe branch-ul `lambda-experimental-foundation`; nu s-au rulat comenzi pe server, nu s-a accesat/modificat PostgreSQL și AlohaScan nu a fost atins.
+
+
+## Decizie nouă — colector API-Football separat, exclusiv MLS (2026-12-06)
+
+Utilizatorul a aprobat explicit o excepție limitată de la regula anterioară fără apeluri API-Football din Lambda:
+
+- Se autorizează proiectarea și implementarea unui colector separat care face apeluri API-Football **numai pentru MLS**, engine `mls-usa`, API-Football league ID `253`.
+- Nu se extinde permisiunea la niciun alt campionat. Fiecare campionat viitor necesită o aprobare separată.
+- Locație dedicată: `/opt/lambda-experimental/data/mls-usa/`, cu arhivă raw, date normalizate și proveniență/timestamp-uri.
+- Colectorul, codul, configurația și credentialele rămân complet separate de AlohaScan. Nu se citește/copiază/modifică `.env` sau cheia API din Aloha.
+- Nu se modifică AlohaScan, PostgreSQL, PM2, Nginx, firewall sau servicii. Nu se scrie în baza PostgreSQL comună.
+- Se păstrează accesul PostgreSQL al Lambda strict SELECT-only pentru sursele istorice aprobate.
+- Înainte de orice apel live trebuie verificată starea curentă a abonamentului API-Football, termenii de utilizare, limitele și quota. Ultima stare cunoscută era Mega până la 2026-11-27; la data deciziei (2026-12-06) data a trecut, deci abonamentul nu poate fi presupus activ.
+- Până la confirmarea abonamentului și configurarea separată a credentialelor, se poate lucra numai cu proiectare, teste mock și răspunsuri deja salvate; nu se fac apeluri live.
+
+### Următorul pas
+1. Verifică dacă abonamentul API-Football a fost reînnoit și dacă permite colectorul MLS separat.
+2. Definitivează inventarul endpoint-urilor MLS și sezoanelor 2025, 2026 și apoi 2027; nu porni colectarea până la verificarea accesului.
+3. Proiectează colectorul cu quota/rate-limit monitor, pacing, retry/backoff, pagination, resume și duplicate protection.
+4. Configurează un secret/API key dedicat Lambda, fără să citești sau să atingi credențialele Aloha.
+5. Testează mai întâi cu mock/saved responses; apoi cere confirmare înainte de primul apel live.
+
+### Impact
+- Actualizate documentele GitHub `docs/ARCHITECTURE.md` și `docs/MULTI_LEAGUE_ENGINE_ARCHITECTURE.md` pe branch-ul `lambda-experimental-foundation`.
+- Nu s-au rulat comenzi pe Vultr.
+- Nu s-au făcut apeluri API-Football.
+- Nu s-a accesat sau modificat PostgreSQL.
+- AlohaScan nu a fost atins.
