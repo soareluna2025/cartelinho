@@ -16,7 +16,7 @@ workspace are kept outside AlohaScan):
 ~~~
 
 The command creates
-`lambda-experimental/data/mls-usa/normalized/<RUN_ID>/` with:
+`lambda-experimental/data/mls-usa/normalized/<RUN_ID>/` with a canonical `matches` array accepted by the shared `lambda_experimental.registry` validator:
 
 - `registry.json`: one record per target fixture, reference score, ASA
   game/xG linkage, field-level provenance, validation status and retained
@@ -31,7 +31,7 @@ the command refuses to overwrite an existing normalized run.
 Run the registry tests without opening a database connection:
 
 ~~~bash
-PYTHONPATH=lambda-experimental .venv/bin/python -m pytest -q lambda-experimental/backend/tests
+PYTHONPATH=lambda-experimental:lambda-experimental/src .venv/bin/python -m pytest -q lambda-experimental/tests lambda-experimental/backend/tests
 ~~~
 
 ## Data authority and validation
