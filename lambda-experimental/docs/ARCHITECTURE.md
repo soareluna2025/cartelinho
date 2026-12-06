@@ -40,21 +40,29 @@ If no suitable official API exists or it has gaps, use official websites and rec
 
 MLS is the first engine and the MLS Stats API is the initial official-source candidate. Its actual coverage, especially for 2018–2023, must be verified. Regular Season and MLS Cup Playoffs remain separate competition phases.
 
-## API-Football restriction and approved data flow
+## API-Football access — explicit MLS-only exception
 
-**Lambda Experimental must never make direct calls to API-Football.** The provider has clarified that its API access is intended for a single user; Lambda must not use that account/API as a data source, create its own API-Football integration, or fan out calls across league engines.
+The default rule remains that Lambda Experimental does not call API-Football directly. On 2026-12-06, the user explicitly approved a narrow exception:
 
-The existing AlohaScan integration already retrieves API-Football data and stores it in the shared PostgreSQL database. Lambda may consume only the specifically approved raw fields already present there, through the dedicated read-only role and SELECT-only access. This is reuse of the existing database archive, not permission for Lambda to call API-Football.
+- A separate collector may call API-Football **only for MLS**, canonical engine `mls-usa`, API-Football league ID `253`.
+- This exception does not authorize API-Football calls for any other competition or engine. Every additional league requires a separate explicit decision.
+- The collector must be isolated under `/opt/lambda-experimental`, with its own configuration and credential file. Never read, copy, alter or depend on AlohaScan's `.env`, API key configuration, code or runtime.
+- Store MLS responses in a dedicated project-owned location, initially `/opt/lambda-experimental/data/mls-usa/`, retaining raw responses and retrieval timestamps alongside normalized data.
+- Scope requests to MLS and explicitly selected seasons/endpoints. Implement rate-limit handling, quota monitoring, retries with backoff, deduplication and resumable collection. Do not fetch other leagues.
+- No credentials in GitHub or frontend. The collector's key/configuration must be separate from AlohaScan's configuration.
+- This exception does not authorize changes to AlohaScan, its API-Football integration, PM2, files, services, network configuration or PostgreSQL. It does not authorize writes to the shared PostgreSQL database.
+- Before any live requests, verify that the user's API-Football subscription is currently active, the permitted usage/terms allow this separate collector, and the remaining quota/rate limits are sufficient. The last known subscription record was Mega through 2026-11-27; current status must be rechecked because that date has passed.
+- Until subscription status and credential provisioning are confirmed, implementation may be designed and tested with fixtures/mock responses, but no API-Football requests are made.
 
-For additional or missing competition data, each engine should investigate the relevant official league, organizer or federation API/feed, subject to its own access terms and technical limits. Do not substitute direct API-Football calls.
+The existing AlohaScan integration already stores API-Football data in the shared PostgreSQL database. Lambda may continue to read only specifically approved raw fields through the dedicated read-only role and SELECT-only access. The new MLS collector is an independently authorized, MLS-only data acquisition path; it is not permission to change Aloha's ingestion.
 
-The target serving architecture is:
+The target serving architecture remains:
 
-`Existing API-Football ingestion → AlohaScan PostgreSQL → Lambda Experimental engines → Lambda Serving API → AlohaScan consumer`
+`API-Football MLS collector → isolated MLS raw archive → Lambda MLS engine → Lambda Serving API → AlohaScan consumer`
 
-The Lambda Serving API is a separate publication layer for independently calculated, validated and explicitly approved Lambda outputs. It may be designed before model completion, but only validated/released outputs may be exposed as production results. AlohaScan must not consume it until the user separately approves that integration. No Aloha code, process, configuration or database write is authorized by this design.
+The read-only PostgreSQL archive remains an additional historical source and reconciliation target. The Lambda Serving API publishes only independently calculated, validated and explicitly approved Lambda outputs. AlohaScan must not consume it until the user separately approves that integration. No Aloha code, process, configuration or database write is authorized by this design.
 
-Long-term capacity target: up to approximately 200 independent competition engines, added only when the user explicitly selects each competition. This is a roadmap target, not a claim that 200 engines exist or that their models are already validated.
+Long-term capacity target: up to approximately 200 independent competition engines, added only when the user explicitly selects each competition. The MLS-only API-Football exception does not extend to those future engines.
 
 ## Model-quality rule
 
