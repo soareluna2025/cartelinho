@@ -1,41 +1,64 @@
 # Lambda Experimental
 
-Standalone platform for building and continuously refining independent
-mathematical Lambda engines, one football competition at a time.
+Standalone platform for building and refining independent mathematical Lambda
+engines, one football competition at a time.
 
 This is **not** a betting, tips, odds, selections or match-prediction product.
-The deliverable is each competition's Lambda calculation engine, its
-competition-isolated daily learning automation, and a frontend that shows
-exactly what the engine calculates, learns, changes and validates.
+MLS (`mls-usa`) is the first laboratory.
 
-MLS (`mls-usa`) is the first laboratory. It is not the final purpose of the
-platform. The next competition is added only after the current engine and its
-learning process are working and validated.
+## Current MLS implementation
 
-## Core behaviour
+- Read-only data adapter for completed MLS matches in PostgreSQL
+  `elefant.public.fixtures_history`, seasons 2018–2026, status `FT`.
+- Dedicated `cartelinho_reader` role; the transaction is verified read-only
+  before the historical data query.
+- Chronological Lambda v0.1 calculation. Each match is calculated only from
+  earlier MLS matches; the league baseline has a 30-match warm-up and team
+  rates use a rolling window with prior shrinkage.
+- Outputs `lambda_home`, `lambda_away`, and
+  `lambda_total = lambda_home + lambda_away`.
+- Three fixed candidate windows are compared using chronological MAE and bias.
+  Candidate comparison is diagnostic only; no automatic promotion occurs.
+- FastAPI endpoints, persisted latest run, history endpoint, and an HTML
+  dashboard served from the same application.
+- Daily job entrypoint is available for cron. Scheduling is a server operation
+  and is not considered active until installed and verified on the host.
 
-- Each competition has its own source data, Lambda definition, parameters,
-  experiments, learning history and evaluation.
-- Daily automation collects and validates new data, creates a versioned
-  learning snapshot, tests configured refinements and records whether a
-  candidate is genuinely better.
-- No change is required on a day when evidence does not justify one.
-- Every run, parameter change, candidate, rejection and promotion is retained.
-- The frontend displays real engine activity and learning history; it does
-  not fabricate LIVE status or metrics.
+The first formula is a versioned experimental baseline based on historical
+regulation-time goals, not external xG. It is not claimed to be the final
+Lambda definition. The dashboard identifies the formula version and shows
+the diagnostic nature of the comparison. No future match values or betting
+outputs are generated.
 
-The exact mathematical definition of Lambda must be documented before its
-calculation is implemented. External xG and other source statistics remain
-separate inputs/evidence; they are not automatically treated as Lambda.
+## Run locally on the server
 
-## Delivery sequence
+From the repository root `/opt/lambda-experimental`:
 
-1. Define and implement the MLS Lambda engine and its learning lifecycle.
-2. Connect the backend API to real source, calculation and learning state.
-3. Connect the Figma-based frontend to the API and validate the dashboard.
-4. Freeze shared platform interfaces unless a demonstrated defect requires a
-   documented and tested change.
-5. Add subsequent competitions sequentially as independent engines.
+~~~bash
+PYTHONPATH=lambda-experimental:lambda-experimental/src .venv/bin/python -m pytest -q lambda-experimental/tests lambda-experimental/backend/tests
+~~~
+
+Start the dashboard/API in the isolated virtual environment:
+
+~~~bash
+cd /opt/lambda-experimental/lambda-experimental
+PYTHONPATH=. ../.venv/bin/uvicorn backend.platform.api.app:app --host 127.0.0.1 --port 8765
+~~~
+
+The dashboard is served at `/`. The calculation button calls
+`POST /api/v1/engines/mls-usa/run`; the latest report is available from
+`GET /api/v1/engines/mls-usa/latest`.
+
+Run one scheduled-learning cycle manually:
+
+~~~bash
+cd /opt/lambda-experimental/lambda-experimental
+PYTHONPATH=. ../.venv/bin/python -m backend.platform.jobs.daily_mls_learning
+~~~
+
+A daily cron entry can call that command after the application has been
+verified. It writes only a report under `lambda-experimental/data/`; the
+existing PostgreSQL database remains read-only.
 
 ## Safety boundary
 
@@ -44,33 +67,14 @@ separate inputs/evidence; they are not automatically treated as Lambda.
 - Existing AlohaScan PostgreSQL access is read-only and uses only the
   dedicated `cartelinho_reader` role.
 - No database writes, schema changes, migrations or permission changes.
-- External recovery data is retained as source evidence; it is not written
-  back to AlohaScan.
-- No deployment, public exposure, service start, firewall or reverse-proxy
-  changes without separate approval.
-- Never commit credentials, tokens, private connection strings or raw secrets.
-- API-Football direct collection is permitted only for MLS under the
-  separately approved exception. Verify current subscription, credential and
-  quota before any live request. Until then, use archived evidence and offline
-  fixtures only.
+- AlohaScan processes and files are not modified.
+- No credentials, tokens, private connection strings or raw secrets are
+  committed.
+- No other competition is included in the MLS calculation or learning data.
+- No external API requests are made by the current calculation run.
 
-## Current implementation state
+## Tests
 
-The repository contains MLS source recovery and validation code, a FastAPI
-entrypoint, the MLS engine registry and offline tests. This is not yet a
-completed Lambda learning engine. The API's stopped/unknown status must remain
-honest until actual calculation, automation and data are connected.
-
-## Development and tests
-
-Install dependencies only inside the isolated project environment:
-
-~~~bash
-.venv/bin/python -m pip install -r requirements-dev.txt
-~~~
-
-Run the complete offline test suite from `/opt/lambda-experimental`:
-
-~~~bash
-PYTHONPATH=lambda-experimental:lambda-experimental/src .venv/bin/python -m pytest -q lambda-experimental/tests lambda-experimental/backend/tests
-~~~
+The offline suite covers API contracts, dashboard serving, chronological
+calculation, no-future-data leakage, candidate comparison and existing
+source-recovery validation.
