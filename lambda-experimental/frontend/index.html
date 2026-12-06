@@ -24,7 +24,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div class="panel"><div class="kicker">Meciuri istorice încărcate</div><div id="matches" class="value">—</div><div class="hint">MLS · 2018–2026 · FT</div></div>
 <div class="panel"><div class="kicker">Calcule Lambda efectuate</div><div id="calculated" class="value">—</div><div class="hint">cronologic, fără date viitoare</div></div>
 <div class="panel"><div class="kicker">Versiune formulă</div><div id="version" class="value" style="font-size:19px">—</div><div class="hint">candidat de cercetare</div></div>
-<div class="panel"><div class="kicker">MAE diagnostic</div><div id="mae" class="value">—</div><div class="hint">diferență medie față de goluri</div></div>
+<div class="panel"><div class="kicker">MAE validare cronologică</div><div id="mae" class="value">—</div><div class="hint">holdout recent · doar dacă există minimum 10 meciuri validate</div></div>
 </section>
 <section class="section"><h2>Ultimul calcul istoric</h2><div class="lambda">
 <div class="panel"><div class="kicker">λ Home</div><div id="lh" class="value">—</div><div id="home-team" class="hint">gazde</div></div>
@@ -65,7 +65,7 @@ if(rr.ok){const rd=await rr.json();$("runs").innerHTML=rd.items.map(v=>"<tr><td>
 }
 $("run").addEventListener("click",async()=>{const b=$("run");b.disabled=true;b.textContent="Se calculează…";$("error").textContent="";setStatus("CALCUL ÎN DESFĂȘURARE","");
 try{const r=await fetch("/api/v1/engines/mls-usa/run",{method:"POST"});const d=await r.json();if(!r.ok)throw new Error(d.detail||d.error?.message||"Calculul nu a putut fi executat");render(d);
-const h=await fetch("/api/v1/engines/mls-usa/history?limit=20");if(h.ok){const hist=await h.json();$("history").innerHTML=hist.items.slice().reverse().map(v=>"<tr><td>"+String(v.match_date).slice(0,10)+"</td><td>"+v.home_team+" – "+v.away_team+"</td><td>"+v.score.home+"–"+v.score.away+"</td><td class='num'>"+fmt(v.lambda_home)+"</td><td class='num'>"+fmt(v.lambda_away)+"</td><td class='num'>"+fmt(v.lambda_total)+"</td></tr>").join("")||'<tr><td colspan="6" class="empty">Nu există puncte calculate</td></tr>';}}
+const h=await fetch("/api/v1/engines/mls-usa/history?limit=20");if(h.ok){const hist=await h.json();$("history").innerHTML=hist.items.slice().reverse().map(v=>"<tr><td>"+String(v.match_date).slice(0,10)+"</td><td>"+esc(v.home_team)+" – "+esc(v.away_team)+"</td><td>"+v.score.home+"–"+v.score.away+"</td><td class='num'>"+fmt(v.lambda_home)+"</td><td class='num'>"+fmt(v.lambda_away)+"</td><td class='num'>"+fmt(v.lambda_total)+"</td></tr>").join("")||'<tr><td colspan="6" class="empty">Nu există puncte calculate</td></tr>';}}
 catch(e){setStatus("EROARE","error");$("error").textContent=e.message;}finally{b.disabled=false;b.textContent="Rulează calculul pe date reale";}});
 loadLatest();
 setInterval(loadLatest,60000);
