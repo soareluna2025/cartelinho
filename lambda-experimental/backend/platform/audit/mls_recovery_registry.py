@@ -156,7 +156,6 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
             "asa_game_id": str(asa_id) if asa_id is not None else None,
             "asa_match_status": asa_status,
             "asa_match_confidence": asa.get("match_confidence"),
-            "asa_orientation": asa.get("orientation"),
             "asa_score_match": score_match if asa_status == "matched" else None,
             "asa_xgoals_status": xg_status,
             "asa_xgoals_link_valid": xg_link_valid,
@@ -207,13 +206,25 @@ def build_registry(artifact: dict[str, Any]) -> dict[str, Any]:
         "asa_xg_pair_available": sum(r["validation"]["xg_available"] for r in records),
         "asa_xg_partial": sum(r["validation"]["status"] == "ASA_SCORE_CONFIRMED_XG_PARTIAL" for r in records),
         "official_mls_matched": sum(r["source_matches"]["mls_official_status"] == "matched" for r in records),
-        "review_required": sum(
-            r["validation"]["status"] not in (
-                "ASA_SCORE_CONFIRMED_XG_COMPLETE",
-                "ASA_SCORE_CONFIRMED_XG_PARTIAL",
-                "ASA_SCORE_CONFIRMED_XG_VALUES_MISSING",
+        "score_review_required": sum(
+            r["validation"]["status"] in ("UNMATCHED_ASA", "REVIEW_SCORE_MISMATCH")
+            for r in records
+        ),
+        "xg_review_required": sum(
+            r["validation"]["status"] in (
                 "ASA_SCORE_CONFIRMED_XG_LINK_MISSING",
                 "ASA_SCORE_CONFIRMED_XG_ORIENTATION_UNRESOLVED",
+                "ASA_SCORE_CONFIRMED_XG_PARTIAL",
+                "ASA_SCORE_CONFIRMED_XG_VALUES_MISSING",
+            ) for r in records
+        ),
+        "review_required": sum(
+            r["validation"]["status"] in (
+                "UNMATCHED_ASA", "REVIEW_SCORE_MISMATCH",
+                "ASA_SCORE_CONFIRMED_XG_LINK_MISSING",
+                "ASA_SCORE_CONFIRMED_XG_ORIENTATION_UNRESOLVED",
+                "ASA_SCORE_CONFIRMED_XG_PARTIAL",
+                "ASA_SCORE_CONFIRMED_XG_VALUES_MISSING",
             ) for r in records
         ),
     }
