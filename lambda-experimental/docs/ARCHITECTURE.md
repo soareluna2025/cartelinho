@@ -84,10 +84,12 @@ The repository now contains a FastAPI application entrypoint with GET /health an
 
 ## Implementation order
 
-1. Verify official-source access and MLS season coverage.
-2. Reconcile official MLS records with the approved read-only PostgreSQL archive.
-3. Complete the MLS competition-phase and data-quality audit.
-4. Define and backtest the independent MLS Lambda model.
-5. Implement the MLS source adapter, canonical mapping and engine.
-6. Connect the MLS dashboard using real API responses.
-7. Add another league only after explicit user selection.
+1. Finalize the shared API contract and Ecuador Figma widget-to-field mapping.
+2. Complete the shared platform skeleton and SELECT-only PostgreSQL adapter.
+3. Audit Ecuador LigaPro source coverage and reconcile available historical records without writing to AlohaScan.
+4. Implement and validate the independent Ecuador LigaPro engine.
+5. Connect the Ecuador LIVE dashboard using real API responses.
+6. Implement Italy Serie A as the second independent engine.
+7. Add further leagues only after explicit user selection.
+
+The isolated MLS recovery/audit artifacts remain a separate research track and do not supersede this Ecuador-first order.
