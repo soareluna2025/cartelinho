@@ -164,7 +164,7 @@ def test_dashboard_has_only_two_conference_cards_and_no_cup_markup():
     assert "Λ LAMBDA" in html
     assert "Major League Soccer (MLS)" in html
     assert "MLS Vest" in html and "MLS Est" in html
-    assert "teamLambdaTotal" not in html
+    assert "teamLambdaTotal" in html
     assert "loadCup" not in html
     assert "MLS Cup" not in html
     assert "id=\"cup\"" not in html
