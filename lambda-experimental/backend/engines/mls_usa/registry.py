@@ -156,6 +156,25 @@ def audit_registry(payload: dict[str, Any]) -> dict[str, Any]:
             validation_status = str(validation["status"])
         statuses[validation_status] += 1
 
+        source_matches_for_xg = match.get("source_matches")
+        if (
+            isinstance(source_matches_for_xg, dict)
+            and source_matches_for_xg.get("asa_xgoals_score_match") is False
+        ):
+            warnings.append({
+                "index": index,
+                "fixture_id": fixture_id,
+                "code": "XG_SCORE_MISMATCH_QUARANTINED",
+                "message": "ASA xG values are retained in raw evidence but excluded from usable fields because their embedded score conflicts with the ASA game record.",
+            })
+        elif validation_status == "ASA_SCORE_CONFIRMED_XG_SCORE_MISMATCH":
+            warnings.append({
+                "index": index,
+                "fixture_id": fixture_id,
+                "code": "XG_SCORE_MISMATCH_QUARANTINED",
+                "message": "xG values are quarantined because their embedded score conflicts with the ASA game record.",
+            })
+
         external_score = (
             validation.get("external_score_crosscheck")
             if isinstance(validation, dict)
@@ -279,6 +298,10 @@ def audit_registry(payload: dict[str, Any]) -> dict[str, Any]:
         "official_mls_linked_records": official_linked,
         "xg_complete_records": xg_complete,
         "xg_partial_records": xg_partial,
+        "xg_quarantined_records": sum(
+            item["code"] == "XG_SCORE_MISMATCH_QUARANTINED"
+            for item in warnings
+        ),
         "integrity_passed": integrity_passed,
         "score_labels_confirmed": score_labels_confirmed,
         "ready_for_modeling": False,
