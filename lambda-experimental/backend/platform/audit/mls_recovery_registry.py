@@ -250,6 +250,9 @@ def build_registry(artifact: dict[str, Any]) -> dict[str, Any]:
         },
         "counts": counts,
         "errors": errors,
+        "validation_status_counts": dict(sorted(Counter(
+            row["validation"]["status"] for row in records
+        ).items())),
         "records": records,
     }
 
