@@ -29,6 +29,8 @@ Official sources and database archives are reconciled using stable fixture ident
 
 ## 2A. API-Football access — explicit MLS-only exception
 
+This narrow MLS-only collector exception is a separate research task. It does not select MLS as the first platform engine, does not alter the Ecuador-first delivery sequence, and does not connect MLS data to the Ecuador dashboard.
+
 The default rule is that Lambda Experimental does not call API-Football directly. The user explicitly approved a narrow exception on 2026-12-06:
 
 - A standalone collector may call API-Football **only for MLS**, engine ID `mls-usa`, API-Football league ID `253`.
@@ -77,11 +79,9 @@ An official API is preferred, not assumed to exist. Before adopting one, documen
 
 Do not bypass authentication, access controls, rate limits or terms. If there is no suitable official API, use the official website or published records where permitted and document a secondary source for the remaining gaps.
 
-### MLS as the first source integration
+### Ecuador LigaPro as the first source integration
 
-MLS is the first selected engine. The MLS Stats API is the initial official-source candidate. Its actual season coverage, endpoint behavior, access requirements, terms and historical completeness must be tested before implementation. Do not assume it covers every season or every desired field. The known MLS source investigation suggests seasons from 2024 onward are addressable through documented season endpoints; 2018–2023 coverage must be verified separately.
-
-MLS regular season and MLS Cup Playoffs are distinct competitions/competition phases and must not be mixed. Preserve the exact official round/series information, including Best-of-3 games, extra time and penalty shoot-outs.
+Ecuador LigaPro is the first selected engine. Begin with the existing AlohaScan PostgreSQL archive through the dedicated SELECT-only reader role, as already agreed. Inspect the actual available seasons, fixtures, results and match/team statistics without changing tables, permissions, ingestion or AlohaScan code. In parallel, document official Ecuadorian league/federation sources and identify coverage gaps. Lambda must not call API-Football directly for Ecuador unless the user separately authorizes that access. Preserve competition stage/phase and source provenance; do not assume completeness or fabricate missing values.
 
 ## 4. Shared platform and isolated league engines
 
@@ -209,7 +209,7 @@ Never substitute demo values for unavailable live data. Unknown values remain nu
           data/
           validation/
         engines/
-          mls_usa/
+          ecuador_ligapro/
             source/
             features/
             model/
@@ -218,13 +218,13 @@ Never substitute demo values for unavailable live data. Unknown values remain nu
         app/
         components/
         dashboards/
-          mls_usa/
+          ecuador_ligapro/
       config/
         engines/
           mls_usa/
       tests/
 
-This is a target layout, not a claim that all components exist. The currently verified backend is only a minimal FastAPI application with GET /health; no official MLS connector, database adapter, league model, versioned API or dashboard connection is implemented yet.
+This is a target layout, not a claim that all components exist. The currently verified backend has a FastAPI entrypoint with initial Ecuador engine registry/metadata/status endpoints. The SELECT-only PostgreSQL adapter, Ecuador source adapter, Ecuador Lambda model, analytics endpoints and dashboard connection are not implemented yet. The separate MLS recovery artifacts are not the first engine.
 
 ## 10. Database, secrets and AlohaScan safety
 
@@ -241,14 +241,15 @@ This is a target layout, not a claim that all components exist. The currently ve
 
 ## 11. Implementation order
 
-1. Preserve and verify the shared platform/API contracts.
-2. Complete official-source reconnaissance for MLS, including access rules and season coverage.
-3. Reconcile official MLS match records with the approved read-only PostgreSQL archive.
-4. Complete historical competition-phase audit and data-quality report.
-5. Define and backtest the independent MLS Lambda model.
-6. Implement the MLS source adapter, canonical data mapping and engine.
-7. Connect and validate the MLS dashboard using real API responses.
-8. Only after explicit user selection, repeat source reconnaissance and implement the next league as a separate engine.
+1. Finalize the shared API contract and Ecuador Figma widget-to-field mapping.
+2. Complete the shared platform skeleton and SELECT-only PostgreSQL adapter.
+3. Audit Ecuador LigaPro source coverage and reconcile historical records without writing to AlohaScan.
+4. Implement and validate the independent Ecuador LigaPro engine.
+5. Connect the Ecuador LIVE dashboard using real API responses.
+6. Implement Italy Serie A as the second independent engine.
+7. Add further leagues only after explicit user selection.
+
+The isolated MLS recovery/audit artifacts remain a separate research track and do not supersede this Ecuador-first order.
 
 ## 12. Non-goals
 
