@@ -12,7 +12,6 @@ import psycopg2
 from fastapi import APIRouter, HTTPException
 
 from backend.engines.mls_usa.lambda_engine import (
-    CANDIDATE_CONFIGS,
     run_chronological_engine,
     select_active_config,
     select_candidate,
@@ -129,7 +128,7 @@ def run_lambda_learning() -> dict[str, Any]:
             "matches_loaded": report["matches_loaded"],
             "formula_version": active["formula_version"],
             "latest_historical_lambda": active["latest_historical_lambda"],
-            "metrics": (learning.get("best_candidate") or {}).get("metrics") or active["metrics"],
+            "metrics": (learning.get("best_candidate") or {}).get("metrics"),
             "learning": learning,
             "history_points": len(active["lambda_rows"]),
             "promotion_status": learning["promotion_status"],
@@ -157,7 +156,7 @@ def get_latest_lambda_run() -> dict[str, Any]:
             "matches_loaded": report["matches_loaded"],
             "formula_version": active["formula_version"],
             "latest_historical_lambda": active["latest_historical_lambda"],
-            "metrics": (report["learning"].get("best_candidate") or {}).get("metrics") or active["metrics"],
+            "metrics": (report["learning"].get("best_candidate") or {}).get("metrics"),
             "learning": report["learning"],
             "history_points": len(report.get("lambda_history", [])),
             "promotion_status": report["learning"]["promotion_status"],
@@ -188,7 +187,7 @@ def get_learning_runs(limit: int = 30) -> dict[str, Any]:
                 "matches_loaded": report.get("matches_loaded"),
                 "lambda_points": len(report.get("lambda_history", [])),
                 "formula_version": active.get("formula_version"),
-                "mae_goals": ((learning.get("best_candidate") or {}).get("metrics") or active.get("metrics") or {}).get("mae_goals"),
+                "mae_goals": ((learning.get("best_candidate") or {}).get("metrics") or {}).get("mae_goals"),
                 "learning_status": learning.get("learning_status"),
                 "best_candidate": learning.get("best_candidate"),
                 "promotion_status": learning.get("promotion_status"),
