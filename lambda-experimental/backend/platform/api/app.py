@@ -1,18 +1,20 @@
-"""FastAPI application for the isolated Lambda Experimental platform.
-
-Importing this module performs no database access and starts no background jobs.
-League engines are registered explicitly; MLS is the first learning engine.
-"""
+"""FastAPI application for the isolated Lambda Experimental platform."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from backend.platform.api.mls_audit_routes import router as mls_audit_router
+from backend.platform.api.mls_lambda_routes import router as mls_lambda_router
 
 API_VERSION = "v1"
+FRONTEND_DIR = Path(__file__).resolve().parents[3] / "frontend"
 
 ENGINE = {
     "engine_id": "mls-usa",
@@ -21,8 +23,8 @@ ENGINE = {
     "country": "USA",
     "selected": True,
     "product_type": "lambda_learning_engine",
-    "implementation_status": "source_recovery_available_lambda_engine_pending",
-    "learning_status": "not_implemented",
+    "implementation_status": "lambda_engine_and_dashboard_implemented",
+    "learning_status": "manual_chronological_run_available",
     "prediction_features": False,
     "betting_features": False,
 }
@@ -44,26 +46,20 @@ app = FastAPI(
     title="Lambda Experimental API",
     version=API_VERSION,
     description=(
-        "API for independent competition-specific Lambda calculation and "
-        "continuous-learning engines. No database connection is opened at startup."
+        "Independent competition-specific Lambda calculation and learning. "
+        "No predictions, betting features, or database writes."
     ),
 )
 
 
 @app.exception_handler(HTTPException)
-async def http_exception_handler(
-    request: Request,
-    exc: HTTPException,
-) -> JSONResponse:
+async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content={
             "data": None,
             "meta": _meta(),
-            "error": {
-                "code": f"HTTP_{exc.status_code}",
-                "message": str(exc.detail),
-            },
+            "error": {"code": f"HTTP_{exc.status_code}", "message": str(exc.detail)},
         },
         headers=exc.headers,
     )
@@ -71,13 +67,11 @@ async def http_exception_handler(
 
 @app.get("/health", tags=["Platform"])
 def health() -> dict[str, Any]:
-    """Process health only; this does not imply that an engine is learning."""
     return _envelope({"status": "ok", "service": "lambda-experimental"})
 
 
 @app.get("/api/v1/engines", tags=["Engines"])
 def list_engines() -> dict[str, Any]:
-    """List selected engines without inventing operational metrics."""
     return _envelope([ENGINE.copy()])
 
 
@@ -100,7 +94,15 @@ def get_engine_status(engine_id: str) -> dict[str, Any]:
         "last_started_at": None,
         "last_learning_run_at": None,
         "last_updated_at": None,
-        "data_source_status": "unknown",
+        "data_source_status": "requires_database_read_only_connection",
         "last_error": None,
         "implementation_status": ENGINE["implementation_status"],
     })
+
+
+app.include_router(mls_audit_router)
+app.include_router(mls_lambda_router)
+
+# Static dashboard is mounted last so it cannot shadow API routes.
+if FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
