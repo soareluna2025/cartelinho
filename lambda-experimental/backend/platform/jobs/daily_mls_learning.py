@@ -9,7 +9,11 @@ import json
 from datetime import datetime, timezone
 
 from backend.engines.mls_usa.lambda_engine import CANDIDATE_CONFIGS, run_chronological_engine, select_candidate
-from backend.platform.api.mls_lambda_routes import _persist_report, _read_mls_history
+from backend.platform.api.mls_lambda_routes import (
+    _configured_league_id,
+    _persist_report,
+    _read_mls_history,
+)
 
 
 def main() -> int:
@@ -24,7 +28,7 @@ def main() -> int:
         "run_type": "scheduled_daily",
         "data_source": "PostgreSQL elefant / fixtures_history",
         "database_access": "SELECT_ONLY_TRANSACTION_READ_ONLY_VERIFIED",
-        "scope": {"league_id": 253, "seasons": [2018, 2026], "status": "FT"},
+        "scope": {"league_id": _configured_league_id(), "seasons": [2018, 2026], "status": "FT"},
         "matches_loaded": len(rows),
         "active_diagnostic": active,
         "learning": learning,
