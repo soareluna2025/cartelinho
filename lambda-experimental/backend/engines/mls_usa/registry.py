@@ -6,6 +6,7 @@ establishes that the MLS match evidence is structurally safe to model.
 from __future__ import annotations
 
 import json
+import math
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -109,29 +110,53 @@ def audit_registry(payload: dict[str, Any]) -> dict[str, Any]:
             official_linked += 1
 
         score = match.get("score")
-        if not isinstance(score, dict) or score.get("home") is None or score.get("away") is None:
+        score_valid = isinstance(score, dict)
+        if score_valid:
+            for side in ("home", "away"):
+                goals = score.get(side)
+                if (
+                    not isinstance(goals, int)
+                    or isinstance(goals, bool)
+                    or goals < 0
+                ):
+                    score_valid = False
+        if not score_valid:
             issues.append({
                 "index": index,
                 "fixture_id": fixture_id,
-                "code": "REFERENCE_SCORE_INCOMPLETE",
+                "code": "REFERENCE_SCORE_INVALID",
             })
 
         fields = match.get("fields")
         if isinstance(fields, dict):
             for field_name in ("home_xg", "away_xg"):
                 field = fields.get(field_name)
-                if field is not None and (
-                    not isinstance(field, dict)
-                    or field.get("source") is None
-                    or field.get("source_record_id") is None
-                    or field.get("raw_field") is None
-                ):
-                    issues.append({
-                        "index": index,
-                        "fixture_id": fixture_id,
-                        "code": "XG_PROVENANCE_INCOMPLETE",
-                        "field": field_name,
-                    })
+                if field is not None:
+                    if (
+                        not isinstance(field, dict)
+                        or field.get("source") is None
+                        or field.get("source_record_id") is None
+                        or field.get("raw_field") is None
+                    ):
+                        issues.append({
+                            "index": index,
+                            "fixture_id": fixture_id,
+                            "code": "XG_PROVENANCE_INCOMPLETE",
+                            "field": field_name,
+                        })
+                    value = field.get("value") if isinstance(field, dict) else None
+                    if (
+                        not isinstance(value, (int, float))
+                        or isinstance(value, bool)
+                        or not math.isfinite(value)
+                        or value < 0
+                    ):
+                        issues.append({
+                            "index": index,
+                            "fixture_id": fixture_id,
+                            "code": "XG_VALUE_INVALID",
+                            "field": field_name,
+                        })
 
     duplicate_ids = sorted(
         fixture_id for fixture_id, count in Counter(ids).items() if count > 1
