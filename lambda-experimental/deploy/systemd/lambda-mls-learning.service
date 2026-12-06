@@ -16,7 +16,7 @@ Environment=PGPASSFILE=/opt/lambda-experimental/.pgpass
 Environment=LAMBDA_MLS_POSTGRES_LEAGUE_ID=253
 Environment=LAMBDA_MLS_DATA_DIR=/opt/lambda-experimental/lambda-experimental/data
 ExecStartPre=/usr/bin/install -d -m 0700 /opt/lambda-experimental/lambda-experimental/data/mls-usa/lambda
-ExecStart=/opt/lambda-experimental/.venv/bin/python -m backend.platform.jobs.daily_mls_learning
+ExecStart=/opt/lambda-experimental/.venv/bin/python -m backend.leagues.mls.learning_job
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
