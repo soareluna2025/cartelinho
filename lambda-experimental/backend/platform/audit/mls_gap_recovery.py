@@ -327,27 +327,55 @@ def read_targets() -> list[dict[str, Any]]:
         conn.close()
 
 
-def collect_paginated_rows(fetch_page, per_page: int = 100,
-                            max_pages: int = 20) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Collect every page; fail closed rather than archiving a partial source."""
+def collect_complete_date_window(fetch_range, start_date: str, end_date: str,
+                                  per_page: int = 100, max_depth: int = 12
+                                  ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Collect a date window using documented date filters, splitting full pages.
+
+    The MLS endpoint documents per_page but not a page-number parameter. A full
+    page is therefore treated as potentially truncated and split by date until
+    every leaf range returns fewer than per_page rows.
+    """
+    from datetime import date
+
     all_rows: list[dict[str, Any]] = []
-    page_metadata: list[dict[str, Any]] = []
-    for page in range(1, max_pages + 1):
-        payload, metadata = fetch_page(page)
-        page_metadata.append(metadata)
-        status = metadata.get("http_status")
-        if status is None or not 200 <= int(status) < 300 or metadata.get("error"):
+    metadata: list[dict[str, Any]] = []
+
+    def collect(left: date, right: date, depth: int) -> None:
+        payload, meta = fetch_range(left.isoformat(), right.isoformat())
+        metadata.append({
+            **meta,
+            "date_start": left.isoformat(),
+            "date_end": right.isoformat(),
+        })
+        status = meta.get("http_status")
+        if status is None or not 200 <= int(status) < 300 or meta.get("error"):
             raise RuntimeError(
-                f"MLS official pagination failed on page {page}: {metadata}"
+                f"MLS official date-window request failed ({left}..{right}): {meta}"
             )
         rows = rows_from(payload)
+        if len(rows) >= per_page:
+            if depth >= max_depth or left >= right:
+                raise RuntimeError(
+                    f"MLS official result may be truncated for one date/range "
+                    f"({left}..{right}); refusing partial archive"
+                )
+            midpoint = left + (right - left) // 2
+            collect(left, midpoint, depth + 1)
+            collect(midpoint + timedelta(days=1), right, depth + 1)
+            return
         all_rows.extend(rows)
-        if len(rows) < per_page:
-            return all_rows, page_metadata
-    raise RuntimeError(
-        f"MLS official pagination exceeded safety limit ({max_pages} pages)"
-    )
 
+    from datetime import date as _date
+    collect(_date.fromisoformat(start_date), _date.fromisoformat(end_date), 0)
+
+    unique: dict[str, dict[str, Any]] = {}
+    for row in all_rows:
+        match_id = pick(row, "match_id", "id")
+        if match_id is None:
+            raise RuntimeError("MLS official record has no match_id; refusing incomplete deduplication")
+        unique[str(match_id)] = row
+    return list(unique.values()), metadata
 
 def query_url(base: str, params: dict[str, str]) -> str:
     return base + "?" + urllib.parse.urlencode(params)
@@ -384,21 +412,22 @@ def main() -> int:
     official_rows: list[dict[str, Any]] = []
     official_meta: list[dict[str, Any]] = []
     for competition in MLS_COMPETITIONS:
-        def fetch_official_page(page: int, competition_id: str = competition):
+        def fetch_official_range(left: str, right: str,
+                                 competition_id: str = competition):
             url = query_url(
                 f"{MLS}/matches/seasons/{MLS_SEASON_ID}",
-                {"match_date[gte]": start_date, "match_date[lte]": end_date,
+                {"match_date[gte]": left, "match_date[lte]": right,
                  "competition_id": competition_id, "per_page": "100",
-                 "page": str(page), "sort": "planned_kickoff_time:asc"},
+                 "sort": "planned_kickoff_time:asc"},
             )
             return json_request(url)
 
-        competition_rows, competition_pages = collect_paginated_rows(
-            fetch_official_page, per_page=100, max_pages=20
+        competition_rows, competition_windows = collect_complete_date_window(
+            fetch_official_range, start_date, end_date, per_page=100
         )
         official_meta.append({
             "competition_id": competition,
-            "pages": competition_pages,
+            "date_windows": competition_windows,
             "rows": len(competition_rows),
         })
         official_rows.extend(competition_rows)
