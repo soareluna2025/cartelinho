@@ -77,6 +77,24 @@ def _read_mls_history() -> list[dict[str, Any]]:
             connection.close()
 
 
+def _atomic_json_write(destination: Path, payload: str, prefix: str) -> None:
+    fd, temp_name = tempfile.mkstemp(
+        prefix=prefix, suffix=".tmp", dir=destination.parent
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_name, destination)
+    except Exception:
+        try:
+            os.unlink(temp_name)
+        except FileNotFoundError:
+            pass
+        raise
+
+
 def _persist_report(report: dict[str, Any]) -> None:
     directory = _data_dir()
     runs_dir = directory / "runs"
@@ -85,21 +103,22 @@ def _persist_report(report: dict[str, Any]) -> None:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     archived_path = runs_dir / (stamp + ".json")
     latest_path = directory / "latest.json"
-    payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
-    archived_path.write_text(payload, encoding="utf-8")
-    fd, temp_name = tempfile.mkstemp(prefix=".latest-", suffix=".tmp", dir=directory)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temp_name, latest_path)
-    except Exception:
-        try:
-            os.unlink(temp_name)
-        except FileNotFoundError:
-            pass
-        raise
+
+    # Keep full history in latest.json, not duplicated in every run archive.
+    history = report.get("lambda_history", [])
+    archive = dict(report)
+    archive.pop("lambda_history", None)
+    archive["lambda_points"] = len(history)
+    active = archive.get("active_diagnostic")
+    if isinstance(active, dict):
+        active = dict(active)
+        active.pop("lambda_rows", None)
+        archive["active_diagnostic"] = active
+
+    archive_payload = json.dumps(archive, ensure_ascii=False, indent=2) + "\n"
+    latest_payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    _atomic_json_write(archived_path, archive_payload, ".run-")
+    _atomic_json_write(latest_path, latest_payload, ".latest-")
 
 
 @router.post("/run")
@@ -188,7 +207,7 @@ def get_learning_runs(limit: int = 30) -> dict[str, Any]:
                 "generated_at": report.get("generated_at"),
                 "run_type": report.get("run_type", "manual"),
                 "matches_loaded": report.get("matches_loaded"),
-                "lambda_points": len(report.get("lambda_history", [])),
+                "lambda_points": report.get("lambda_points", len(report.get("lambda_history", []))),
                 "formula_version": active.get("formula_version"),
                 "mae_goals": ((learning.get("best_candidate") or {}).get("metrics") or {}).get("mae_goals"),
                 "learning_status": learning.get("learning_status"),
