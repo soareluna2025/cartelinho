@@ -21,7 +21,7 @@ h1{font-size:22px;margin:0 0 20px;font-weight:650}h2{font-size:18px;margin:0}.br
 <button class="card" onclick="loadConference('east')"><strong>MLS Est</strong><span>›</span></button>
 </section>
 <section id="conference" class="hidden"><header><button class="back" onclick="show('mls')">‹ Înapoi</button></header><h1 id="conferenceTitle"></h1><div id="teams"></div></section>
-<section id="team" class="hidden"><header><button class="back" onclick="show(teamReturnScreen)">‹ Înapoi</button></header><h1 id="teamName">—</h1><div class="toplambda">Lambda: <b>—</b></div><div id="teamLambdaTotal" class="teamtotal">Lambda total: <b>—</b></div><h2>Ultimele 5 meciuri</h2><div id="matches"></div></section>
+<section id="team" class="hidden"><header><button class="back" onclick="show(teamReturnScreen)">‹ Înapoi</button></header><h1 id="teamName">—</h1><div class="toplambda">Λ <b>—</b></div><div id="teamLambdaTotal" class="teamtotal">Lambda total: <b>—</b></div><h2>Ultimele 5 meciuri</h2><div id="matches"></div></section>
 <script>
 const screens=['splash','home','mls','conference','team'];let current='splash',lastConference='west',teamReturnScreen='conference';
 function show(id){screens.forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));current=id}
