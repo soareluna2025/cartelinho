@@ -420,3 +420,15 @@ Utilizatorul a aprobat explicit o excepție limitată de la regula anterioară f
 - Commit test file: `317dc8569a1b050d83912b2bcba484f3eb771b84`.
 - Commit test harness correction: `6136039bc49368586c774575a4c47011c8226182`.
 - These tests are authored but have not yet been executed in the Vultr virtual environment. Do not describe them as passing until run.
+
+
+### API layer — rute MLS audit pregătite
+- Added `lambda-experimental/backend/platform/api/mls_audit_routes.py`.
+- `POST /api/audit/mls` pornește auditul numai la cerere; deschide conexiunea abia la apel, cu baza `elefant` și rolul fix `cartelinho_reader`.
+- Parola nu este codificată; libpq o citește din `PGPASSFILE` (implicit `/opt/lambda-experimental/.pgpass`). Host-ul trebuie configurat explicit prin `PGHOST`; fără el, nu încearcă o conexiune.
+- `GET /api/audit/mls/latest` returnează ultimul raport fără a porni un audit nou.
+- Se păstrează un singur fișier `audit/latest.json` sub `LAMBDA_MLS_DATA_DIR` (implicit `/opt/lambda-experimental/data/mls-usa`), înlocuit atomic.
+- Routerul este pregătit, dar **nu este încă inclus în aplicația FastAPI principală**: `backend/platform/api/main.py` există doar în copia locală nepublicată și nu se găsește în branch-ul GitHub. Nu am creat o copie paralelă pentru a evita conflictul cu fișierul local.
+- Nu s-au rulat endpointurile, nu s-a conectat la PostgreSQL, nu s-a pornit FastAPI și nu s-au modificat fișiere pe server.
+- Commit router: `a4ce281bb1266e71181887592cb94392c7456c36`; corecție import: `0282a5d18ec9d2b2440dd58279a64963df2a61fe`.
+- Înainte de includerea routerului, trebuie reconciliat fișierul local `main.py` cu branch-ul, apoi testate importurile și endpointurile local/offline. Nu expune endpointurile public până nu este stabilită protecția de acces.
