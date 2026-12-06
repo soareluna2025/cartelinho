@@ -8,8 +8,6 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from dataclasses import dataclass
-from datetime import datetime
-from math import isfinite
 from typing import Any, Iterable
 
 
@@ -41,7 +39,7 @@ def _valid_match(row: dict[str, Any]) -> bool:
         return False
 
 
-def _team_rates(history: dict[str, deque], team: str, venue: str,
+def _team_rates(history: dict[tuple[str, str], deque], team: str, venue: str,
                 league_average: float, prior: float) -> tuple[float, int]:
     rows = history[(team, venue)]
     n = len(rows)
