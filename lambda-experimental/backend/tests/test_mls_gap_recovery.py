@@ -1,7 +1,7 @@
 import unittest
 
 from backend.platform.audit.mls_gap_recovery import (
-    collect_paginated_rows,
+    collect_complete_date_window,
     match_candidate,
     norm_team,
 )
@@ -28,35 +28,63 @@ class MlsOfficialRecoveryTests(unittest.TestCase):
         self.assertEqual(result["source_id"], "MLS-MAT-TEST")
         self.assertEqual(result["match_confidence"], 1.0)
 
-    def test_collects_all_pages_until_short_page(self):
-        responses = {
-            1: ([{"match_id": f"m{i}"} for i in range(100)], {"http_status": 200}),
-            2: ([{"match_id": f"m{i}"} for i in range(100, 125)], {"http_status": 200}),
-        }
+    def test_splits_full_date_windows_until_every_response_is_below_limit(self):
+        def fetch_range(left, right):
+            if left == "2026-08-01" and right == "2026-08-04":
+                return ([{"match_id": f"m{i}"} for i in range(100)], {"http_status": 200})
+            if left == "2026-08-01":
+                return ([{"match_id": f"a{i}"} for i in range(40)], {"http_status": 200})
+            return ([{"match_id": f"b{i}"} for i in range(30)], {"http_status": 200})
 
-        def fetch_page(page):
-            return responses[page]
+        rows, metadata = collect_complete_date_window(
+            fetch_range, "2026-08-01", "2026-08-04", per_page=100
+        )
+        self.assertEqual(len(rows), 70)
+        self.assertEqual(len(metadata), 3)
+        self.assertEqual(
+            {(m["date_start"], m["date_end"]) for m in metadata},
+            {("2026-08-01", "2026-08-04"), ("2026-08-01", "2026-08-02"),
+             ("2026-08-03", "2026-08-04")},
+        )
 
-        rows, metadata = collect_paginated_rows(fetch_page, per_page=100, max_pages=3)
-        self.assertEqual(len(rows), 125)
-        self.assertEqual(len(metadata), 2)
-        self.assertEqual(rows[-1]["match_id"], "m124")
+    def test_deduplicates_records_repeated_at_date_boundaries(self):
+        def fetch_range(left, right):
+            if left == right:
+                return ([{"match_id": "same"}], {"http_status": 200})
+            return ([{"match_id": f"m{i}"} for i in range(100)], {"http_status": 200})
 
-    def test_fails_closed_when_any_page_fails(self):
-        def fetch_page(page):
-            if page == 1:
-                return ([{"match_id": "m1"}] * 100, {"http_status": 200})
+        rows, _ = collect_complete_date_window(
+            fetch_range, "2026-08-01", "2026-08-02", per_page=100
+        )
+        self.assertEqual(len(rows), 1)
+
+    def test_fails_closed_when_one_day_still_hits_limit(self):
+        def fetch_range(left, right):
+            return ([{"match_id": str(i)} for i in range(100)], {"http_status": 200})
+
+        with self.assertRaisesRegex(RuntimeError, "may be truncated"):
+            collect_complete_date_window(
+                fetch_range, "2026-08-01", "2026-08-01", per_page=100
+            )
+
+    def test_fails_closed_when_any_date_window_request_fails(self):
+        def fetch_range(left, right):
             return (None, {"http_status": 503, "error": "unavailable"})
 
-        with self.assertRaisesRegex(RuntimeError, "page 2"):
-            collect_paginated_rows(fetch_page, per_page=100, max_pages=3)
+        with self.assertRaisesRegex(RuntimeError, "request failed"):
+            collect_complete_date_window(
+                fetch_range, "2026-08-01", "2026-08-02", per_page=100
+            )
 
-    def test_fails_closed_when_safety_page_limit_is_exceeded(self):
-        def fetch_page(page):
-            return ([{"match_id": str(page)}] * 100, {"http_status": 200})
+    def test_fails_closed_when_record_has_no_match_id(self):
+        def fetch_range(left, right):
+            return ([{"home_team_name": "A"}], {"http_status": 200})
 
-        with self.assertRaisesRegex(RuntimeError, "safety limit"):
-            collect_paginated_rows(fetch_page, per_page=100, max_pages=2)
+        with self.assertRaisesRegex(RuntimeError, "no match_id"):
+            collect_complete_date_window(
+                fetch_range, "2026-08-01", "2026-08-01", per_page=100
+            )
+
 
 
 if __name__ == "__main__":
