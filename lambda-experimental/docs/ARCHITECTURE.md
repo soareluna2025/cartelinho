@@ -38,7 +38,7 @@ For every competition, investigate its official league, organizer or federation 
 
 If no suitable official API exists or it has gaps, use official websites and records where permitted, then documented secondary sources for remaining gaps. Preserve provenance and flag conflicts; do not silently overwrite source records.
 
-MLS is the first engine and the MLS Stats API is the initial official-source candidate. Its actual coverage, especially for 2018–2023, must be verified. Regular Season and MLS Cup Playoffs remain separate competition phases.
+Ecuador LigaPro is the first selected engine. Source reconnaissance must begin with the existing AlohaScan PostgreSQL archive through the dedicated SELECT-only reader, then document official league/federation sources and any gaps. Lambda must not independently call API-Football for Ecuador unless the user separately authorizes it.
 
 ## API-Football access — explicit MLS-only exception
 
@@ -56,11 +56,11 @@ The default rule remains that Lambda Experimental does not call API-Football dir
 
 The existing AlohaScan integration already stores API-Football data in the shared PostgreSQL database. Lambda may continue to read only specifically approved raw fields through the dedicated read-only role and SELECT-only access. The new MLS collector is an independently authorized, MLS-only data acquisition path; it is not permission to change Aloha's ingestion.
 
-The target serving architecture remains:
+The separate MLS-only API-Football exception is a research/collection track, not the selected first league engine and not part of the Ecuador dashboard. Its data remains isolated in the MLS research archive. The Ecuador serving path is:
 
-`API-Football MLS collector → isolated MLS raw archive → Lambda MLS engine → Lambda Serving API → AlohaScan consumer`
+`AlohaScan PostgreSQL (SELECT-only) → Ecuador LigaPro adapter → independent Ecuador engine → Lambda API → Ecuador dashboard`
 
-The read-only PostgreSQL archive remains an additional historical source and reconciliation target. The Lambda Serving API publishes only independently calculated, validated and explicitly approved Lambda outputs. AlohaScan must not consume it until the user separately approves that integration. No Aloha code, process, configuration or database write is authorized by this design.
+The API-Football MLS exception does not change this Ecuador-first implementation order. The Lambda Serving API publishes only independently calculated, validated and explicitly approved Lambda outputs. AlohaScan must not consume it until the user separately approves that integration. No Aloha code, process, configuration or database write is authorized by this design.
 
 Long-term capacity target: up to approximately 200 independent competition engines, added only when the user explicitly selects each competition. The MLS-only API-Football exception does not extend to those future engines.
 
