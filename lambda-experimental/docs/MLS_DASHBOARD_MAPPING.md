@@ -1,61 +1,66 @@
 # Major League Soccer (MLS) Dashboard — API Mapping
 
 **Engine ID:** `mls-usa`  
-**League ID:** `mls`  
+**League:** Major League Soccer  
 **Country:** USA  
 **API contract:** `API_CONTRACT.md`  
-**Status:** separate MLS research mapping only; MLS is not the first selected engine and has no active dashboard implementation.
-
-This document records a possible future mapping for isolated MLS research. It does not alter the approved implementation order: Ecuador LigaPro first, then its LIVE dashboard, then Italy Serie A. It does not claim that any metric, fixture, model output or live service is currently available.
+**Status:** first selected engine; dashboard endpoints and model outputs pending validation
 
 ## Dashboard widget mapping
 
 | Dashboard widget | API endpoint | Fields / behavior |
 |---|---|---|
 | League header | `GET /api/v1/engines/mls-usa` | `display_name`, `league_id`, country |
-| LIVE / DEMO / STALE indicator | `GET /api/v1/engines/mls-usa/status` | Engine status, source status, last update and agreed freshness threshold |
+| LIVE / STALE / STOPPED indicator | `GET /api/v1/engines/mls-usa/status` | Engine status, source status, last update |
 | Matches KPI | `GET /api/v1/engines/mls-usa/overview` | `metrics.matches_tracked.value`, only after definition |
-| Lambda KPI | `GET /api/v1/engines/mls-usa/overview` | `metrics.lambda_average.value`, sample size and as-of time, only after Lambda definition is approved |
+| Lambda KPI | `GET /api/v1/engines/mls-usa/overview` | Home/away/total Lambda, sample size and as-of time after model validation |
 | Model status | `GET /api/v1/engines/mls-usa/status` | `status`, `last_updated_at`, `data_source_status`, `last_error` |
-| Lambda trend | `GET /api/v1/engines/mls-usa/trend` | Ordered observations with explicit aggregation interval and historical window |
-| Match list | `GET /api/v1/engines/mls-usa/matches` | Stable match ID, kickoff, teams, score, Lambda outputs and analysis status |
-| Match detail | `GET /api/v1/engines/mls-usa/matches/{match_id}` | Full verified analysis for one MLS match |
-| Activity feed | `GET /api/v1/engines/mls-usa/activity` | Recent timestamped activity scoped to MLS |
+| Lambda trend | `GET /api/v1/engines/mls-usa/trend` | Ordered observations with explicit interval/window |
+| Match list | `GET /api/v1/engines/mls-usa/matches` | Stable match ID, kickoff, teams, score, Lambda and analysis state |
+| Match detail | `GET /api/v1/engines/mls-usa/matches/{match_id}` | Full validated MLS analysis |
+| Activity feed | `GET /api/v1/engines/mls-usa/activity` | Timestamped activity scoped to MLS |
 
-The paths above are the planned versioned API paths. They are not yet implemented except for the separate unversioned `GET /health` foundation check.
+Only process health, engine registry, metadata and stopped/unknown status are
+currently implemented. The analytics paths above are planned, not operational.
 
-## MLS-specific decisions required
+## MLS data audit requirements
 
-Before implementing match ingestion or calculations, establish from actual available data:
-- which MLS season(s) are in scope;
-- regular season versus playoffs and other competition inclusion rules;
-- stable source fixture/team identifiers;
-- timezone and kickoff timestamp semantics;
+Before modelling, establish:
+- season and competition phase coverage (regular season/playoffs);
+- stable source fixture/team identities;
+- kickoff timestamp and timezone semantics;
 - match status and final-score availability;
-- historical sample size and data completeness;
-- the exact definition, units, precision and validation method for each Lambda value.
+- historical sample size, duplication and missingness;
+- xG availability and field-level source provenance;
+- source agreement/conflicts and home/away orientation;
+- feature availability at each historical prediction cutoff.
 
-Do not infer these from Figma placeholders or assume all competitions are interchangeable.
+Existing recovery validation checks ASA game/xG linkage, final-score agreement
+against the read-only fixture-history reference, orientation, numeric finite
+non-negative xG values, partial pairs and duplicate target fixture IDs. These
+checks do not by themselves establish complete MLS season coverage or a
+validated predictive model.
 
 ## Required UI states
 
-Every data-driven widget must support:
-- **Loading:** skeleton or progress state while the request is pending.
-- **Live:** current data returned by the MLS engine and within the agreed freshness threshold.
-- **Stale:** last successful data shown with its timestamp and a visible stale marker.
-- **Empty:** no qualifying records exist; show an explicit empty state.
-- **Unavailable/error:** data cannot currently be loaded; do not substitute demo numbers.
-- **Demo:** sample values are allowed only when visibly labeled DEMO and never presented as live results.
+- **LIVE:** current source and engine data within documented freshness limits.
+- **STALE:** last successful data with timestamp and stale marker.
+- **STOPPED/UNAVAILABLE:** no active runtime or no source data; never invent metrics.
+- **ERROR:** source/engine failure with safe display message.
+- **NOT VALIDATED:** model output exists but has not passed release validation.
+- **DEMO:** sample data only when explicitly and visibly labelled DEMO.
 
-## Data integrity and display rules
+Missing values remain null. Accuracy remains hidden or marked not validated
+until evaluation method, sample and time window are documented.
 
-- Every request is scoped to `mls-usa`; no other league's records may be mixed into MLS responses.
-- Missing values remain null and are not rendered as zero.
-- Lambda precision, units, aggregation windows and sample sizes must be documented before display.
-- Accuracy remains hidden or marked “not validated” until its evaluation method, sample and time window are documented.
-- Dashboard data must come from the Lambda API; the frontend must never connect directly to PostgreSQL.
-- No fabricated fixtures, scores, model outputs or activity events may be shown as live.
+## Competition isolation
 
-## Figma status
+Every response is scoped to `mls-usa`. No other league's fixtures, features,
+parameters or model outputs may be mixed into MLS. The next competition will
+receive its own engine only after MLS is validated.
 
-The existing Figma file and mobile frame are for Ecuador LigaPro. Do not relabel or repurpose them as an MLS dashboard.
+## Figma
+
+The existing Figma file contains an Ecuador LigaPro design. It is not to be
+relabeled as MLS. Build or adapt the MLS dashboard only in a distinct MLS
+design/artifact, preserving the shared component system where appropriate.
