@@ -26,22 +26,16 @@ def _report_path() -> Path:
 
 
 def _connect_read_only():
-    host = os.environ.get("PGHOST")
-    if not host:
-        raise RuntimeError("PGHOST is not configured; no database connection attempted")
-
-    passfile = Path(os.environ.get(
-        "PGPASSFILE",
-        "/opt/lambda-experimental/.pgpass",
-    )).expanduser()
+    host = "127.0.0.1"
+    passfile = Path("/opt/lambda-experimental/.pgpass")
     if not passfile.is_file():
-        raise RuntimeError(f"PostgreSQL password file not found: {passfile}")
+        raise RuntimeError("Dedicated PostgreSQL password file is unavailable")
 
     # Fixed database and least-privilege role; password is read by libpq from
     # the protected passfile and is never placed in code or report output.
     return psycopg2.connect(
         host=host,
-        port=int(os.environ.get("PGPORT", "5432")),
+        port=5432,
         dbname="elefant",
         user="cartelinho_reader",
         passfile=str(passfile),
