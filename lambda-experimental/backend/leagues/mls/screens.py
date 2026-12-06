@@ -37,7 +37,7 @@ def overview() -> dict[str, Any]:
 def standings(conference: str) -> dict[str, Any]:
     if conference not in ("west", "east"):
         return {"data": [], "error": "unknown_conference"}
-    # Current permitted standings schema has no conference or position columns.
+    # NOT VERIFIED: supplied Termius schema output conflicts with the main-branch README (32 standings columns incl. rank). Do not assert conference/rank availability until the live schema is rechecked.
     return {"data": [], "lambda": "—", "database": _database_status()}
 
 @router.get("/mls/cup")
