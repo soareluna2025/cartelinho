@@ -115,8 +115,6 @@ def run_chronological_engine(
             "lambda_rows": [], "metrics": None,
         }
 
-    league_home_avg = _mean([float(r["home_goals"]) for r in matches])
-    league_away_avg = _mean([float(r["away_goals"]) for r in matches])
     history: dict[tuple[str, str], deque] = defaultdict(
         lambda: deque(maxlen=config.window)
     )
@@ -124,22 +122,32 @@ def run_chronological_engine(
     abs_errors: list[float] = []
     signed_errors: list[float] = []
     warmup_excluded = 0
+    prior_home_goals = 0.0
+    prior_away_goals = 0.0
+    prior_match_count = 0
 
     for row in matches:
-        result = calculate_match_lambda(
-            row, history, league_home_avg, league_away_avg, config
-        )
-        min_history = min(result["sample"].values())
-        if min_history >= 3:
-            calculated.append(result)
-            abs_errors.extend((
-                abs(result["lambda_home"] - row["home_goals"]),
-                abs(result["lambda_away"] - row["away_goals"]),
-            ))
-            signed_errors.extend((
-                result["lambda_home"] - row["home_goals"],
-                result["lambda_away"] - row["away_goals"],
-            ))
+        # Use only the league baseline available before this match.
+        # Wait for 30 earlier MLS observations; do not inject a guessed rate.
+        if prior_match_count >= 30:
+            league_home_avg = prior_home_goals / prior_match_count
+            league_away_avg = prior_away_goals / prior_match_count
+            result = calculate_match_lambda(
+                row, history, league_home_avg, league_away_avg, config
+            )
+            min_history = min(result["sample"].values())
+            if min_history >= 3:
+                calculated.append(result)
+                abs_errors.extend((
+                    abs(result["lambda_home"] - row["home_goals"]),
+                    abs(result["lambda_away"] - row["away_goals"]),
+                ))
+                signed_errors.extend((
+                    result["lambda_home"] - row["home_goals"],
+                    result["lambda_away"] - row["away_goals"],
+                ))
+            else:
+                warmup_excluded += 1
         else:
             warmup_excluded += 1
 
@@ -148,7 +156,9 @@ def run_chronological_engine(
         history[(home, "home_conceded")].append(float(row["away_goals"]))
         history[(away, "away_scored")].append(float(row["away_goals"]))
         history[(away, "away_conceded")].append(float(row["home_goals"]))
-
+        prior_home_goals += float(row["home_goals"])
+        prior_away_goals += float(row["away_goals"])
+        prior_match_count += 1
     metrics = None
     if abs_errors:
         metrics = {
