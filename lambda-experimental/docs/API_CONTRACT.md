@@ -161,7 +161,7 @@ Before building a dashboard widget, record:
 4. its unit and formatting;
 5. loading, empty, stale and error states.
 
-The frontend must visibly distinguish live data, stale data, unavailable data and demo/sample data. The existing Ecuador Figma file is not yet an MLS dashboard specification; MLS-specific visual mapping remains pending.
+The frontend must visibly distinguish live data, stale data, unavailable data and demo/sample data. The existing Ecuador LigaPro Figma file is the selected first dashboard specification.
 
 ## 10. Compatibility rules
 
@@ -190,9 +190,9 @@ The FastAPI application entrypoint is `backend.platform.api.app:app`. The follow
 | GET | `/api/v1/engines` | Lists the explicitly selected Ecuador LigaPro engine |
 | GET | `/api/v1/engines/{engine_id}` | Returns engine metadata |
 | GET | `/api/v1/engines/{engine_id}/status` | Reports stopped/unknown until real runtime and source monitoring exist |
-| POST | `/api/audit/mls` | Manually runs the approved read-only MLS PostgreSQL audit |
-| GET | `/api/audit/mls/latest` | Reads the latest saved audit report |
 
-All versioned platform responses use the documented `data/meta/error` envelope. Unknown engine IDs return a structured 404. The separate MLS audit router is not mounted in the Ecuador serving API.
+
+
+All versioned platform responses use the documented `data/meta/error` envelope. Unknown engine IDs return a structured 404. The separate MLS recovery/audit code is not mounted in the Ecuador serving API.
 
 The overview, trend, activity, matches, match detail and live event endpoints for Ecuador LigaPro remain unimplemented. They must be added only when they can return real, validated data; no demo or fabricated live values are permitted.
