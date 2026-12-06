@@ -1,8 +1,10 @@
 # Lambda Experimental
 
 Separate research and modelling workspace inside Cartelinho. The first
-implementation milestone is MLS data recovery and validation; Ecuador
-LigaPro is the next league engine after the MLS pipeline is stable.
+selected league engine is Ecuador LigaPro (`ecuador-ligapro`), followed by its
+LIVE dashboard and then Italy Serie A (`italy-serie-a`). The existing MLS
+recovery/audit artifacts are a separate research track and do not change the
+user-approved Ecuador-first implementation order.
 
 ## Safety boundary
 
@@ -20,9 +22,14 @@ LigaPro is the next league engine after the MLS pipeline is stable.
 
 ## Initial target
 
-MLS 2026 data recovery and validation, followed by an independently validated
-MLS research engine. Ecuador LigaPro follows on the same canonical match
-contract, but with its own source adapters, data-quality rules and model.
+Implement the shared platform/API foundation, a SELECT-only PostgreSQL adapter,
+then the independent Ecuador LigaPro engine and its LIVE dashboard. Italy
+Serie A is the second selected engine. Each league keeps its own source
+adapters, data-quality rules, parameters and model validation.
+
+MLS recovery artifacts are retained as a separate, isolated research/audit
+track. They are not the first selected engine and are not connected to the
+Ecuador serving API or dashboard.
 
 ## Current MLS recovery implementation
 
@@ -73,13 +80,12 @@ Start the API manually only when deployment/startup is separately approved:
 PYTHONPATH=lambda-experimental:lambda-experimental/src .venv/bin/python -m uvicorn backend.platform.api.app:app --host 127.0.0.1 --port 8010
 ~~~
 
-The FastAPI entrypoint provides process health, the selected-engine registry,
-engine metadata and an honest stopped/unknown status until a real engine and
-source adapter are implemented. It does not fabricate live metrics. The
-versioned API envelope includes API version, generation timestamp and request
-ID. The manually triggered MLS audit router opens no database connection at
-import/startup; a read-only connection is opened only after its explicit POST
-request. The service is not started or publicly exposed by this change.
+The FastAPI entrypoint provides process health, the Ecuador LigaPro engine
+registry, engine metadata and an honest stopped/unknown status until the real
+Ecuador source adapter and model are implemented. It does not fabricate live
+metrics. The versioned API envelope includes API version, generation timestamp
+and request ID. The separate MLS audit code is not mounted in the Ecuador
+serving API. The service is not started or publicly exposed by this change.
 
 GitHub Actions installs the declared backend/test dependencies and runs all
 foundation, API, recovery and read-only PostgreSQL audit tests offline.
