@@ -1,26 +1,72 @@
 # Lambda Experimental
 
-Separate research and modelling workspace inside Cartelinho. This project does not modify AlohaScan code, services, configuration, or PostgreSQL data.
+Separate research and modelling workspace inside Cartelinho. The first
+implementation milestone is MLS data recovery and validation; Ecuador
+LigaPro is the next league engine after the MLS pipeline is stable.
 
 ## Safety boundary
-- All project code, tests, documentation, and generated project artifacts live under this directory.
-- Existing AlohaScan PostgreSQL access is read-only and must use the dedicated `cartelinho_reader` role.
-- No INSERT, UPDATE, DELETE, DDL, migrations, triggers, or database-side functions.
-- External recovery data is retained as source evidence with provenance; it is not imported into AlohaScan.
-- No deployment, public exposure, service start, firewall, or reverse-proxy changes without separate approval.
-- Never commit credentials, tokens, private connection strings, or raw secrets.
+
+- All project code, tests, documentation and generated project artifacts live
+  under this directory.
+- Existing AlohaScan PostgreSQL access is read-only and uses only the
+  dedicated `cartelinho_reader` role.
+- No INSERT, UPDATE, DELETE, DDL, migrations, triggers or database-side
+  functions.
+- External recovery data is retained as source evidence with provenance; it
+  is not imported into AlohaScan.
+- No deployment, public exposure, service start, firewall or reverse-proxy
+  changes without separate approval.
+- Never commit credentials, tokens, private connection strings or raw secrets.
 
 ## Initial target
-MLS 2026 data recovery and validation, followed by an independently validated MLS research engine. Ecuador LigaPro is the next target after the MLS pipeline is stable.
+
+MLS 2026 data recovery and validation, followed by an independently validated
+MLS research engine. Ecuador LigaPro follows on the same canonical match
+contract, but with its own source adapters, data-quality rules and model.
+
+## Current MLS recovery implementation
+
+The archived external-recovery artifact is converted offline into a
+normalized registry. The normalizer does not connect to PostgreSQL or call
+external APIs.
+
+It validates independently:
+
+1. ASA game ID linkage to the ASA xG record.
+2. ASA final-score agreement with the read-only fixture-history reference.
+3. Home/away orientation, including reversed ASA source orientation.
+4. Numeric xG values (non-negative, finite numbers only; booleans rejected).
+5. Complete versus partial xG pairs.
+6. Unique target fixture IDs.
+
+Every accepted xG field retains its source ID, source URL, collection
+timestamp, raw field name and team-orientation mapping. Missing or conflicting
+values remain explicit. Official MLS linkage is retained as a separate
+corroborating source.
+
+See [MLS external recovery](docs/MLS_EXTERNAL_RECOVERY.md).
 
 ## Data contract
-Every normalized match has a stable fixture identity, competition/season, UTC kickoff, teams, final score when known, and field-level provenance. Each sourced field records its source, source record identifier, collection timestamp, and validation status. Conflicts are retained rather than silently overwritten.
 
-## Development
-Python standard library only for the foundation. Run tests with:
+Every normalized match has a stable fixture identity, competition/season,
+UTC kickoff, teams, reference final score when known, and field-level
+provenance. Conflicts are retained rather than silently overwritten. Missing
+values remain null; they are never converted to zero.
 
-```bash
-python -m unittest discover -s lambda-experimental/tests -v
-```
+## Development and tests
 
-The registry validator consumes normalized JSON. Source-specific adapters are added only after the actual source payload structure has been inspected; no assumptions are made about undocumented payload shapes.
+From `/opt/lambda-experimental`:
+
+~~~bash
+PYTHONPATH=lambda-experimental .venv/bin/python -m pytest -q lambda-experimental/backend/tests
+~~~
+
+The backend registry tests are offline and require no database credentials.
+The foundation package tests can also be run with:
+
+~~~bash
+PYTHONPATH=lambda-experimental/src .venv/bin/python -m pytest -q lambda-experimental/tests
+~~~
+
+A GitHub Actions workflow runs the backend registry tests when this project
+directory changes.
