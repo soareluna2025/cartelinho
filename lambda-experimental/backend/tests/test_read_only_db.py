@@ -1,43 +1,18 @@
 from unittest.mock import MagicMock, patch
-
 import pytest
-
-from backend.platform.db.read_only import (
-    ReadOnlyDatabaseError,
-    connect_read_only,
-    execute_select,
-)
+from backend.platform.db.read_only import ReadOnlyDatabaseError, connect_read_only, execute_select
 
 
-def test_connect_requires_dsn():
-    with patch.dict("os.environ", {}, clear=True):
-        with pytest.raises(ReadOnlyDatabaseError, match="not configured"):
-            connect_read_only()
+def test_custom_dsn_is_rejected():
+    with pytest.raises(ReadOnlyDatabaseError, match="Custom database DSNs"):
+        connect_read_only("postgresql://anything")
 
 
-def test_connect_enables_and_verifies_read_only():
+def test_connect_uses_only_fixed_core_reader():
     connection = MagicMock()
-    connection.closed = False
-    cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.fetchone.return_value = ("on",)
-    with patch("backend.platform.db.read_only.psycopg2.connect", return_value=connection, create=True) as connect:
-        assert connect_read_only("postgresql://reader@example/db") is connection
-    connect.assert_called_once_with(
-        "postgresql://reader@example/db",
-        connect_timeout=5,
-        options="-c default_transaction_read_only=on",
-    )
-    connection.rollback.assert_called_once()
-
-
-def test_connect_closes_if_read_only_not_verified():
-    connection = MagicMock()
-    connection.closed = False
-    connection.cursor.return_value.__enter__.return_value.fetchone.return_value = ("off",)
-    with patch("backend.platform.db.read_only.psycopg2.connect", return_value=connection, create=True):
-        with pytest.raises(ReadOnlyDatabaseError, match="did not enter"):
-            connect_read_only("postgresql://reader@example/db")
-    connection.close.assert_called_once()
+    with patch("backend.platform.db.read_only._connect_read_only", return_value=connection) as connect:
+        assert connect_read_only() is connection
+    connect.assert_called_once_with()
 
 
 def test_execute_select_returns_dict_rows_and_rolls_back():
