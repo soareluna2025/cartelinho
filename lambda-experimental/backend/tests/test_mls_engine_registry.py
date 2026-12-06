@@ -53,7 +53,9 @@ def test_valid_mls_registry_is_audited_without_claiming_model_is_ready():
     assert result["score_confirmed_records"] == 1
     assert result["official_mls_linked_records"] == 1
     assert result["xg_complete_records"] == 1
-    assert result["ready_for_modeling"] is True
+    assert result["integrity_passed"] is True
+    assert result["score_labels_confirmed"] is True
+    assert result["ready_for_modeling"] is False
     assert result["model_status"] == "not_implemented"
 
 
@@ -103,7 +105,8 @@ def test_invalid_xg_value_blocks_model_readiness():
     match = valid_match()
     match["fields"]["home_xg"]["value"] = -0.2
     result = audit_registry({"matches": [match]})
-    assert any(item["code"] == "XG_VALUE_INVALID" for item in result["issues"])
+    assert any(item["code"] == "XG_VALUE_INVALID" for item in result["warnings"])
+    assert result["integrity_passed"] is True
     assert result["ready_for_modeling"] is False
 
 
@@ -114,3 +117,31 @@ def test_incomplete_match_identity_blocks_model_readiness():
     result = audit_registry({"matches": [match]})
     assert any(item["code"] == "MATCH_IDENTITY_INCOMPLETE" for item in result["issues"])
     assert result["ready_for_modeling"] is False
+
+
+
+def test_unconfirmed_external_score_blocks_score_label_eligibility():
+    match = valid_match()
+    match["validation"]["external_score_crosscheck"] = "not_available"
+    result = audit_registry({"matches": [match]})
+    assert result["score_labels_confirmed"] is False
+    assert result["score_label_eligible_records"] == 0
+    assert any(item["code"] == "EXTERNAL_SCORE_NOT_CONFIRMED" for item in result["issues"])
+
+
+def test_partial_xg_does_not_invalidate_confirmed_score_label():
+    match = valid_match()
+    del match["fields"]["away_xg"]
+    result = audit_registry({"matches": [match]})
+    assert result["score_labels_confirmed"] is True
+    assert result["xg_complete_records"] == 0
+    assert result["xg_partial_records"] == 1
+    assert result["ready_for_modeling"] is False
+
+
+def test_invalid_kickoff_timestamp_blocks_registry_integrity():
+    match = valid_match()
+    match["kickoff_utc"] = "2026-03-01T20:00:00"
+    result = audit_registry({"matches": [match]})
+    assert any(item["code"] == "KICKOFF_TIMESTAMP_INVALID" for item in result["issues"])
+    assert result["integrity_passed"] is False
