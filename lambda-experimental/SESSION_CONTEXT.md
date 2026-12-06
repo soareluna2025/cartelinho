@@ -370,3 +370,44 @@ Utilizatorul a aprobat explicit o excepție limitată de la regula anterioară f
 - Commit GitHub pe branch-ul `lambda-experimental-foundation`: `9b366c853e6fb841cdd2be69550cbda20323b0d7`.
 - Această operațiune a creat un fișier de documentație în GitHub. Nu s-au rulat comenzi pe Vultr, nu s-a accesat sau modificat PostgreSQL și AlohaScan nu a fost atins.
 - Documentul rămâne reper de decizii, nu autorizație de implementare. Orice execuție tehnică necesită aprobarea planului.
+
+
+
+## Sesiunea 2026-12-06 — primul modul automat de audit MLS
+
+### Decizii de produs confirmate în conversație
+- Auditul PostgreSQL MLS este metoda standard; verificările repetitive nu vor fi delegate manual utilizatorului.
+- Domeniu inițial: sezoanele 2024–2026.
+- Prima etapă: inventarierea meciurilor, apoi statisticile și celelalte câmpuri, etapizat.
+- Auditul este pornit numai la cerere, prin dashboard; nu rulează în fundal.
+- Se păstrează doar ultimul raport.
+- Problemele sunt clasificate și însoțite de soluția recomandată; auditul nu remediază automat datele.
+- Dashboardul afișează un singur scor general 0–100 și verdictul privind pregătirea datelor pentru dezvoltarea modelului, cu soluții concrete dacă există blocaje.
+- Sursele externe sunt doar verificate în această etapă; descărcarea necesită aprobarea utilizatorului.
+- Datele externe aprobate sunt arhivate separat sub `/opt/lambda-experimental/data/mls-usa/`.
+- Prioritatea principală a motorului rămâne precizia estimărilor Lambda Home, Lambda Away și Lambda Total. Alegerile matematice și testarea modelelor sunt responsabilitatea tehnică a asistentului, nu chestionare pentru utilizator.
+
+### Fișier creat în GitHub
+- `lambda-experimental/backend/platform/audit/mls_postgres.py`
+- Modulul rulează inventarul pentru league_id 253 și sezoanele 2024–2026.
+- Folosește numai coloanele aprobate din `fixtures_history`, `fixtures` și `match_stats`.
+- Verifică explicit tranzacția PostgreSQL read-only și execută SELECT-uri; închide tranzacția prin ROLLBACK.
+- Produce un raport JSON-ready: acoperire pe sezoane, statistică disponibilă, comparație între fixtures și fixtures_history, grupuri de identitate duplicate, probleme și recomandări.
+- Scorul 0–100 este marcat provizoriu și măsoară completitudinea/consistența inventarului, nu precizia predicțiilor.
+- Nu este încă legat de FastAPI, de persistența ultimului raport sau de dashboard. Nu a fost executat împotriva bazei de date și nu a fost testat pe server.
+- Commit creare: `3ccafaf2e8568b7e3af7a6fda676ae1ad3749a0a`.
+- Commit corecție: `03f28b742918ba9da55b75e4bc0011b88b88e6e9`.
+
+### Impact și siguranță
+- Modificări doar în GitHub, branch `lambda-experimental-foundation`.
+- Nu s-au rulat comenzi pe Vultr.
+- Nu s-a deschis nicio conexiune PostgreSQL și nu s-a executat niciun audit real.
+- Nu s-au făcut apeluri către API-urile externe.
+- Nu s-a pornit niciun serviciu.
+- AlohaScan și baza de date au rămas neatinse.
+
+### Următorul pas concret
+- Adaugă test offline pentru modulul de audit și un adaptor de conexiune care folosește exclusiv rolul `cartelinho_reader` și fișierul `.pgpass` deja configurat.
+- Integrează auditul ca acțiune explicită în API-ul FastAPI, cu păstrarea unui singur raport local.
+- Înainte de rularea pe date reale, verifică în Termius branch-ul și fișierele locale; utilizatorul execută comenzile, fiecare pe o singură linie.
+- După integrare și verificarea locală, conectează butonul dashboard. Nu porni serviciul și nu expune API-ul fără aprobare separată.
