@@ -18,7 +18,9 @@ class MLSAuditConfig:
     # The PostgreSQL league_id is an internal DB key and must be discovered,
     # never assumed to equal an external provider's league identifier.
     league_id: int
-    first_season: int = 2024
+    # Inventory all confirmed historical MLS seasons; recent seasons remain
+    # separately visible in the report and are prioritized during modelling.
+    first_season: int = 2018
     last_season: int = 2026
 
 
@@ -269,7 +271,7 @@ def _run_mls_postgres_audit_in_transaction(
         issues.append({
             "severity": "high",
             "code": "FIXTURE_TABLE_MISMATCH",
-            "season": "2024-2026",
+            "season": f"{config.first_season}-{config.last_season}",
             "count": str(mismatch_count),
             "recommendation": "Review the conflicting fields and source timestamps; do not auto-correct either table.",
         })
