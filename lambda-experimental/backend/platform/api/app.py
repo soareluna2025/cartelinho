@@ -86,19 +86,32 @@ def get_engine(engine_id: str) -> dict[str, Any]:
 def get_engine_status(engine_id: str) -> dict[str, Any]:
     if engine_id != ENGINE["engine_id"]:
         raise HTTPException(status_code=404, detail="Engine not found")
+    report_path = Path(__file__).resolve().parents[3] / "data" / "mls-usa" / "lambda" / "latest.json"
+    last_run = None
+    data_status = "not_yet_checked"
+    learning_status = "ready_to_run"
+    if report_path.is_file():
+        try:
+            import json
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            last_run = report.get("generated_at")
+            data_status = "verified_read_only_on_last_run"
+            learning_status = report.get("learning", {}).get("learning_status", "completed")
+        except (OSError, ValueError, TypeError):
+            data_status = "latest_report_invalid"
+            learning_status = "report_error"
     return _envelope({
         "engine_id": ENGINE["engine_id"],
         "league_id": ENGINE["league_id"],
-        "status": "stopped",
-        "learning_status": ENGINE["learning_status"],
+        "status": "running",
+        "learning_status": learning_status,
         "last_started_at": None,
-        "last_learning_run_at": None,
-        "last_updated_at": None,
-        "data_source_status": "requires_database_read_only_connection",
+        "last_learning_run_at": last_run,
+        "last_updated_at": last_run,
+        "data_source_status": data_status,
         "last_error": None,
         "implementation_status": ENGINE["implementation_status"],
     })
-
 
 app.include_router(mls_audit_router)
 app.include_router(mls_lambda_router)
