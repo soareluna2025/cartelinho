@@ -11,6 +11,7 @@ WorkingDirectory=/opt/lambda-experimental/lambda-experimental
 EnvironmentFile=-/opt/lambda-experimental/.env
 Environment=PYTHONUNBUFFERED=1
 Environment=PGPASSFILE=/opt/lambda-experimental/.pgpass
+ExecStartPre=/usr/bin/install -d -m 0700 /opt/lambda-experimental/lambda-experimental/data/mls-usa/lambda
 ExecStart=/opt/lambda-experimental/.venv/bin/python -m backend.platform.jobs.daily_mls_learning
 UMask=0077
 NoNewPrivileges=true
@@ -23,7 +24,7 @@ ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
-ReadWritePaths=/opt/lambda-experimental/lambda-experimental/data/mls-usa/lambda
+ReadWritePaths=/opt/lambda-experimental/lambda-experimental/data
 
 [Install]
 WantedBy=multi-user.target
