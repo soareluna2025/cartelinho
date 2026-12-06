@@ -4,9 +4,9 @@
 **League ID:** `mls`  
 **Country:** USA  
 **API contract:** `API_CONTRACT.md`  
-**Status:** initial mapping draft; MLS-specific Figma design and live API connection do not exist yet.
+**Status:** separate MLS research mapping only; MLS is not the first selected engine and has no active dashboard implementation.
 
-This document defines the intended data boundary for the first Lambda Experimental engine. It does not claim that any metric, fixture, model output or live service is currently available.
+This document records a possible future mapping for isolated MLS research. It does not alter the approved implementation order: Ecuador LigaPro first, then its LIVE dashboard, then Italy Serie A. It does not claim that any metric, fixture, model output or live service is currently available.
 
 ## Dashboard widget mapping
 
@@ -58,4 +58,4 @@ Every data-driven widget must support:
 
 ## Figma status
 
-The currently existing Figma file is an Ecuador LigaPro concept. It is not yet the approved MLS dashboard. Create or adapt the MLS-specific visual design only after the user directs that work; do not silently relabel Ecuador screens as MLS.
+The existing Figma file and mobile frame are for Ecuador LigaPro. Do not relabel or repurpose them as an MLS dashboard.
