@@ -360,3 +360,13 @@ Utilizatorul a aprobat explicit o excepție limitată de la regula anterioară f
 - Nu s-au făcut apeluri API-Football.
 - Nu s-a accesat sau modificat PostgreSQL.
 - AlohaScan nu a fost atins.
+
+
+## Sesiunea 2026-12-06 — documentul de decizii MLS
+
+- Creat documentul de referință `lambda-experimental/docs/ENGINE_DECISIONS/MLS_DECISIONS.md`.
+- Documentul consemnează cele 60 de decizii ale utilizatorului pentru motorul MLS, în forma prezentată și confirmată în conversație.
+- Locația `docs/ENGINE_DECISIONS/` este destinată documentelor de decizii specifice fiecărui motor. Pentru motoarele viitoare se va crea câte un document separat, fără a copia automat deciziile MLS ca reguli universale.
+- Commit GitHub pe branch-ul `lambda-experimental-foundation`: `9b366c853e6fb841cdd2be69550cbda20323b0d7`.
+- Această operațiune a creat un fișier de documentație în GitHub. Nu s-au rulat comenzi pe Vultr, nu s-a accesat sau modificat PostgreSQL și AlohaScan nu a fost atins.
+- Documentul rămâne reper de decizii, nu autorizație de implementare. Orice execuție tehnică necesită aprobarea planului.
