@@ -11,10 +11,11 @@ Status: presentation-first implementation. No Lambda formula, calculation or lea
 | MLS Cup | `GET /api/v1/mls/cup` | West – Final – East layout; no invented bracket |
 | Team detail | `GET /api/v1/mls/teams/{team_id}` | Team Lambda and last five matches; missing values are `—` |
 
-The API uses the dedicated `cartelinho_reader` role and the protected
-`/opt/lambda-experimental/.pgpass` file through the existing read-only
-connection helper. Every transaction is read-only. The schema must be inspected
-before writing league-specific SQL.
+The API uses the shared `backend.core.read_only_db.connect_read_only` helper,
+the dedicated `cartelinho_reader` role and the protected
+`/opt/lambda-experimental/.pgpass` file. Every transaction is read-only.
+League-specific queries and routes live under `backend/leagues/mls/`. The
+browser receives only screen-contract fields, never database column metadata.
 
 No official MLS website, domain, API or previously collected official-source
 data may be used. No direct API-Football requests are made. AlohaScan is
