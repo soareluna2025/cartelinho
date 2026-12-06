@@ -71,6 +71,11 @@ def scenario(columns, *rows):
 
 
 class MLSAuditOfflineTests(unittest.TestCase):
+    def test_default_audit_scope_covers_all_confirmed_mls_history(self):
+        config = audit.MLSAuditConfig(league_id=253)
+        self.assertEqual(config.first_season, 2018)
+        self.assertEqual(config.last_season, 2026)
+
     def test_complete_inventory_returns_score_and_no_issues(self):
         connection = FakeConnection([
             scenario(
