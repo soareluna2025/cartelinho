@@ -1,96 +1,194 @@
 # Lambda Experimental — Architecture
 
-**Status:** foundation specification; implementation is partial  
-**Deployment target:** Vultr, under /opt/lambda-experimental  
-**First selected engine:** ecuador-ligapro — Ecuador LigaPro  
-**Second selected engine:** italy-serie-a — Italy Serie A  
-**Future leagues:** added only when explicitly selected by the user
+**Status:** shared platform foundation retained; MLS engine implementation in progress  
+**Deployment target:** Vultr, under `/opt/lambda-experimental`  
+**First selected engine:** `mls-usa` — Major League Soccer  
+**Expansion target:** up to 200 independent competition engines, added sequentially
 
-## Purpose
+## 1. Product boundary
 
-Lambda Experimental is a standalone multi-league football analysis platform. It has one shared platform core and an independent engine for each selected competition.
+Lambda Experimental is a standalone multi-league football analysis platform. It
+is not part of AlohaScan and must not modify, interrupt or depend on AlohaScan's
+runtime.
 
-The user decides which league is processed next. No league is automatically selected or activated.
+The platform has one shared core and isolated competition engines. The shared
+core is built once: common contracts, engine registry, read-only data access,
+validation interfaces, orchestration, monitoring and dashboard delivery.
+Each competition engine owns its source integrations, data-quality rules,
+feature preparation, model parameters, calculations, validation and outputs.
 
-## Core architecture
+**Delivery order:** complete MLS end to end first. Only after MLS passes data,
+model, chronological backtest and dashboard validation should the next
+competition be selected and implemented as its own engine. A change in league
+order is a registry/configuration decision, not a reason to reconstruct the
+shared foundation.
 
-Official competition/federation source → league-specific source adapter → canonical validated data → independent league engine → Lambda internal API → dashboard.
+## 2. Data flow
 
-Where approved historical data is available, a strictly read-only PostgreSQL adapter may supply raw match results and raw match/team statistics for reconciliation and model training.
+For each competition:
 
-### Shared platform
+Official competition/federation source → competition-specific adapter →
+canonical validated data → independent engine → Lambda API → dashboard.
+
+Where approved historical data is available:
+
+PostgreSQL (SELECT-only) → read-only adapter → canonical validated data.
+
+Sources are reconciled using stable identifiers where possible, otherwise
+carefully validated combinations of competition, season, kickoff, teams and
+score. Conflicts retain provenance and are not silently overwritten.
+
+API-Football feeds AlohaScan's existing database; it is not Lambda's internal
+API and is not automatically the official authority for every competition.
+Lambda must not change AlohaScan's provider ingestion or database.
+
+## 3. MLS-first source and collection policy
+
+The repository contains an offline MLS recovery normalizer. It consumes
+previously archived evidence and preserves source provenance; it does not
+connect to PostgreSQL or external APIs.
+
+A narrow standalone API-Football collector was separately approved for MLS
+only, engine ID `mls-usa`, provider league ID `253`. No other competition may
+use direct API-Football collection without separate explicit approval.
+
+- Keep collector code, configuration, logs and data inside
+  `/opt/lambda-experimental`; never read or reuse AlohaScan credentials or
+  configuration.
+- Preserve raw responses, endpoint/parameters, retrieval timestamps and
+  normalized records with provenance.
+- Restrict requests to MLS and explicitly approved seasons/endpoints.
+- Add conservative pacing, quota monitoring, retries/backoff, pagination,
+  resumability and duplicate protection before live collection.
+- Never commit credentials or expose them to the frontend.
+- Verify current subscription, terms, credential and remaining quota before
+  any live request. Last known Mega subscription ended 2026-11-27; do not
+  assume access is active.
+- Until access is verified, use only archived data and offline fixtures.
+
+The existing AlohaScan PostgreSQL archive is a separate read-only historical
+and reconciliation source. No AlohaScan write, schema change, ingestion
+change, process change or deployment change is authorized.
+
+## 4. Official-source-first policy
+
+For every competition, investigate the organizer, league or federation's
+official API, data feed, match centre and published records. Document ownership,
+coverage, identifiers, seasons, competition phases, scores, statistics,
+authentication, terms, rate limits, update cadence and gaps. If official
+coverage is insufficient, use documented secondary sources where permitted.
+
+For MLS, establish the exact seasons and phases represented in the existing
+recovery artifacts and historical archive before defining the model dataset.
+Do not assume the artifacts are complete or current.
+
+## 5. Shared platform and isolated engines
+
+### Shared platform — build once
 
 - Engine registry and activation state.
-- Common API contracts and canonical data schemas.
-- Source-adapter interfaces and source provenance.
-- Read-only data access, validation and reconciliation.
+- Stable API contracts and canonical schemas.
+- Source-adapter interfaces and field-level provenance.
+- Read-only database access.
+- Validation, deduplication and reconciliation utilities.
+- Orchestration only for engines explicitly activated by the user.
 - Health, freshness, error and activity monitoring.
-- Dashboard shell and common components.
+- Dashboard shell and reusable components.
+- Common evaluation tooling and audit logs.
 
-### Independent competition engine
+### Each competition engine owns
 
-Each engine owns its competition format, source connectors, team identity mapping, data-quality rules, feature preparation, model parameters, Lambda calculations, backtesting, calibration and performance monitoring.
+- Competition identity, season calendar and format.
+- Source connectors and field mapping.
+- Regular-season, playoff, group and knockout rules.
+- Team identity mapping.
+- League-specific data-quality checks.
+- Feature preparation and training/calibration windows.
+- Independent model parameters and Lambda calculations.
+- Backtesting, calibration and performance monitoring.
+- Engine-specific dashboard metrics and outputs.
 
-Models and fitted parameters are not shared across leagues by default. Cross-league pooling or transfer learning requires a separately designed and validated experiment.
+Shared utility code is permitted. Fitted model parameters and model outputs are
+not shared across competitions by default. Cross-league pooling or transfer
+learning requires a separate designed, tested and approved experiment.
 
-## Official-source-first rule
+## 6. Canonical data and provenance
 
-For every competition, investigate its official league, organizer or federation API/feed first. Verify access, terms, rate limits, endpoints, season coverage, competition phases, statistics and historical completeness before implementation.
+Canonical entities include competition/season/phase, teams and aliases,
+fixtures, kickoff, match status, regulation score, extra-time score,
+penalty-shootout result and timestamped match/team statistics.
 
-If no suitable official API exists or it has gaps, use official websites and records where permitted, then documented secondary sources for remaining gaps. Preserve provenance and flag conflicts; do not silently overwrite source records.
+Every source field should retain source name/classification, endpoint or
+document reference, source entity ID, retrieval timestamp, source event/update
+timestamp, competition scope, validation state and conflict notes.
 
-Ecuador LigaPro is the first selected engine. Source reconnaissance must begin with the existing AlohaScan PostgreSQL archive through the dedicated SELECT-only reader, then document official league/federation sources and any gaps. Lambda must not independently call API-Football for Ecuador unless the user separately authorizes it.
+Missing values remain null/unknown, never zero. Actual goals remain separate
+from xG and model estimates. Do not infer competition phases or identities
+when evidence is insufficient.
 
-## API-Football access — explicit MLS-only exception
+## 7. Model quality and validation
 
-The default rule remains that Lambda Experimental does not call API-Football directly. On 2026-12-06, the user explicitly approved a narrow exception:
+The goal is the strongest reliable competition-specific estimate supported by
+evidence, not a promised accuracy level.
 
-- A separate collector may call API-Football **only for MLS**, canonical engine `mls-usa`, API-Football league ID `253`.
-- This exception does not authorize API-Football calls for any other competition or engine. Every additional league requires a separate explicit decision.
-- The collector must be isolated under `/opt/lambda-experimental`, with its own configuration and credential file. Never read, copy, alter or depend on AlohaScan's `.env`, API key configuration, code or runtime.
-- Store MLS responses in a dedicated project-owned location, initially `/opt/lambda-experimental/data/mls-usa/`, retaining raw responses and retrieval timestamps alongside normalized data.
-- Scope requests to MLS and explicitly selected seasons/endpoints. Implement rate-limit handling, quota monitoring, retries with backoff, deduplication and resumable collection. Do not fetch other leagues.
-- No credentials in GitHub or frontend. The collector's key/configuration must be separate from AlohaScan's configuration.
-- This exception does not authorize changes to AlohaScan, its API-Football integration, PM2, files, services, network configuration or PostgreSQL. It does not authorize writes to the shared PostgreSQL database.
-- Before any live requests, verify that the user's API-Football subscription is currently active, the permitted usage/terms allow this separate collector, and the remaining quota/rate limits are sufficient. The last known subscription record was Mega through 2026-11-27; current status must be rechecked because that date has passed.
-- Until subscription status and credential provisioning are confirmed, implementation may be designed and tested with fixtures/mock responses, but no API-Football requests are made.
+Each engine must:
+1. Validate source coverage, identities, chronology, statuses and scores.
+2. Establish eligible historical targets and time-valid team histories.
+3. Define home and away Lambda precisely, including units and meaning.
+4. Build features available at the prediction cutoff.
+5. Establish simple baselines before complex models.
+6. Use chronological walk-forward/rolling-origin evaluation.
+7. Prevent same-kickoff matches from informing one another.
+8. Compare scoring and calibration, not hit rate alone.
+9. Check performance by season, team, probability range and sample size.
+10. retain model version, training cutoff, features and reproducible reports.
+11. promote only changes with demonstrated out-of-sample benefit.
 
-The existing AlohaScan integration already stores API-Football data in the shared PostgreSQL database. Lambda may continue to read only specifically approved raw fields through the dedicated read-only role and SELECT-only access. The new MLS collector is an independently authorized, MLS-only data acquisition path; it is not permission to change Aloha's ingestion.
+No accuracy claim without metric definition, sample, evaluation window,
+prediction cutoff policy and reproducible result. No future leakage from
+post-match statistics, final standings, late lineups or future fixtures.
 
-The separate MLS-only API-Football exception is a research/collection track, not the selected first league engine and not part of the Ecuador dashboard. Its data remains isolated in the MLS research archive. The Ecuador serving path is:
+## 8. API and dashboard boundary
 
-`AlohaScan PostgreSQL (SELECT-only) → Ecuador LigaPro adapter → independent Ecuador engine → Lambda API → Ecuador dashboard`
+The frontend consumes only the Lambda API; it never queries PostgreSQL or
+third-party sources directly. Every request and event is engine-scoped.
 
-The API-Football MLS exception does not change this Ecuador-first implementation order. The Lambda Serving API publishes only independently calculated, validated and explicitly approved Lambda outputs. AlohaScan must not consume it until the user separately approves that integration. No Aloha code, process, configuration or database write is authorized by this design.
+Dashboard states distinguish LIVE, STALE, DEMO, UNAVAILABLE/ERROR and
+NOT VALIDATED. Demo values must never be shown as live. Missing values remain
+null.
 
-Long-term capacity target: up to approximately 200 independent competition engines, added only when the user explicitly selects each competition. The MLS-only API-Football exception does not extend to those future engines.
+The API registry now selects MLS first. Process health and registry metadata
+are implemented; engine runtime remains stopped/unknown until real source and
+model operations exist. Analytics endpoints are not claimed as implemented.
 
-## Model-quality rule
+## 9. Data and operational safety
 
-The goal is the strongest reliable league-specific Lambda estimate supported by evidence, not the largest number of inputs or a promised accuracy level. Use time-valid pre-match features, chronological walk-forward backtesting, leakage controls, calibration checks and reproducible model versions. Matches with identical kickoff timestamps must not inform one another. Do not publish accuracy claims without a documented metric, sample, evaluation window and reproducible validation.
+- PostgreSQL access is SELECT-only through the dedicated
+  `cartelinho_reader` role.
+- No INSERT, UPDATE, DELETE, UPSERT, TRUNCATE, DDL, migrations, triggers,
+  functions, schema or permission changes.
+- Never write Lambda data into AlohaScan tables.
+- Never use AlohaScan's write-capable role or credentials.
+- No secrets in GitHub or frontend code.
+- Do not modify `/root/scannerv2`, Aloha PM2 processes, Nginx, firewall or
+  system services.
+- No service start, deployment or public exposure without explicit approval.
+- All project files remain under `lambda-experimental/` in Cartelinho.
+- Termius commands must be single-line commands.
 
-## Data and safety boundaries
+## 10. Implementation sequence
 
-- Frontend consumes only the Lambda internal API; it never queries PostgreSQL or external source APIs directly.
-- Shared PostgreSQL access is SELECT-only. No writes or schema/permission changes without explicit approval.
-- API-Football is the existing provider feeding AlohaScan's database; it is not Lambda's internal API and is not automatically the official authority for every competition.
-- Do not modify /root/scannerv2, Aloha processes/PM2, Nginx, firewall or system services.
-- Keep Lambda under /opt/lambda-experimental. No credentials in GitHub or frontend code.
-- No public exposure or proxy/firewall changes without an explicit approved plan.
-- User operates Termius; every supplied shell command must be a single line.
+1. Stabilize the shared foundation and API contract; change it only for a
+   demonstrated technical defect with tests.
+2. Audit MLS source artifacts and read-only historical coverage.
+3. Build the independent MLS data-quality and feature pipeline.
+4. Define and implement MLS Lambda calculations and baselines.
+5. Run chronological leakage-safe backtests and calibration.
+6. Expose validated MLS results through the stable API.
+7. Connect and validate the MLS dashboard using real API responses.
+8. Freeze the shared foundation and add the next user-selected competition
+   with its own isolated engine.
+9. Repeat sequentially toward the 200-competition capacity target.
 
-## Implementation status
-
-The repository now contains a FastAPI application entrypoint with GET /health and initial versioned endpoints for the Ecuador LigaPro engine registry, metadata and status. Ecuador is honestly reported as stopped with unknown source status until the read-only database adapter, Ecuador source mapping and model execution are implemented. The separate MLS recovery/audit utilities are not mounted in the Ecuador serving API. The full overview, trend, activity, matches and match-detail API, Ecuador source adapter, league model and dashboard connection remain unimplemented. The detailed design, data categories, provenance contract, validation lifecycle, repository layout and implementation sequence are specified in [MULTI_LEAGUE_ENGINE_ARCHITECTURE.md](MULTI_LEAGUE_ENGINE_ARCHITECTURE.md).
-
-## Implementation order
-
-1. Finalize the shared API contract and Ecuador Figma widget-to-field mapping.
-2. Complete the shared platform skeleton and SELECT-only PostgreSQL adapter.
-3. Audit Ecuador LigaPro source coverage and reconcile available historical records without writing to AlohaScan.
-4. Implement and validate the independent Ecuador LigaPro engine.
-5. Connect the Ecuador LIVE dashboard using real API responses.
-6. Implement Italy Serie A as the second independent engine.
-7. Add further leagues only after explicit user selection.
-
-The isolated MLS recovery/audit artifacts remain a separate research track and do not supersede this Ecuador-first order.
+The project cycle for every change is mandatory:
+**verify → implement → re-analyze → correct → apply**.
