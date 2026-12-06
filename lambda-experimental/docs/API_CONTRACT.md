@@ -1,12 +1,12 @@
 # Lambda Experimental — API Contract
 
 **Version:** v1 draft  
-**Status:** foundation endpoints implemented; MLS analytics endpoints pending  
+**Status:** foundation endpoints implemented; Lambda calculation and learning endpoints pending  
 **First selected engine:** `mls-usa` — Major League Soccer
 
-This contract is the stable integration boundary between the shared platform,
-independent competition engines and dashboards. The frontend consumes this API
-only; it does not connect directly to PostgreSQL or external providers.
+This API exposes competition-specific Lambda calculation engines and their
+continuous-learning process. It is not an API for tips, odds, selections or
+match predictions. The frontend consumes this API only.
 
 ## 1. Conventions
 
@@ -15,8 +15,10 @@ only; it does not connect directly to PostgreSQL or external providers.
 - Timestamps: ISO 8601 UTC strings.
 - Engine identifiers: stable lowercase slugs.
 - Missing/unavailable values: `null`, never fabricated zeroes.
-- All versioned responses use the `data/meta/error` envelope.
+- Responses use the `data/meta/error` envelope.
 - Every engine-specific payload identifies its engine and competition.
+- Every calculated Lambda value identifies its formula/version, observation
+  time, input-data snapshot and calculation run.
 
 ## 2. First selected engine
 
@@ -24,11 +26,9 @@ only; it does not connect directly to PostgreSQL or external providers.
 |---|---|---|
 | `mls-usa` | Major League Soccer | USA |
 
-MLS is the first engine because the existing project already contains isolated
-MLS recovery artifacts and validation code. The shared platform is not being
-rebuilt; only the selected engine registration and MLS implementation are
-being brought into alignment. No other competition is registered until MLS is
-validated and the user selects the next competition.
+MLS is the first laboratory. It is not the final purpose of the platform.
+Other competitions are added sequentially only after the current engine and
+its learning process are validated and the next competition is selected.
 
 ## 3. Implemented endpoints
 
@@ -37,54 +37,85 @@ validated and the user selects the next competition.
 | GET | `/health` | Process health only |
 | GET | `/api/v1/engines` | List registered engines |
 | GET | `/api/v1/engines/{engine_id}` | Engine metadata |
-| GET | `/api/v1/engines/{engine_id}/status` | Engine/source status |
+| GET | `/api/v1/engines/{engine_id}/status` | Engine and source status |
 
-Unknown engine IDs return a structured 404. The current MLS engine status is
-honestly reported as stopped with unknown source status until real data-source
-and runtime monitoring are implemented.
+The current MLS engine status remains stopped/not implemented until a real
+calculation and learning process exists. Process health does not imply that
+an engine has calculated Lambda or learned.
 
-## 4. Planned analytics endpoints
+## 4. Planned Lambda and learning endpoints
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/v1/engines/{engine_id}/overview` | Validated dashboard summary |
-| GET | `/api/v1/engines/{engine_id}/trend` | Time-series observations |
-| GET | `/api/v1/engines/{engine_id}/activity` | Engine-scoped activity |
-| GET | `/api/v1/engines/{engine_id}/matches` | Competition match list |
-| GET | `/api/v1/engines/{engine_id}/matches/{match_id}` | Match analysis |
-| GET | `/api/v1/engines/{engine_id}/events` | Live update stream |
+| GET | `/api/v1/engines/{engine_id}/overview` | Current engine state and validated summary |
+| GET | `/api/v1/engines/{engine_id}/lambda` | Latest `lambda_home`, `lambda_away`, `lambda_total` calculations |
+| GET | `/api/v1/engines/{engine_id}/lambda/history` | Historical Lambda values and calculation versions |
+| GET | `/api/v1/engines/{engine_id}/learning/runs` | Daily learning-run history |
+| GET | `/api/v1/engines/{engine_id}/learning/runs/{run_id}` | Full learning-run details |
+| GET | `/api/v1/engines/{engine_id}/versions` | Active and candidate formula/parameter versions |
+| GET | `/api/v1/engines/{engine_id}/experiments` | Experiment definitions and measured outcomes |
+| GET | `/api/v1/engines/{engine_id}/activity` | Engine-scoped activity and errors |
+| GET | `/api/v1/engines/{engine_id}/sources` | Source freshness, coverage and validation |
 
-These endpoints are not represented as implemented until they return real,
-validated MLS data. No demo values may be presented as live.
+These endpoints are planned, not implemented. They must not return invented
+or placeholder metrics as if they were real.
 
-## 5. Data and status rules
+## 5. Lambda calculation record
 
-Allowed engine states: `starting`, `running`, `degraded`, `stopped`,
-`error`. Allowed source states: `connected`, `disconnected`, `degraded`,
-`unknown`.
+A calculation record must include, at minimum:
 
-The overview may expose only metrics with documented definitions, units,
-sample sizes and observation times. Accuracy remains hidden or explicitly
-unvalidated until chronological out-of-sample evaluation is complete.
+- `engine_id` and competition/season scope;
+- match or observation identity;
+- `lambda_home`, `lambda_away` and `lambda_total`;
+- documented units and mathematical meaning;
+- formula identifier and version;
+- parameter-set identifier and version;
+- input-data snapshot identifier and cutoff timestamp;
+- calculation timestamp and validation state.
 
-The frontend must distinguish live, stale, unavailable, error and explicitly
-labelled demo data. Missing values remain null.
+The exact mathematical definition and inputs of Lambda must be approved and
+documented before real calculation values are produced. External statistics
+such as xG remain distinct fields and must never be silently relabelled Lambda.
 
-## 6. Competition isolation
+## 6. Learning-run record
 
-Every endpoint is scoped to one engine. Competition-specific source mapping,
-season/phase rules, features, model parameters, Lambda calculations and
-validation belong to that engine. The shared API schema remains stable as
-additional engines are added. A league-order change must not trigger a shared
-foundation rewrite.
+Every learning run must record:
 
-## 7. Data safety
+- engine and competition scope;
+- start/end time and status;
+- immutable data snapshot and temporal cutoff;
+- previous active version and candidate version;
+- formula/code version and parameter changes;
+- experiment hypothesis and evaluation method;
+- measured comparison, sample size and limitations;
+- outcome: promoted, rejected, unchanged or failed;
+- explicit reason and reproducibility references.
 
-- PostgreSQL access is SELECT-only through the dedicated read-only role.
+A run may validly conclude that no improvement is justified. Candidate
+versions cannot be promoted merely because a scheduled run completed.
+
+## 7. Status and data rules
+
+Engine status, source status, calculation status and learning status are
+separate fields. A healthy API process does not mean sources are connected,
+Lambda has been calculated, or learning has occurred.
+
+The frontend distinguishes LIVE, STALE, STOPPED, UNAVAILABLE, ERROR and
+NOT VALIDATED. Demo data, if ever used for layout development, must be
+explicitly labelled DEMO and never mixed with live values.
+
+## 8. Competition isolation
+
+Every endpoint is scoped to one engine. Each competition owns its data,
+Lambda definition, features, parameters, experiments, versions, learning
+history and evaluation. Shared code may provide common interfaces and tools,
+but fitted parameters and learning datasets are not shared by default.
+
+## 9. Data and operational safety
+
+- PostgreSQL access is SELECT-only through the dedicated
+  `cartelinho_reader` role.
 - No write to AlohaScan tables or schema.
 - The API opens no database connection during import/startup.
-- API-Football direct access is restricted to the separately approved MLS-only
-  collector. Live requests require current subscription/credential/quota
-  verification.
 - No secrets in repository or frontend.
 - No deployment, service start or public exposure without separate approval.
