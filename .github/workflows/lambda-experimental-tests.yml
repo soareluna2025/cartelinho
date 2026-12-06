@@ -28,5 +28,5 @@ jobs:
       - name: Run Lambda registry tests
         working-directory: lambda-experimental
         env:
-          PYTHONPATH: .
-        run: python -m pytest -q backend/tests
+          PYTHONPATH: .:src
+        run: python -m pytest -q tests backend/tests
