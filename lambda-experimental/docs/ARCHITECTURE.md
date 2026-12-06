@@ -1,113 +1,235 @@
 # Lambda Experimental — Architecture
 
-**Status:** foundation specification (initial draft)  
-**Repository:** `soareluna2025/cartelinho`  
-**Deployment target:** Vultr, under `/opt`  
-**First selected league:** Major League Soccer (MLS), USA  
-**Figma:** the existing Ecuador file is a legacy visual reference only; MLS dashboard design is pending.
+**Status:** foundation specification; implementation is partial  
+**Deployment target:** Vultr, under /opt/lambda-experimental  
+**First selected engine:** mls-usa — Major League Soccer, USA  
+**Future leagues:** added only when explicitly selected by the user
 
 ## 1. Product boundary
 
-Lambda Experimental is a standalone, multi-league platform. It is not part of the AlohaScan runtime and must not modify AlohaScan.
+Lambda Experimental is a standalone, multi-league football analysis platform. It is not part of AlohaScan and must not modify, interrupt or depend on AlohaScan's runtime.
 
-The first engine selected by the user is:
-- `mls-usa` — Major League Soccer, USA.
+The platform has one shared core and a collection of isolated league engines. Each competition engine owns its source integrations, data-quality rules, feature preparation, model parameters, calculations, validation and outputs. The shared core provides common contracts, engine registration, orchestration, monitoring and dashboard delivery.
 
-No other league is currently selected or assigned an implementation order. The user will explicitly decide which league is added next and when.
+The user decides which league is processed next. The platform must not automatically select or activate new leagues.
 
-Each engine owns its league-specific calculations, configuration, analysis lifecycle and match outputs. A shared platform layer provides routing, API conventions, health/status reporting, common presentation types and frontend integration.
+## 2. High-level data flow
 
-## 2. Architectural layers
+For each league, the preferred flow is:
 
-1. **Presentation layer** — central application shell and a dedicated LIVE dashboard view for each selected league engine.
-2. **API layer** — versioned, stable contract consumed by the frontend. The frontend must not query PostgreSQL directly.
-3. **Platform services** — engine registry, configuration loading, health/status aggregation and event delivery.
-4. **Engine modules** — isolated league-specific calculation and analysis modules. One engine must not depend on another engine's internal state.
-5. **Read-only data adapter** — a narrowly scoped PostgreSQL access layer. All database operations are SELECT-only.
+Official competition/federation source → league-specific source adapter → canonical validated match data → league engine → Lambda API → dashboard
 
-## 3. Proposed repository layout
+Where an approved read-only historical database is available, the engine may also consume its raw historical results and raw match/team statistics:
 
-```text
-lambda-experimental/
-  docs/
-    ARCHITECTURE.md
-    API_CONTRACT.md
-    MLS_DASHBOARD_MAPPING.md
-  backend/
-    platform/
-      api/
-      registry/
-      contracts/
-      data/
-    engines/
-      mls_usa/
-    tests/
-  frontend/
-    app/
-    components/
-    dashboards/
-      mls_usa/
-  config/
-    engines/
-      mls_usa/
-  deploy/
-```
+PostgreSQL (SELECT-only) → read-only database adapter → canonical validated match data
 
-This is a target structure, not a claim that all directories or runtime components already exist. The initial FastAPI application skeleton has been created and syntax/import/OpenAPI checks have passed; the API service has not been started and no database adapter or MLS calculations have been implemented.
+Official sources and database archives are reconciled using stable fixture identifiers where possible, otherwise using carefully validated combinations of competition, season, kickoff, teams and score. Conflicts are recorded with provenance and are not silently overwritten.
 
-## 4. Engine isolation
+**Important boundary:** API-Football is the existing external provider that feeds AlohaScan's database. It is not the Lambda internal API and it is not automatically the official authority for every competition. Lambda's internal API serves the dashboard. Lambda must not change AlohaScan's provider ingestion or database.
 
-Every engine must have:
-- a stable unique `engine_id` and `league_id`;
-- its own configuration and calculation implementation;
-- its own match-analysis lifecycle and result records in application memory/cache;
-- a standard output format matching the shared API contract;
-- independent health and activity status.
+## 3. Official-source-first policy
 
-Adding a league must not require changing the calculations of an existing league. Shared platform code may be extended through backward-compatible interfaces. The order and timing of future leagues are controlled by the user.
+For every competition, investigate whether its organizer, league or responsible federation publishes an official API, data feed or machine-readable schedule/results service.
 
-## 5. Frontend compatibility
+Source preference:
+1. Official competition/league/federation API or data feed.
+2. Official competition website, official match centre, downloadable official records or official media/technical documents.
+3. Approved secondary data provider for fields or seasons missing from official sources.
+4. Existing PostgreSQL archive, read-only, as an additional historical source and reconciliation target.
 
-The frontend is driven by the API contract in `API_CONTRACT.md`. The backend must expose explicit field names, types, nullability and status values. No frontend component should depend on private engine internals or database table names.
+An official API is preferred, not assumed to exist. Before adopting one, document:
+- operator/owner and official status;
+- base URL and endpoint coverage;
+- competitions and seasons available;
+- match identifiers and stable team identifiers;
+- regular-season, group, cup, playoff and knockout phase metadata;
+- scores, extra time and penalty shoot-outs as separate fields;
+- team/competition logos and other metadata;
+- statistics coverage and historical depth;
+- authentication, terms of use, rate limits, pagination and update cadence;
+- known gaps, outages and fields not supplied.
 
-The current Figma file is named “Lambda Experimental — Ecuador LigaPro”. It is not yet an approved MLS dashboard design and must not be treated as the MLS visual specification. MLS widgets must be mapped to verified API fields before frontend implementation. Do not invent live metrics or display sample values as real data.
+Do not bypass authentication, access controls, rate limits or terms. If there is no suitable official API, use the official website or published records where permitted and document a secondary source for the remaining gaps.
 
-## 6. Database and AlohaScan safety boundary
+### MLS as the first source integration
 
-- PostgreSQL is shared infrastructure but is consumed by Lambda Experimental strictly as a read-only source.
-- Only SELECT queries are permitted.
-- No INSERT, UPDATE, DELETE, UPSERT, TRUNCATE, CREATE, ALTER, DROP, migration, trigger, function, or schema change.
-- No Lambda process may use a privileged AlohaScan database credential unless its read-only enforcement has been verified.
-- If a dedicated read-only role or grant change is needed, stop and request explicit approval before changing database permissions.
-- Do not change AlohaScan files, configuration, processes, deployment, database objects or data.
-- Keep secrets out of GitHub. Use server-side environment configuration; never expose database credentials to the frontend.
+MLS is the first selected engine. The MLS Stats API is the initial official-source candidate. Its actual season coverage, endpoint behavior, access requirements, terms and historical completeness must be tested before implementation. Do not assume it covers every season or every desired field. The known MLS source investigation suggests seasons from 2024 onward are addressable through documented season endpoints; 2018–2023 coverage must be verified separately.
 
-## 7. Deployment and operating rules
+MLS regular season and MLS Cup Playoffs are distinct competitions/competition phases and must not be mixed. Preserve the exact official round/series information, including Best-of-3 games, extra time and penalty shoot-outs.
 
-- Lambda Experimental is deployed separately under `/opt` on Vultr.
-- GitHub is the source of truth for project code and documentation.
-- Figma is the visual design reference, subject to the MLS-specific design decision above.
-- Server commands are supplied for Termius as single-line commands.
-- Inspect existing paths, services, ports and dependencies before installing or changing anything.
-- Do not overwrite or delete existing server content.
-- Build and verify in small steps; report exactly what was inspected or changed.
+## 4. Shared platform and isolated league engines
 
-## 8. Implementation sequence
+### Shared platform responsibilities
 
-1. Confirm repository and server state without modifying AlohaScan or PostgreSQL.
-2. Finalize the shared API contract for the first selected league, MLS.
-3. Define MLS scope, source-data availability and Lambda calculation rules using verified data.
-4. Map the MLS dashboard widgets to the API contract and approved Figma design.
-5. Establish the shared platform skeleton and MLS engine module.
-6. Implement a read-only data adapter only after its effective database permissions can be verified.
-7. Validate MLS calculations and connect the MLS dashboard using real, verified API responses.
-8. Add another league only when explicitly selected by the user.
+- Engine registry and activation state.
+- Common API contracts and canonical data schemas.
+- Source-adapter interfaces and source provenance.
+- Read-only data access services.
+- Validation, deduplication and reconciliation framework.
+- Scheduling/orchestration only for engines explicitly activated by the user.
+- Health, freshness, error and activity monitoring.
+- Dashboard shell, navigation and common components.
+- Common evaluation tooling and audit logs.
 
-## 9. Non-goals for the foundation
+### Responsibilities owned by each league engine
+
+- League/competition identity, season calendar and competition format.
+- Source connectors and field mapping for that competition.
+- Rules for regular season, playoffs, groups and knockout stages.
+- Team identity mapping and team/league logos.
+- League-specific data-quality checks and feature availability.
+- Training/calibration windows and model parameters.
+- Lambda calculations and match-level outputs.
+- Historical backtesting, calibration and performance monitoring.
+- Engine-specific dashboard metrics and status.
+
+One engine must not read another engine's model outputs or reuse its fitted parameters by default. Shared utility code is allowed, but each engine must have its own fitted model, validation and configuration. Cross-league pooling or transfer learning is prohibited unless explicitly designed, tested and approved as a separate experiment.
+
+## 5. Canonical data contract and provenance
+
+All source adapters should map source-specific responses into a shared canonical schema while retaining the original source identifiers and provenance.
+
+Minimum entities:
+- Competition and season.
+- Competition phase, stage, round, group and series.
+- Team and team identity aliases.
+- Fixture/match and kickoff timestamp.
+- Match status and result.
+- Regulation-time score, extra-time score and penalty shoot-out result as distinct concepts.
+- Team/match statistics, each with its own availability and source.
+- Logo and image references, with source and retrieval timestamp.
+
+Every ingested field should retain, where practical:
+- source name and official/secondary classification;
+- source endpoint or document reference;
+- source entity ID;
+- retrieval/observation timestamp;
+- source event timestamp or last-updated timestamp;
+- season and competition scope;
+- validation state and any conflict note.
+
+Never infer missing competition phases from dates, teams, fixture sequence or assumed playoff formats when official evidence is available. If classification cannot be established, use an explicit unknown/needs-review state.
+
+Missing data remains null/unknown, not zero. Do not treat unavailable xG, shots or other metrics as zero. Keep actual goals separate from xG and all other model estimates.
+
+## 6. Data categories to investigate for each league
+
+Collect the richest useful dataset that is legally and technically available, while recording coverage rather than assuming completeness.
+
+| Category | Examples | Intended use |
+|---|---|---|
+| Competition structure | seasons, phases, rounds, groups, playoff series | Correct fixture scope and context |
+| Fixtures/results | kickoff, status, regulation score, extra time, penalties | Targets, schedule and validation |
+| Teams | IDs, aliases, venue, league/team logos | Identity resolution and dashboard |
+| Squad/personnel | players, roster, transfers, coaches | Contextual features when time-valid |
+| Match statistics | shots, shots on target, possession, corners, fouls, cards | Candidate explanatory features |
+| Chance quality | xG, xGA, big chances, expected threat if available | Candidate performance features |
+| Team performance | home/away splits, goals for/against, clean sheets | Features computed without future leakage |
+| Availability/context | injuries, suspensions, lineups, rest days, travel | Contextual features if timestamped reliably |
+| Market data | odds or market prices, if separately approved | Optional benchmark only; not a substitute for the independent model |
+
+For every category, measure season-by-season and team-by-team coverage, missingness, consistency and source reliability. Prefer features available at prediction time. Do not include post-match or future information in a pre-match prediction.
+
+## 7. Lambda model quality and validation
+
+The goal is the strongest reliable league-specific Lambda estimate supported by evidence, not the largest possible number of input fields and not a promised accuracy level.
+
+Each engine should follow this lifecycle:
+1. Validate source coverage, identities, chronology, statuses and scores.
+2. Build clean historical match targets and time-valid team histories.
+3. Define separate home and away scoring expectations (Lambda) and document units/meaning.
+4. Build candidate features from information available before kickoff.
+5. Establish simple baselines before introducing complex models.
+6. Evaluate chronologically with walk-forward or rolling-origin backtests.
+7. For simultaneous kickoffs, prevent matches at the same timestamp from informing one another.
+8. Compare candidate models using suitable scoring and calibration measures, not hit rate alone.
+9. Check calibration, error by season/team/market range, sample size and drift.
+10. Retain a model version, training cutoff, feature list, validation report and reproducible configuration for each released engine.
+11. Promote a change only when it improves out-of-sample results without creating unacceptable calibration or stability regressions.
+
+Avoid data leakage from future fixtures, final standings, post-match statistics, late lineups or snapshots captured after the prediction cutoff. Any time-sensitive feature must have an auditable timestamp. Missing values must be handled explicitly.
+
+Do not publish an accuracy claim without the metric definition, sample, evaluation period, cutoff policy and reproducible result. A larger dataset or more features do not automatically improve predictions.
+
+## 8. API and dashboard boundary
+
+The frontend consumes only the Lambda internal API. It never connects directly to PostgreSQL or official third-party sources.
+
+The shared API exposes engine registry, metadata, health/status, overview, trends, activity, matches and match detail. League-specific details are represented through stable documented fields or explicit extension objects; frontend code must not depend on private database table names.
+
+Each engine/dashboard must distinguish:
+- LIVE: source data is current under its documented freshness threshold;
+- STALE: last known data is displayed with its timestamp;
+- DEMO: illustrative data only, clearly labeled;
+- UNAVAILABLE/ERROR: source or engine cannot provide data;
+- NOT VALIDATED: model output exists but has not passed the release validation requirements.
+
+Never substitute demo values for unavailable live data. Unknown values remain null.
+
+## 9. Proposed repository layout
+
+    lambda-experimental/
+      docs/
+        ARCHITECTURE.md
+        MULTI_LEAGUE_ENGINE_ARCHITECTURE.md
+        API_CONTRACT.md
+        MLS_DASHBOARD_MAPPING.md
+      backend/
+        platform/
+          api/
+          registry/
+          contracts/
+          sources/
+          data/
+          validation/
+        engines/
+          mls_usa/
+            source/
+            features/
+            model/
+            validation/
+      frontend/
+        app/
+        components/
+        dashboards/
+          mls_usa/
+      config/
+        engines/
+          mls_usa/
+      tests/
+
+This is a target layout, not a claim that all components exist. The currently verified backend is only a minimal FastAPI application with GET /health; no official MLS connector, database adapter, league model, versioned API or dashboard connection is implemented yet.
+
+## 10. Database, secrets and AlohaScan safety
+
+- Lambda reads the shared PostgreSQL database only through an explicitly read-only role.
+- SELECT only. No INSERT, UPDATE, DELETE, UPSERT, TRUNCATE, CREATE, ALTER, DROP, migration, trigger, function, schema or permission changes without the user's explicit approval of the exact change.
+- Never use AlohaScan's write-capable database role for Lambda.
+- Never write Lambda tables or results into Aloha's database.
+- No credentials or tokens in GitHub or frontend code.
+- Keep Lambda code and runtime under /opt/lambda-experimental.
+- Do not modify /root/scannerv2, Aloha processes/PM2, Nginx, firewall or system services.
+- Do not use broad process commands that could affect Aloha.
+- No public exposure or proxy/firewall changes without an explicit approved plan.
+- User operates Termius; every supplied shell command must be a single line.
+
+## 11. Implementation order
+
+1. Preserve and verify the shared platform/API contracts.
+2. Complete official-source reconnaissance for MLS, including access rules and season coverage.
+3. Reconcile official MLS match records with the approved read-only PostgreSQL archive.
+4. Complete historical competition-phase audit and data-quality report.
+5. Define and backtest the independent MLS Lambda model.
+6. Implement the MLS source adapter, canonical data mapping and engine.
+7. Connect and validate the MLS dashboard using real API responses.
+8. Only after explicit user selection, repeat source reconnaissance and implement the next league as a separate engine.
+
+## 12. Non-goals
 
 - No changes to AlohaScan.
-- No writes or schema changes in PostgreSQL.
-- No assumption that the existing database schema has been fully inspected or that every desired MLS field is available.
-- No invented performance or accuracy claims.
-- No league-specific calculation logic in the shared platform layer.
-- No automatic selection or scheduling of future leagues.
+- No writes to the shared Aloha PostgreSQL database.
+- No assumption that every league has a usable official API.
+- No automatic league selection.
+- No mixing of league-specific fitted models by default.
+- No fabricated data or unsupported accuracy claims.
+- No claim that proposed connectors, endpoints or models are operational before implementation and verification.
