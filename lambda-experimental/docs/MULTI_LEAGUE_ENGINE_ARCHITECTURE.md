@@ -27,6 +27,24 @@ Official sources and database archives are reconciled using stable fixture ident
 
 **Important boundary:** API-Football is the existing external provider that feeds AlohaScan's database. It is not the Lambda internal API and it is not automatically the official authority for every competition. Lambda's internal API serves the dashboard. Lambda must not change AlohaScan's provider ingestion or database.
 
+## 2A. API-Football restriction and serving architecture
+
+**No Lambda Experimental component may call API-Football directly.** API-Football has clarified that its API access is intended for a single user. Lambda must not create an API-Football client, issue requests to its endpoints, or distribute calls among the league engines.
+
+The existing AlohaScan integration already ingests API-Football data into the shared PostgreSQL database. Lambda may reuse only approved raw fields from that existing database, through the dedicated read-only role and SELECT-only access. Reading this existing archive does not authorize Lambda to call API-Football.
+
+For enrichment or verification, each competition engine investigates its own official league, organizer or federation API/feed, subject to the source's terms and access limits. If no suitable official source exists, use permitted official records and documented secondary sources. API-Football is not a fallback for Lambda.
+
+The intended end-to-end architecture is:
+
+`Existing API-Football ingestion → AlohaScan PostgreSQL → Lambda Experimental → Lambda Serving API → AlohaScan consumer`
+
+The **Lambda Serving API** is a distinct publication boundary. It serves only Lambda Experimental's own independently calculated outputs after the relevant engine has passed documented validation and the output has been approved for release. It is not the internal dashboard API and it does not write into Aloha's PostgreSQL database.
+
+The Serving API may be designed and developed before all models are complete, but unvalidated results must not be presented as approved production outputs. AlohaScan must not connect to or consume the Serving API until the user gives separate explicit approval for that integration. This architecture does not authorize any Aloha code, configuration, process, deployment or database changes.
+
+The long-term roadmap may reach approximately 200 independent competition engines. This is a target, not a current engine count or an accuracy guarantee. Add each competition only when the user explicitly selects it; each engine must independently pass its source, data-quality, backtesting, calibration and release gates.
+
 ## 3. Official-source-first policy
 
 For every competition, investigate whether its organizer, league or responsible federation publishes an official API, data feed or machine-readable schedule/results service.
