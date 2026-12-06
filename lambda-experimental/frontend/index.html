@@ -1,119 +1,41 @@
 <!doctype html>
-<html lang="ro">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080b0a">
-<title>Lambda Experimental · MLS</title>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080b0a"><title>Lambda</title>
 <style>
-:root{color-scheme:dark;--bg:#080b0a;--panel:#111715;--line:#24332d;--green:#00d68a;--muted:#91a39a;--text:#e9f2ed;--red:#ff6b6b;--amber:#e8bc5b}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#10251c 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
-.wrap{max-width:1240px;margin:auto;padding:28px 22px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding-bottom:22px}
-.brand{font-size:12px;letter-spacing:.18em;color:var(--green);font-weight:800}.title{font-size:clamp(25px,4vw,38px);font-weight:750;letter-spacing:-.04em;margin:8px 0 2px}.sub{color:var(--muted);font-size:13px}
-.status{border:1px solid var(--line);border-radius:999px;padding:8px 13px;color:var(--amber);font-size:12px;white-space:nowrap}.status.live{color:var(--green);border-color:#1d6749}.status.error{color:var(--red);border-color:#743c3c}
-.actions{display:flex;align-items:center;gap:12px;margin:22px 0}.btn{background:var(--green);color:#06120c;border:0;border-radius:8px;padding:12px 18px;font-weight:800;cursor:pointer}.btn:disabled{opacity:.55;cursor:wait}.stamp{color:var(--muted);font-size:12px}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.panel{background:linear-gradient(145deg,#141d19,#0e1411);border:1px solid var(--line);border-radius:13px;padding:17px;min-width:0}.kicker{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.12em}.value{font-size:30px;font-weight:750;letter-spacing:-.04em;margin:8px 0 2px;font-variant-numeric:tabular-nums}.hint{font-size:12px;color:var(--muted)}
-.section{margin-top:22px}.section h2{font-size:17px;margin:0 0 12px}.two{display:grid;grid-template-columns:1.15fr .85fr;gap:13px}.lambda{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.lambda .panel{background:#0d1712}.lambda .value{color:var(--green);font-size:27px}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.08em}td.num{text-align:right;font-variant-numeric:tabular-nums}
-.scroll{overflow:auto}.note{border-left:3px solid var(--green);padding:10px 13px;background:#0d1712;color:#b9c9c0;font-size:12px;margin-top:14px}.empty{color:var(--muted);padding:16px 0;font-size:13px}.err{color:var(--red);white-space:pre-wrap;font-size:13px}
-@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
-@media(max-width:520px){.wrap{padding:18px 13px 40px}.top{align-items:flex-start;flex-direction:column}.grid{gap:9px}.panel{padding:13px}.value{font-size:25px}.lambda{gap:7px}.lambda .panel{padding:10px}.lambda .value{font-size:21px}.actions{align-items:flex-start;flex-direction:column}}
-</style></head>
-<body><main class="wrap">
-<header class="top"><div><div class="brand">LAMBDA EXPERIMENTAL / ENGINE 01</div><div class="title">Major League Soccer</div><div class="sub">Motor independent de calcul și învățare · date istorice MLS</div></div><div id="status" class="status">NECONECTAT LA DATE</div></header>
-<div class="actions"><button id="run" class="btn">Rulează calculul pe date reale</button><span id="stamp" class="stamp">Așteaptă prima rulare</span></div>
-<section class="grid">
-<div class="panel"><div class="kicker">Meciuri istorice încărcate</div><div id="matches" class="value">—</div><div class="hint">MLS · 2018–2026 · FT</div></div>
-<div class="panel"><div class="kicker">Calcule Lambda efectuate</div><div id="calculated" class="value">—</div><div class="hint">cronologic, fără date viitoare</div></div>
-<div class="panel"><div class="kicker">Versiune formulă</div><div id="version" class="value" style="font-size:19px">—</div><div class="hint">candidat de cercetare</div></div>
-<div class="panel"><div class="kicker">MAE validare cronologică</div><div id="mae" class="value">—</div><div class="hint">holdout recent · doar dacă există minimum 10 meciuri validate</div></div>
-</section>
-<section class="section"><h2>Ultimul calcul istoric</h2><div class="lambda">
-<div class="panel"><div class="kicker">λ Home</div><div id="lh" class="value">—</div><div id="home-team" class="hint">gazde</div></div>
-<div class="panel"><div class="kicker">λ Away</div><div id="la" class="value">—</div><div id="away-team" class="hint">oaspeți</div></div>
-<div class="panel"><div class="kicker">λ Total</div><div id="lt" class="value">—</div><div class="hint">λ Home + λ Away</div></div></div><div id="score" class="hint" style="margin-top:9px">Scor istoric: —</div></section>
-<section class="section two">
-<div class="panel"><h2>Învățare / comparație candidați</h2><div class="scroll"><table><thead><tr><th>Versiune</th><th>Fereastră</th><th class="num">Validare</th><th class="num">MAE</th></tr></thead><tbody id="candidates"><tr><td colspan="4" class="empty">Nicio rulare încă</td></tr></tbody></table></div><div class="note">Motorul compară variantele pe ultimele 20% dintre datele calendaristice, păstrând ordinea cronologică. Candidatul cu MAE minim este folosit pentru calculul activ; selecția rămâne experimentală și nu reprezintă validare independentă.</div></div>
-<div class="panel"><h2>Starea motorului</h2><table><tbody><tr><td>Campionat</td><td class="num">MLS – USA</td></tr><tr><td>Sursă</td><td class="num">PostgreSQL / fixtures_history</td></tr><tr><td>Acces DB</td><td class="num">SELECT ONLY</td></tr><tr><td>Învățare</td><td id="learning" class="num">nepornită</td></tr><tr><td>Promovare</td><td id="promotion" class="num">blocată implicit</td></tr><tr><td>Istoric Lambda</td><td id="points" class="num">—</td></tr></tbody></table></div>
-</section>
-<section class="section panel"><h2>Istoricul rundelor de învățare</h2><div class="scroll"><table><thead><tr><th>Rulare UTC</th><th>Tip</th><th>Meciuri</th><th>Formula</th><th class="num">MAE</th><th>Rezultat</th></tr></thead><tbody id="runs"><tr><td colspan="6" class="empty">Nicio rundă arhivată încă</td></tr></tbody></table></div></section>
-<section class="section panel"><h2>Ultimele valori Lambda calculate</h2><div class="scroll"><table><thead><tr><th>Data</th><th>Meci</th><th>Scor</th><th class="num">λ Home</th><th class="num">λ Away</th><th class="num">λ Total</th></tr></thead><tbody id="history"><tr><td colspan="6" class="empty">Nicio rulare încă</td></tr></tbody></table></div></section>
-<div id="error" class="err" role="alert"></div><footer class="sub" style="margin-top:25px">Lambda Experimental · MLS este primul laborator. Fără ponturi, predicții de meci, cote sau funcții de pariere.</footer>
-</main>
+:root{color-scheme:dark;--bg:#080b0a;--panel:#111715;--line:#25342e;--green:#00d67d;--muted:#91a39a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f2f7f4;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+main{width:min(100%,520px);margin:auto;padding:calc(env(safe-area-inset-top) + 22px) 18px calc(env(safe-area-inset-bottom) + 28px);min-height:100vh}
+header{height:42px;display:flex;align-items:center;margin-bottom:24px}.back{border:0;background:none;color:var(--green);font-size:16px;padding:8px 0}
+h1{font-size:22px;margin:0 0 20px;font-weight:650}h2{font-size:18px;margin:0}.brand{min-height:80vh;display:grid;place-items:center}.brand button{font-size:48px;letter-spacing:5px;font-weight:800;color:var(--green);background:none;border:0}
+.card{width:100%;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:#f2f7f4;padding:18px;text-align:left;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;min-height:68px}
+.card:active{border-color:var(--green)}.card strong{font-size:16px}.lambda{color:var(--green);font-variant-numeric:tabular-nums}.toplambda{font-size:17px;padding:16px 0 20px;color:var(--muted)}.toplambda b{color:var(--green);font-size:22px}
+.team{min-height:54px;padding:12px 14px;margin-bottom:7px}.team .pos{color:var(--muted);width:28px}.team .name{flex:1;padding-right:8px}
+.bracket{display:flex;flex-direction:column;gap:12px}.bracket-section{border:1px solid var(--line);border-radius:12px;padding:12px}.bracket-label{color:var(--green);font-size:12px;letter-spacing:1px;margin-bottom:10px}
+.match{border:1px solid #293b33;border-radius:10px;padding:10px;margin:8px 0;background:#0d1310}.match button{border:0;background:none;color:#f2f7f4;width:100%;padding:5px 0;text-align:left;display:flex;justify-content:space-between}.match small{color:var(--muted)}
+.empty{color:var(--muted);padding:14px 4px;font-size:14px}.detail{border-top:1px solid var(--line);padding:14px 0}.detail span{color:var(--muted);font-size:13px}
+.hidden{display:none!important}
+</style></head><body><main>
+<section id="splash" class="brand"><button aria-label="Intră în Lambda" onclick="show('home')">Λ LAMBDA</button></section>
+<section id="home" class="hidden"><header></header><button class="card" onclick="loadOverview()"><strong>Major League Soccer (MLS)</strong><span class="lambda">›</span></button></section>
+<section id="mls" class="hidden"><header><button class="back" onclick="show('home')">‹ Înapoi</button></header>
+<div class="toplambda">Lambda total: <b>—</b></div>
+<button class="card" onclick="loadConference('west')"><strong>MLS Vest</strong><span>›</span></button>
+<button class="card" onclick="loadConference('east')"><strong>MLS Est</strong><span>›</span></button>
+<button class="card" onclick="loadCup()"><strong>MLS Cup</strong><span>›</span></button></section>
+<section id="conference" class="hidden"><header><button class="back" onclick="show('mls')">‹ Înapoi</button></header><h1 id="conferenceTitle"></h1><div id="teams"></div></section>
+<section id="cup" class="hidden"><header><button class="back" onclick="show('mls')">‹ Înapoi</button></header><h1>MLS Cup</h1><div class="bracket">
+<div class="bracket-section"><div class="bracket-label">VEST</div><div id="westBracket" class="empty">—</div></div>
+<div class="bracket-section"><div class="bracket-label">FINALĂ</div><div id="finalBracket" class="empty">—</div></div>
+<div class="bracket-section"><div class="bracket-label">EST</div><div id="eastBracket" class="empty">—</div></div></div></section>
+<section id="team" class="hidden"><header><button class="back" onclick="show('conference')">‹ Înapoi</button></header><h1 id="teamName">—</h1><div class="toplambda">Lambda: <b>—</b></div><h2>Ultimele 5 meciuri</h2><div id="matches"></div></section>
 <script>
-const $=id=>document.getElementById(id);
-function setStatus(t,k){$("status").textContent=t;$("status").className="status "+(k||"");}
-function fmt(v){return v==null?"—":Number(v).toFixed(4);}
-function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
-function renderHistory(items){
-$("history").innerHTML=items.slice().reverse().map(v=>{
-const date=esc(String(v.match_date??"").slice(0,10));
-const home=esc(v.home_team),away=esc(v.away_team);
-const homeGoals=Number(v.score?.home),awayGoals=Number(v.score?.away);
-return "<tr><td>"+date+"</td><td>"+home+" – "+away+"</td><td>"+homeGoals+"–"+awayGoals+"</td><td class='num'>"+fmt(v.lambda_home)+"</td><td class='num'>"+fmt(v.lambda_away)+"</td><td class='num'>"+fmt(v.lambda_total)+"</td></tr>";
-}).join("")||'<tr><td colspan="6" class="empty">Nu există puncte calculate</td></tr>';
-}
-function render(d){
-$("error").textContent="";setStatus("DATE REALE ÎNCĂRCATE","live");$("stamp").textContent="Ultima rulare: "+new Date(d.generated_at).toLocaleString("ro-RO");
-$("matches").textContent=Number(d.matches_loaded||0).toLocaleString("ro-RO");$("calculated").textContent=Number(d.history_points||0).toLocaleString("ro-RO");$("version").textContent=d.formula_version||"—";$("mae").textContent=d.metrics?fmt(d.metrics.mae_goals):"—";
-const x=d.latest_historical_lambda||{};$("lh").textContent=fmt(x.lambda_home);$("la").textContent=fmt(x.lambda_away);$("lt").textContent=fmt(x.lambda_total);$("home-team").textContent=x.home_team||"gazde";$("away-team").textContent=x.away_team||"oaspeți";
-$("score").textContent=x.score?"Scor istoric: "+x.home_team+" "+x.score.home+" – "+x.score.away+" "+x.away_team+" · "+x.match_date:"Scor istoric indisponibil";
-$("learning").textContent=d.learning?.learning_status||"—";$("promotion").textContent=d.promotion_status||"—";$("points").textContent=Number(d.history_points||0).toLocaleString("ro-RO");
-const cs=d.learning?.candidate_results||[];$("candidates").innerHTML=cs.map(c=>"<tr><td>"+esc(c.formula_version)+"</td><td class='num'>"+c.window+"</td><td class='num'>"+c.validation_matches+"</td><td class='num'>"+(c.metrics?fmt(c.metrics.mae_goals):"—")+"</td></tr>").join("")||'<tr><td colspan="4" class="empty">Date insuficiente</td></tr>';
-}
-async function loadLatest(){
-try{
-const r=await fetch("/api/v1/engines/mls-usa/latest");
-if(r.ok){
-render(await r.json());
-const h=await fetch("/api/v1/engines/mls-usa/history?limit=20");
-if(h.ok){const hist=await h.json();renderHistory(hist.items);}
-}
-const rr=await fetch("/api/v1/engines/mls-usa/runs?limit=20");
-if(rr.ok){const rd=await rr.json();$("runs").innerHTML=rd.items.map(v=>"<tr><td>"+esc((v.generated_at||"").replace("T"," ").slice(0,19))+"</td><td>"+esc(v.run_type||"manual")+"</td><td>"+Number(v.matches_loaded||0)+"</td><td>"+esc(v.formula_version||"—")+"</td><td class='num'>"+fmt(v.mae_goals)+"</td><td>"+esc(v.promotion_status||"—")+"</td></tr>").join("")||'<tr><td colspan="6" class="empty">Nicio rundă arhivată încă</td></tr>';}
-}catch(e){setStatus("API INDISPONIBILĂ","error");}
-}
-$("run").addEventListener("click",async()=>{const b=$("run");b.disabled=true;b.textContent="Se calculează…";$("error").textContent="";setStatus("CALCUL ÎN DESFĂȘURARE","");
-try{const r=await fetch("/api/v1/engines/mls-usa/run",{method:"POST"});const d=await r.json();if(!r.ok)throw new Error(d.detail||d.error?.message||"Calculul nu a putut fi executat");render(d);
-await loadLatest();
-}catch(e){setStatus("EROARE","error");$("error").textContent=e.message;}finally{b.disabled=false;b.textContent="Rulează calculul pe date reale";}});
-loadLatest();
-setInterval(loadLatest,60000);
-</script>
-<script>
-(function(){
-"use strict";
-let socket=null,retryDelay=1000,retryTimer=null,pingTimer=null,lastMessageAt=0;
-const status=document.getElementById("status");
-function showLive(){if(status){status.textContent="LIVE · WEBSOCKET";status.className="status live";}}
-function send(type){if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type}));}
-function connect(){
- if(socket&&(socket.readyState===WebSocket.OPEN||socket.readyState===WebSocket.CONNECTING))return;
- const scheme=location.protocol==="https:"?"wss:":"ws:";
- const current=new WebSocket(scheme+"//"+location.host+"/ws");socket=current;
- current.onopen=()=>{
-  retryDelay=1000;lastMessageAt=Date.now();showLive();current.send(JSON.stringify({type:"SYNC"}));
-  clearInterval(pingTimer);pingTimer=setInterval(()=>{if(current.readyState===WebSocket.OPEN)current.send(JSON.stringify({type:"PING"}));},25000);
- };
- current.onmessage=event=>{
-  lastMessageAt=Date.now();
-  let message;try{message=JSON.parse(event.data);}catch(_){return;}
-  if(message.type==="LAMBDA_UPDATE"){
-   if(typeof loadLatest==="function")loadLatest().then(showLive);
-  }else if(message.type==="TICK"||message.type==="PONG"){showLive();}
- };
- current.onerror=()=>current.close();
- current.onclose=()=>{
-  clearInterval(pingTimer);if(socket===current)socket=null;
-  if(status){status.textContent="REST · RECONNECTARE";status.className="status";}
-  clearTimeout(retryTimer);retryTimer=setTimeout(connect,retryDelay);
-  retryDelay=Math.min(retryDelay*2,30000);
- };
-}
-setInterval(()=>{
- if(socket&&socket.readyState===WebSocket.OPEN&&Date.now()-lastMessageAt>35000)socket.close();
-},5000);
-window.addEventListener("online",()=>{if(!socket)connect();else send("SYNC");if(typeof loadLatest==="function")loadLatest();});
-window.addEventListener("pageshow",()=>{if(!socket)connect();else send("SYNC");});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(!socket)connect();else send("SYNC");if(typeof loadLatest==="function")loadLatest();}});
-connect();
-})();
-</script></body></html>
+const screens=['splash','home','mls','conference','cup','team'];let current='splash',lastConference='west';
+function show(id){screens.forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));current=id}
+async function api(path){try{const r=await fetch('/api/v1'+path);if(!r.ok)throw Error();return await r.json()}catch(e){return null}}
+async function loadOverview(){await api('/mls/overview');show('mls')}
+function teamCard(t,i){const b=document.createElement('button');b.className='card team';b.innerHTML='<span class="pos">'+(t.position??'—')+'</span><span class="name"></span><span class="lambda">Λ —</span>';b.querySelector('.name').textContent=t.name??'—';b.onclick=()=>loadTeam(t.id??'unknown',t.name??'—');return b}
+async function loadConference(which){lastConference=which;document.getElementById('conferenceTitle').textContent=which==='west'?'MLS Vest':'MLS Est';const box=document.getElementById('teams');box.replaceChildren();const r=await api('/mls/standings/'+which);const rows=r?.data??[];if(!rows.length){box.innerHTML='<div class="empty">Datele clasamentului nu sunt disponibile.</div>'}else rows.forEach((t,i)=>box.append(teamCard(t,i));show('conference')}
+function matchCard(m){const d=document.createElement('div');d.className='detail';const home=m.home_team??'—',away=m.away_team??'—';d.innerHTML='<strong></strong><div><span></span></div><div class="lambda">Λ —</div>';d.querySelector('strong').textContent=(m.home_goals??'—')+' : '+(m.away_goals??'—');d.querySelector('div span').textContent=(m.date??'—')+' · '+home+' – '+away;return d}
+async function loadCup(){const r=await api('/mls/cup');const data=r?.data??{};for(const [id,key] of [['westBracket','west'],['finalBracket','final'],['eastBracket','east']]){const box=document.getElementById(id);box.replaceChildren();const items=Array.isArray(data[key])?data[key]:data[key]?[data[key]]:[];if(!items.length){box.textContent='—';continue}items.forEach(m=>{const el=document.createElement('div');el.className='match';const names=[m.home_team??'—',m.away_team??'—'];names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n+' · Λ —';b.onclick=()=>loadTeam(m[['home_team_id','away_team_id'][i]]??'unknown',n);el.append(b)});const s=document.createElement('small');s.textContent=m.series_score??'—';el.append(s);box.append(el)})}show('cup')}
+async function loadTeam(id,name){document.getElementById('teamName').textContent=name;const box=document.getElementById('matches');box.replaceChildren();const r=await api('/mls/teams/'+encodeURIComponent(id));const rows=r?.data?.last_five??[];if(!rows.length)box.innerHTML='<div class="empty">Meciurile nu sunt disponibile.</div>';else rows.forEach(m=>box.append(matchCard(m)));show('team')}
+</script></main></body></html>
