@@ -1,9 +1,7 @@
 """FastAPI application for the isolated Lambda Experimental platform.
 
 Importing this module performs no database access and starts no background jobs.
-The application imports no database adapters and opens no database connection
-at import/startup. The isolated MLS audit code is intentionally not mounted in
-the Ecuador-first serving API.
+League engines are registered explicitly; MLS is the first implementation target.
 """
 from __future__ import annotations
 
@@ -17,12 +15,12 @@ from fastapi.responses import JSONResponse
 API_VERSION = "v1"
 
 ENGINE = {
-    "engine_id": "ecuador-ligapro",
-    "league_id": "ecuador-ligapro",
-    "display_name": "Ecuador LigaPro",
-    "country": "Ecuador",
+    "engine_id": "mls-usa",
+    "league_id": "mls-usa",
+    "display_name": "Major League Soccer",
+    "country": "USA",
     "selected": True,
-    "implementation_status": "foundation",
+    "implementation_status": "recovery_pipeline_available_model_pending",
 }
 
 
@@ -100,4 +98,3 @@ def get_engine_status(engine_id: str) -> dict[str, Any]:
         "last_error": None,
         "implementation_status": ENGINE["implementation_status"],
     })
-
