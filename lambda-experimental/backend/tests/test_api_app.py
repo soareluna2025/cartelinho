@@ -18,24 +18,27 @@ def test_health_reports_process_health_without_claiming_engine_is_live():
     assert payload["error"] is None
 
 
-def test_engine_registry_contains_only_the_explicitly_selected_ecuador_engine():
+def test_engine_registry_contains_only_the_first_selected_mls_engine():
     response = client.get("/api/v1/engines")
     assert response.status_code == 200
     engines = response.json()["data"]
     assert len(engines) == 1
-    assert engines[0]["engine_id"] == "ecuador-ligapro"
-    assert engines[0]["league_id"] == "ecuador-ligapro"
+    assert engines[0]["engine_id"] == "mls-usa"
+    assert engines[0]["league_id"] == "mls-usa"
     assert engines[0]["selected"] is True
+    assert engines[0]["implementation_status"] == (
+        "recovery_pipeline_available_model_pending"
+    )
 
 
 def test_engine_metadata_is_available():
-    response = client.get("/api/v1/engines/ecuador-ligapro")
+    response = client.get("/api/v1/engines/mls-usa")
     assert response.status_code == 200
-    assert response.json()["data"]["display_name"] == "Ecuador LigaPro"
+    assert response.json()["data"]["display_name"] == "Major League Soccer"
 
 
 def test_unstarted_engine_is_never_reported_as_live():
-    response = client.get("/api/v1/engines/ecuador-ligapro/status")
+    response = client.get("/api/v1/engines/mls-usa/status")
     assert response.status_code == 200
     status = response.json()["data"]
     assert status["status"] == "stopped"
@@ -44,15 +47,9 @@ def test_unstarted_engine_is_never_reported_as_live():
 
 
 def test_unknown_engine_returns_contract_error_envelope():
-    response = client.get("/api/v1/engines/unknown-league")
+    response = client.get("/api/v1/engines/ecuador-ligapro")
     assert response.status_code == 404
     payload = response.json()
     assert payload["data"] is None
     assert payload["error"]["code"] == "HTTP_404"
     assert payload["error"]["message"] == "Engine not found"
-
-
-def test_mls_audit_is_not_exposed_by_the_ecuador_serving_api():
-    paths = {route.path for route in app.routes}
-    assert "/api/audit/mls" not in paths
-    assert "/api/audit/mls/latest" not in paths
