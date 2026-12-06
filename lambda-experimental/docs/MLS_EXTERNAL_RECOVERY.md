@@ -2,44 +2,61 @@
 
 ## Purpose
 
-Convert an immutable external-recovery run into a normalized, auditable registry.
-The input is the raw_and_matches.json artifact created by the MLS gap collector.
+Convert an immutable external-recovery run into a normalized, auditable
+registry. The input is the `raw_and_matches.json` artifact created by the
+MLS gap collector.
 
-## Run
+## Run on the Lambda server
 
-From the lambda-experimental project root:
+Run from `/opt/lambda-experimental` (the Python environment and project
+workspace are kept outside AlohaScan):
 
 ~~~bash
-.venv/bin/python backend/platform/audit/mls_recovery_registry.py --input data/mls-usa/external-recovery/<RUN_ID>/raw_and_matches.json
+.venv/bin/python lambda-experimental/backend/platform/audit/mls_recovery_registry.py --input lambda-experimental/data/mls-usa/external-recovery/<RUN_ID>/raw_and_matches.json
 ~~~
 
-The command creates data/mls-usa/normalized/<RUN_ID>/ with:
+The command creates
+`lambda-experimental/data/mls-usa/normalized/<RUN_ID>/` with:
 
-- registry.json: one record per target fixture, canonical reference score,
-  ASA game/xG linkage, field-level provenance, validation status and retained
+- `registry.json`: one record per target fixture, reference score, ASA
+  game/xG linkage, field-level provenance, validation status and retained
   raw source records.
-- summary.json: counts, source run ID, scope and validation errors.
+- `summary.json`: counts, source run ID, scope and validation errors.
 
 The destination must not already exist. Existing recovery runs are immutable;
 the command refuses to overwrite an existing normalized run.
 
+## Tests
+
+Run the registry tests without opening a database connection:
+
+~~~bash
+PYTHONPATH=lambda-experimental .venv/bin/python -m pytest -q lambda-experimental/backend/tests
+~~~
+
 ## Data authority and validation
 
-- fixtures_history is the read-only reference for fixture identity and final
-  score. These values are labelled as reference data, not copied into Aloha.
-- ASA game linkage must remain explicit and score-confirmed before a recovered
-  match is treated as cross-validated.
-- xG values are mapped only when a recognized source field is present. Both
-  home and away xG are required for a complete xG pair.
+- `fixtures_history` is the read-only reference for fixture identity and
+  final score. These values are labelled as reference data; they are not
+  written back to AlohaScan.
+- ASA game linkage and final-score agreement are evaluated independently
+  from xG availability.
+- xG fields are accepted only when the xG record's game ID equals the
+  matched ASA game ID. Each numeric xG field retains its own source ID,
+  source URL, collection timestamp and original field name.
+- A complete xG pair requires both home and away numeric values. A partial
+  pair is reported as partial and is never represented as complete.
+- Validation statuses distinguish score conflicts, unmatched ASA games,
+  missing xG linkage, missing xG values, partial xG and complete xG.
 - The raw source record is retained alongside every normalized match.
 - Official MLS linkage is retained as a separate corroborating source; a
-  missing official match does not invalidate an otherwise score-confirmed ASA
-  link, but remains visible.
+  missing official match does not invalidate an otherwise score-confirmed
+  ASA link, but remains visible.
 - Conflicts and missing values are reported. The registry does not invent,
   interpolate or silently replace data.
 
 ## Safety
 
 This script is offline. It does not import data into PostgreSQL, issue network
-requests, access credentials, or modify AlohaScan. It writes only a new
-artifact directory inside the Lambda project.
+requests, access credentials, or modify AlohaScan. It writes only a new,
+run-specific artifact directory inside the Lambda project.
