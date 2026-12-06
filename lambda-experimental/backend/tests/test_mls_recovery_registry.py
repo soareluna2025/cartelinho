@@ -38,14 +38,18 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
                     "match_confidence": 1.0,
                     "orientation": "home_away",
                     "score_match": True,
-                    "record": {"game_id": "asa-123", "home_score": 2, "away_score": 1},
+                    "record": {"game_id": "asa-123", "home_score": 2, "away_score": 1, "home_team_id": "asa-home", "away_team_id": "asa-away"},
                 },
                 "asa_xgoals": {
                     "status": "matched_by_game_id",
                     "record": {
                         "game_id": "asa-123",
-                        "home_xgoals": 1.7,
-                        "away_xgoals": 0.8,
+                        "home_goals": 2,
+                        "away_goals": 1,
+                        "home_team_id": "asa-home",
+                        "away_team_id": "asa-away",
+                        "home_team_xgoals": 1.7,
+                        "away_team_xgoals": 0.8,
                     },
                 },
                 "mls_official": {
@@ -67,7 +71,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
         field = record["fields"]["home_xg"]
         self.assertEqual(field["value"], 1.7)
         self.assertEqual(field["source_id"], "asa-123")
-        self.assertEqual(field["raw_field"], "home_xgoals")
+        self.assertEqual(field["raw_field"], "home_team_xgoals")
         self.assertEqual(field["source_url"], "https://asa.test/xgoals")
         self.assertEqual(field["collected_at"], "2026-12-06T15:00:01Z")
         self.assertEqual(record["validation"]["status"], "ASA_SCORE_CONFIRMED_XG_COMPLETE")
@@ -101,7 +105,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
         )
 
     def test_reports_partial_xg_without_claiming_complete_pair(self):
-        del self.artifact["matches"][0]["asa_xgoals"]["record"]["away_xgoals"]
+        del self.artifact["matches"][0]["asa_xgoals"]["record"]["away_team_xgoals"]
         result = build_registry(self.artifact)
         record = result["matches"][0]
         self.assertIn("home_xg", record["fields"])
@@ -113,9 +117,9 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
         self.artifact["matches"][0]["asa"]["orientation"] = "reversed"
         record = build_registry(self.artifact)["matches"][0]
         self.assertEqual(record["fields"]["home_xg"]["value"], 0.8)
-        self.assertEqual(record["fields"]["home_xg"]["raw_field"], "away_xgoals")
+        self.assertEqual(record["fields"]["home_xg"]["raw_field"], "away_team_xgoals")
         self.assertEqual(record["fields"]["away_xg"]["value"], 1.7)
-        self.assertEqual(record["fields"]["away_xg"]["raw_field"], "home_xgoals")
+        self.assertEqual(record["fields"]["away_xg"]["raw_field"], "home_team_xgoals")
         self.assertEqual(
             record["validation"]["status"],
             "ASA_SCORE_CONFIRMED_XG_COMPLETE",
@@ -132,7 +136,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
         )
 
     def test_rejects_negative_xg_value(self):
-        self.artifact["matches"][0]["asa_xgoals"]["record"]["home_xgoals"] = -0.2
+        self.artifact["matches"][0]["asa_xgoals"]["record"]["home_team_xgoals"] = -0.2
         record = build_registry(self.artifact)["matches"][0]
         self.assertNotIn("home_xg", record["fields"])
         self.assertIn("away_xg", record["fields"])
@@ -142,9 +146,30 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
         )
 
     def test_rejects_boolean_as_numeric_xg(self):
-        self.artifact["matches"][0]["asa_xgoals"]["record"]["home_xgoals"] = True
+        self.artifact["matches"][0]["asa_xgoals"]["record"]["home_team_xgoals"] = True
         record = build_registry(self.artifact)["matches"][0]
         self.assertNotIn("home_xg", record["fields"])
+
+    def test_rejects_xg_when_xg_record_score_differs_from_asa_game_score(self):
+        self.artifact["matches"][0]["asa_xgoals"]["record"]["away_goals"] = 0
+        record = build_registry(self.artifact)["matches"][0]
+        self.assertFalse(record["source_matches"]["asa_xgoals_score_match"])
+        self.assertNotIn("home_xg", record["fields"])
+        self.assertNotIn("away_xg", record["fields"])
+        self.assertEqual(
+            record["validation"]["status"],
+            "ASA_SCORE_CONFIRMED_XG_SCORE_MISMATCH",
+        )
+
+    def test_rejects_xg_when_team_identity_differs_from_asa_game(self):
+        self.artifact["matches"][0]["asa_xgoals"]["record"]["home_team_id"] = "wrong-team"
+        record = build_registry(self.artifact)["matches"][0]
+        self.assertFalse(record["source_matches"]["asa_xgoals_team_identity_match"])
+        self.assertNotIn("home_xg", record["fields"])
+        self.assertEqual(
+            record["validation"]["status"],
+            "ASA_SCORE_CONFIRMED_XG_TEAM_IDENTITY_MISMATCH",
+        )
 
     def test_flags_score_conflict(self):
         self.artifact["matches"][0]["asa"]["score_match"] = False
