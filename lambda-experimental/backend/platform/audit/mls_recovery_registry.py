@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,8 +28,6 @@ def _source_meta(artifact: dict[str, Any], key: str) -> dict[str, Any]:
     if isinstance(metadata, dict):
         return metadata
     if isinstance(metadata, list):
-        # The xG source has one request; official MLS metadata is a list of
-        # competition requests and is not used as field-level xG provenance.
         for item in metadata:
             if isinstance(item, dict):
                 return item
@@ -55,6 +54,15 @@ def _xg_field(record: dict[str, Any], side: str) -> tuple[str | None, Any]:
         f"{side}_xg", f"{side}_xgoals", f"{side}_xgoals_total",
         f"{side}_expected_goals", f"{side}_xg_total",
     ))
+
+
+def _valid_xg(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value >= 0
+    )
 
 
 def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str, Any]:
@@ -95,7 +103,7 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
     if xg_link_valid:
         for side in ("home", "away"):
             raw_field, value = _xg_field(xg_record, side)
-            if raw_field and isinstance(value, (int, float)) and not isinstance(value, bool):
+            if raw_field and _valid_xg(value):
                 fields[f"{side}_xg"] = _provenance(
                     "American Soccer Analysis /mls/games/xgoals",
                     xg_id, xg_meta, raw_field, value,
@@ -114,7 +122,7 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
         validation_status = "ASA_SCORE_CONFIRMED_XG_LINK_MISSING"
     elif xg_pair_available:
         validation_status = "ASA_SCORE_CONFIRMED_XG_COMPLETE"
-    elif fields.get("home_xg") or fields.get("away_xg"):
+    elif "home_xg" in fields or "away_xg" in fields:
         validation_status = "ASA_SCORE_CONFIRMED_XG_PARTIAL"
     else:
         validation_status = "ASA_SCORE_CONFIRMED_XG_VALUES_MISSING"
