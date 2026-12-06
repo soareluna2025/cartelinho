@@ -29,13 +29,13 @@ def test_engine_registry_contains_only_the_explicitly_selected_ecuador_engine():
 
 
 def test_engine_metadata_is_available():
-    response = client.get("/api/v1/engines/mls-usa")
+    response = client.get("/api/v1/engines/ecuador-ligapro")
     assert response.status_code == 200
     assert response.json()["data"]["display_name"] == "Ecuador LigaPro"
 
 
 def test_unstarted_engine_is_never_reported_as_live():
-    response = client.get("/api/v1/engines/mls-usa/status")
+    response = client.get("/api/v1/engines/ecuador-ligapro/status")
     assert response.status_code == 200
     status = response.json()["data"]
     assert status["status"] == "stopped"
