@@ -58,15 +58,10 @@ values remain null; they are never converted to zero.
 From `/opt/lambda-experimental`:
 
 ~~~bash
-PYTHONPATH=lambda-experimental .venv/bin/python -m pytest -q lambda-experimental/backend/tests
+PYTHONPATH=lambda-experimental:lambda-experimental/src .venv/bin/python -m pytest -q lambda-experimental/tests lambda-experimental/backend/tests
 ~~~
 
-The backend registry tests are offline and require no database credentials.
-The foundation package tests can also be run with:
-
-~~~bash
-PYTHONPATH=lambda-experimental/src .venv/bin/python -m pytest -q lambda-experimental/tests
-~~~
+Both foundation and backend registry suites are offline and require no database credentials. The backend recovery output is also checked against the shared canonical registry validator.
 
 A GitHub Actions workflow runs the backend registry tests when this project
 directory changes.
