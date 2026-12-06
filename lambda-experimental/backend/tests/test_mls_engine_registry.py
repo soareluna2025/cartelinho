@@ -76,7 +76,7 @@ def test_missing_reference_score_blocks_model_readiness():
     match = valid_match()
     match["score"] = {"home": None, "away": 1}
     result = audit_registry({"matches": [match]})
-    assert any(item["code"] == "REFERENCE_SCORE_INCOMPLETE" for item in result["issues"])
+    assert any(item["code"] == "REFERENCE_SCORE_INVALID" for item in result["issues"])
     assert result["ready_for_modeling"] is False
 
 
@@ -94,3 +94,12 @@ def test_registry_loader_rejects_missing_file(tmp_path):
 def test_registry_requires_matches_array():
     with pytest.raises(MLSRegistryError):
         audit_registry({"schema_version": "1.1.0"})
+
+
+
+def test_invalid_xg_value_blocks_model_readiness():
+    match = valid_match()
+    match["fields"]["home_xg"]["value"] = -0.2
+    result = audit_registry({"matches": [match]})
+    assert any(item["code"] == "XG_VALUE_INVALID" for item in result["issues"])
+    assert result["ready_for_modeling"] is False
