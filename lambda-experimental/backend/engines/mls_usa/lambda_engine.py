@@ -209,3 +209,99 @@ def run_chronological_engine(
         "lambda_rows": calculated,
         "metrics": metrics,
     }
+
+def select_candidate(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Select the strongest window on a chronological 20% holdout.
+
+    Each match Lambda is calculated only from earlier calendar dates. The
+    latest holdout is used to compare candidate errors, and at least ten
+    evaluated holdout matches are required before selecting a candidate.
+    """
+    source = [dict(row) for row in rows if _valid_match(dict(row))]
+    source.sort(key=lambda r: (str(r["match_date"]), str(r.get("fixture_id", ""))))
+    unique_days = sorted({str(row["match_date"])[:10] for row in source})
+    split_index = max(1, int(len(unique_days) * 0.8)) if unique_days else 0
+    validation_start = unique_days[split_index] if split_index < len(unique_days) else None
+
+    results = [run_chronological_engine(source, cfg) for cfg in CANDIDATE_CONFIGS]
+    candidate_results: list[dict[str, Any]] = []
+    eligible: list[dict[str, Any]] = []
+    for result in results:
+        validation_rows = [
+            row for row in result.get("lambda_rows", [])
+            if validation_start is not None
+            and str(row.get("match_date", ""))[:10] >= validation_start
+        ]
+        errors: list[float] = []
+        signed: list[float] = []
+        for row in validation_rows:
+            errors.extend((
+                abs(float(row["lambda_home"]) - float(row["score"]["home"])),
+                abs(float(row["lambda_away"]) - float(row["score"]["away"])),
+            ))
+            signed.extend((
+                float(row["lambda_home"]) - float(row["score"]["home"]),
+                float(row["lambda_away"]) - float(row["score"]["away"]),
+            ))
+        metrics = None
+        if len(validation_rows) >= 10:
+            metrics = {
+                "validation_matches": len(validation_rows),
+                "evaluated_sides": len(errors),
+                "mae_goals": round(_mean(errors), 5),
+                "mean_bias_goals": round(_mean(signed), 5),
+                "evaluation": "chronological_last_20_percent_holdout",
+            }
+        candidate = {
+            "formula_version": result["formula_version"],
+            "window": result.get("window"),
+            "prior_matches": result.get("prior_matches"),
+            "matches_loaded": result.get("matches_loaded"),
+            "matches_calculated": result.get("matches_calculated"),
+            "validation_matches": len(validation_rows),
+            "metrics": metrics,
+        }
+        candidate_results.append(candidate)
+        if metrics is not None:
+            eligible.append(candidate)
+
+    eligible.sort(key=lambda item: item["metrics"]["mae_goals"])
+    best = eligible[0] if eligible else None
+    return {
+        "engine_id": "mls-usa",
+        "learning_status": (
+            "chronological_holdout_selection_complete"
+            if best else "insufficient_validation_history"
+        ),
+        "promotion_status": (
+            "auto_selected_for_active_calculation"
+            if best else "no_candidate_selected_insufficient_validation"
+        ),
+        "selection_rule": "lowest_MAE_on_latest_20_percent_of_calendar_dates_minimum_10_matches",
+        "validation_start_date": validation_start,
+        "candidate_results": candidate_results,
+        "best_candidate": (
+            {
+                "formula_version": best["formula_version"],
+                "window": best["window"],
+                "prior_matches": best["prior_matches"],
+                "validation_matches": best["validation_matches"],
+                "metrics": best["metrics"],
+            } if best else None
+        ),
+        "note": (
+            "Candidate selection uses the latest chronological holdout. "
+            "This is internal historical validation, not an external "
+            "independent release test or a forecast."
+        ),
+    }
+
+
+def select_active_config(learning: dict[str, Any]) -> LambdaConfig:
+    """Return the automatically selected candidate, or the safe W20 fallback."""
+    selected = (learning.get("best_candidate") or {}).get("formula_version")
+    return next(
+        (config for config in CANDIDATE_CONFIGS if config.version == selected),
+        CANDIDATE_CONFIGS[1],
+    )
+
