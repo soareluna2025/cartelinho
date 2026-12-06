@@ -45,6 +45,7 @@ def _provenance(
         "source_id": str(source_id) if source_id is not None else None,
         "source_url": metadata.get("url"),
         "collected_at": metadata.get("collected_at"),
+        "timestamp_basis": metadata.get("timestamp_basis", "source_collection_timestamp"),
         "raw_field": raw_field,
         "validation_status": "source_value_present",
         "validation": "source_value_present",
@@ -90,6 +91,13 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
     asa_orientation = asa.get("orientation")
     xg_orientation_valid = asa_orientation in ("home_away", "reversed")
     xg_meta = _source_meta(artifact, "asa_game_xgoals")
+    postgres_meta = _source_meta(artifact, "postgres_targets")
+    if not postgres_meta.get("collected_at"):
+        postgres_meta = {
+            **postgres_meta,
+            "collected_at": artifact.get("generated_at"),
+            "timestamp_basis": "artifact_run_timestamp_proxy",
+        }
     fields: dict[str, dict[str, Any]] = {}
 
     for canonical, raw_field in (
@@ -100,7 +108,7 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
         if value is not None:
             fields[canonical] = _provenance(
                 "AlohaScan fixtures_history (read-only reference)",
-                fixture_id, {}, raw_field, value,
+                fixture_id, postgres_meta, raw_field, value,
             )
             fields[canonical]["validation_status"] = "reference_identity_score"
             fields[canonical]["validation"] = "reference_identity_score"
