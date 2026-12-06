@@ -10,7 +10,11 @@ Group=root
 WorkingDirectory=/opt/lambda-experimental/lambda-experimental
 EnvironmentFile=-/opt/lambda-experimental/.env
 Environment=PYTHONUNBUFFERED=1
+Environment=PGHOST=127.0.0.1
+Environment=PGPORT=5432
 Environment=PGPASSFILE=/opt/lambda-experimental/.pgpass
+Environment=LAMBDA_MLS_POSTGRES_LEAGUE_ID=253
+Environment=LAMBDA_MLS_DATA_DIR=/opt/lambda-experimental/lambda-experimental/data
 ExecStartPre=/usr/bin/install -d -m 0700 /opt/lambda-experimental/lambda-experimental/data/mls-usa/lambda
 ExecStart=/opt/lambda-experimental/.venv/bin/python -m backend.platform.jobs.daily_mls_learning
 UMask=0077
