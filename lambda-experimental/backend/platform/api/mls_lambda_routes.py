@@ -23,7 +23,9 @@ DEFAULT_LEAGUE_ID = 253
 
 
 def _data_dir() -> Path:
-    return Path(__file__).resolve().parents[3] / "data" / "mls-usa" / "lambda"
+    default_root = Path(__file__).resolve().parents[3] / "data"
+    root = Path(os.environ.get("LAMBDA_MLS_DATA_DIR", str(default_root))).expanduser()
+    return root / "mls-usa" / "lambda"
 
 
 def _configured_league_id() -> int:
@@ -98,6 +100,7 @@ def _persist_report(report: dict[str, Any]) -> None:
         except FileNotFoundError:
             pass
         raise
+
 
 @router.post("/run")
 def run_lambda_learning() -> dict[str, Any]:
