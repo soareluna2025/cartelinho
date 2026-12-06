@@ -81,6 +81,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
             "ASA_SCORE_CONFIRMED_XG_LINK_MISSING",
         )
         self.assertFalse(record["validation"]["xg_available"])
+        self.assertEqual(build_registry(self.artifact)["counts"]["xg_review_required"], 1)
 
     def test_rejects_xg_record_linked_to_different_game(self):
         self.artifact["matches"][0]["asa_xgoals"]["record"]["game_id"] = "asa-other"
