@@ -105,7 +105,13 @@ def calculate_match_lambda(
 def run_chronological_engine(
     rows: Iterable[dict[str, Any]], config: LambdaConfig
 ) -> dict[str, Any]:
-    """Run a leakage-safe chronological calculation over completed MLS matches."""
+    """Run a leakage-safe chronological calculation over completed MLS matches.
+
+    Matches sharing a calendar date are evaluated against the same prior-day
+    history. Their scores enter team and league histories only after the whole
+    date batch is calculated, because kickoff ordering is not guaranteed by
+    the historical source.
+    """
     matches = [dict(row) for row in rows if _valid_match(dict(row))]
     matches.sort(key=lambda r: (str(r["match_date"]), str(r.get("fixture_id", ""))))
     if len(matches) < 2:
@@ -128,41 +134,51 @@ def run_chronological_engine(
     latest_league_home_avg: float | None = None
     latest_league_away_avg: float | None = None
 
+    date_batches: list[list[dict[str, Any]]] = []
     for row in matches:
-        # Use only the league baseline available before this match.
-        # Wait for 30 earlier MLS observations; do not inject a guessed rate.
+        match_day = str(row["match_date"])[:10]
+        if not date_batches or str(date_batches[-1][0]["match_date"])[:10] != match_day:
+            date_batches.append([row])
+        else:
+            date_batches[-1].append(row)
+
+    for batch in date_batches:
+        # All matches on a calendar date use data available before that date.
         if prior_match_count >= 30:
             league_home_avg = prior_home_goals / prior_match_count
             league_away_avg = prior_away_goals / prior_match_count
             latest_league_home_avg = league_home_avg
             latest_league_away_avg = league_away_avg
-            result = calculate_match_lambda(
-                row, history, league_home_avg, league_away_avg, config
-            )
-            min_history = min(result["sample"].values())
-            if min_history >= 3:
-                calculated.append(result)
-                abs_errors.extend((
-                    abs(result["lambda_home"] - row["home_goals"]),
-                    abs(result["lambda_away"] - row["away_goals"]),
-                ))
-                signed_errors.extend((
-                    result["lambda_home"] - row["home_goals"],
-                    result["lambda_away"] - row["away_goals"],
-                ))
-            else:
-                warmup_excluded += 1
+            for row in batch:
+                result = calculate_match_lambda(
+                    row, history, league_home_avg, league_away_avg, config
+                )
+                if min(result["sample"].values()) >= 3:
+                    calculated.append(result)
+                    abs_errors.extend((
+                        abs(result["lambda_home"] - row["home_goals"]),
+                        abs(result["lambda_away"] - row["away_goals"]),
+                    ))
+                    signed_errors.extend((
+                        result["lambda_home"] - row["home_goals"],
+                        result["lambda_away"] - row["away_goals"],
+                    ))
+                else:
+                    warmup_excluded += 1
         else:
-            warmup_excluded += 1
+            warmup_excluded += len(batch)
 
-        home, away = str(row["home_team"]), str(row["away_team"])
-        history[(home, "home_scored")].append(float(row["home_goals"]))
-        history[(home, "home_conceded")].append(float(row["away_goals"]))
-        history[(away, "away_scored")].append(float(row["away_goals"]))
-        history[(away, "away_conceded")].append(float(row["home_goals"]))
-        prior_home_goals += float(row["home_goals"])
-        prior_away_goals += float(row["away_goals"])
-        prior_match_count += 1
+        # Only after calculating the full date batch may its scores update history.
+        for row in batch:
+            home, away = str(row["home_team"]), str(row["away_team"])
+            history[(home, "home_scored")].append(float(row["home_goals"]))
+            history[(home, "home_conceded")].append(float(row["away_goals"]))
+            history[(away, "away_scored")].append(float(row["away_goals"]))
+            history[(away, "away_conceded")].append(float(row["home_goals"]))
+            prior_home_goals += float(row["home_goals"])
+            prior_away_goals += float(row["away_goals"])
+            prior_match_count += 1
+
     metrics = None
     if abs_errors:
         metrics = {
@@ -192,41 +208,4 @@ def run_chronological_engine(
         "latest_historical_lambda": latest,
         "lambda_rows": calculated,
         "metrics": metrics,
-    }
-
-
-def select_candidate(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    """Compare fixed candidate windows; selection is diagnostic, not auto-promotion."""
-    source = [dict(row) for row in rows]
-    results = [run_chronological_engine(source, cfg) for cfg in CANDIDATE_CONFIGS]
-    eligible = [r for r in results if r.get("metrics")]
-    eligible.sort(key=lambda r: r["metrics"]["mae_goals"])
-    return {
-        "engine_id": "mls-usa",
-        "learning_status": "candidate_comparison_complete" if eligible else "insufficient_data",
-        "promotion_status": "not_promoted",
-        "selection_rule": "lowest_chronological_diagnostic_mae",
-        "candidate_results": [
-            {
-                "formula_version": r["formula_version"],
-                "window": r["window"],
-                "prior_matches": r["prior_matches"],
-                "matches_loaded": r["matches_loaded"],
-                "matches_calculated": r["matches_calculated"],
-                "metrics": r["metrics"],
-            }
-            for r in results
-        ],
-        "best_candidate": (
-            {
-                "formula_version": eligible[0]["formula_version"],
-                "window": eligible[0]["window"],
-                "prior_matches": eligible[0]["prior_matches"],
-                "metrics": eligible[0]["metrics"],
-            } if eligible else None
-        ),
-        "note": (
-            "This is an experimental diagnostic on historical MLS data. "
-            "It is not a forecast, betting output, or independent release validation."
-        ),
     }
