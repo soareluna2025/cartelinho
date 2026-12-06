@@ -113,3 +113,10 @@ def test_lambda_api_does_not_label_in_sample_mae_as_holdout_validation(monkeypat
     assert response.json()["metrics"] is None
     assert captured["active_diagnostic"]["metrics"]["evaluation"] == "in_sample_diagnostic"
     assert captured["learning"]["best_candidate"] is None
+
+
+def test_lambda_data_directory_honors_shared_data_root_environment(monkeypatch, tmp_path):
+    from backend.platform.api.mls_lambda_routes import _data_dir
+
+    monkeypatch.setenv("LAMBDA_MLS_DATA_DIR", str(tmp_path))
+    assert _data_dir() == tmp_path / "mls-usa" / "lambda"
