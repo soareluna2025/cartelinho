@@ -2,7 +2,7 @@
 
 **Design source:** Figma frame `5:54`, “Lambda Dashboard — iPhone”  
 **API contract:** `API_CONTRACT.md`  
-**Status:** mapping draft; no live backend connection exists yet.
+**Status:** Ecuador is the first selected engine. Initial registry/metadata/status API routes are implemented; match analytics and live dashboard connection remain pending.
 
 This document binds the current mobile dashboard widgets to the shared API. The same field conventions will be reused by future league dashboards.
 
@@ -10,14 +10,14 @@ This document binds the current mobile dashboard widgets to the shared API. The 
 
 | Figma widget | API endpoint | Fields / behavior |
 |---|---|---|
-| Header league label | `GET /engines/ecuador-ligapro` | `display_name`, `league_id` |
-| DEMO / LIVE indicator | `GET /engines/ecuador-ligapro/status` | Display LIVE only when the engine is running and data freshness is within the agreed threshold; otherwise show degraded, stopped, stale or demo state |
-| Matches KPI | `GET /engines/ecuador-ligapro/overview` | `metrics.matches_tracked.value` |
+| Header league label | `GET /api/v1/engines/ecuador-ligapro` | `display_name`, `league_id` |
+| DEMO / LIVE indicator | `GET /api/v1/engines/ecuador-ligapro/status` | Display LIVE only when the engine is running and data freshness is within the agreed threshold; otherwise show degraded, stopped, stale or demo state |
+| Matches KPI | `GET /api/v1/engines/ecuador-ligapro/overview` | `metrics.matches_tracked.value` |
 | Lambda KPI | `GET /engines/ecuador-ligapro/overview` | `metrics.lambda_average.value`, with sample size and as-of time |
 | Model status card | `GET /engines/ecuador-ligapro/status` | `status`, `last_updated_at`, `data_source_status`, `last_error` |
-| Lambda trend chart | `GET /engines/ecuador-ligapro/trend` | Ordered time-series observations, explicit interval and window |
-| Matches list | `GET /engines/ecuador-ligapro/matches` | Match identity, kickoff, teams, score, Lambda values and analysis status |
-| Activity feed | `GET /engines/ecuador-ligapro/activity` | Recent timestamped engine activity |
+| Lambda trend chart | `GET /api/v1/engines/ecuador-ligapro/trend` | Ordered time-series observations, explicit interval and window |
+| Matches list | `GET /api/v1/engines/ecuador-ligapro/matches` | Match identity, kickoff, teams, score, Lambda values and analysis status |
+| Activity feed | `GET /api/v1/engines/ecuador-ligapro/activity` | Recent timestamped engine activity |
 | Bottom navigation | Frontend routes | Overview, Matches, Model and History are frontend navigation states; no database access from the client |
 
 ## Required UI states
@@ -38,6 +38,10 @@ Every data-driven widget must support:
 - Match kickoff and activity timestamps are formatted from ISO 8601 UTC using the user's selected display timezone.
 - Accuracy must remain hidden or explicitly “not validated” until a documented validation method, sample and evaluation window exist.
 - The demo values currently visible in Figma (including the KPI counts, Lambda values, chart bars and sample fixtures) are placeholders, not observed results.
+
+## Implemented API foundation
+
+The current FastAPI application implements `GET /health`, `GET /api/v1/engines`, `GET /api/v1/engines/ecuador-ligapro` and `GET /api/v1/engines/ecuador-ligapro/status`. The engine is reported as stopped and its data source as unknown until real Ecuador data ingestion and model execution are implemented. The remaining widget endpoints below are planned, not live.
 
 ## Backend acceptance checklist
 
