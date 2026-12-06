@@ -101,6 +101,28 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
         self.assertFalse(record["validation"]["xg_available"])
         self.assertEqual(result["counts"]["asa_xg_partial"], 1)
 
+    def test_swaps_xg_sides_when_asa_home_away_orientation_is_reversed(self):
+        self.artifact["matches"][0]["asa"]["orientation"] = "reversed"
+        record = build_registry(self.artifact)["records"][0]
+        self.assertEqual(record["fields"]["home_xg"]["value"], 0.8)
+        self.assertEqual(record["fields"]["home_xg"]["raw_field"], "away_xgoals")
+        self.assertEqual(record["fields"]["away_xg"]["value"], 1.7)
+        self.assertEqual(record["fields"]["away_xg"]["raw_field"], "home_xgoals")
+        self.assertEqual(
+            record["validation"]["status"],
+            "ASA_SCORE_CONFIRMED_XG_COMPLETE",
+        )
+
+    def test_does_not_promote_xg_when_asa_orientation_is_unknown(self):
+        self.artifact["matches"][0]["asa"]["orientation"] = None
+        record = build_registry(self.artifact)["records"][0]
+        self.assertNotIn("home_xg", record["fields"])
+        self.assertNotIn("away_xg", record["fields"])
+        self.assertEqual(
+            record["validation"]["status"],
+            "ASA_SCORE_CONFIRMED_XG_ORIENTATION_UNRESOLVED",
+        )
+
     def test_rejects_negative_xg_value(self):
         self.artifact["matches"][0]["asa_xgoals"]["record"]["home_xgoals"] = -0.2
         record = build_registry(self.artifact)["records"][0]
