@@ -1,10 +1,20 @@
 # Lambda Experimental
 
-Separate research and modelling workspace inside Cartelinho. The first
-selected league engine is Ecuador LigaPro (`ecuador-ligapro`), followed by its
-LIVE dashboard and then Italy Serie A (`italy-serie-a`). The existing MLS
-recovery/audit artifacts are a separate research track and do not change the
-user-approved Ecuador-first implementation order.
+Standalone multi-league football analysis platform inside Cartelinho. The
+shared platform foundation is built once and remains stable. The first
+independent competition engine is Major League Soccer (MLS), identified as
+`mls-usa`. After MLS has passed data, model, backtest and dashboard validation,
+the next explicitly selected competition receives its own isolated engine.
+The long-term capacity target is up to 200 independent competitions.
+
+## Delivery sequence
+
+1. Complete and validate the MLS engine end to end.
+2. Freeze the shared interfaces unless a demonstrated technical defect requires
+   a documented, tested change.
+3. Add each subsequent competition as an independent engine using the stable
+   platform contracts. Never change the first-engine order by rewriting the
+   platform foundation.
 
 ## Safety boundary
 
@@ -14,55 +24,39 @@ user-approved Ecuador-first implementation order.
   dedicated `cartelinho_reader` role.
 - No INSERT, UPDATE, DELETE, DDL, migrations, triggers or database-side
   functions.
-- External recovery data is retained as source evidence with provenance; it
-  is not imported into AlohaScan.
+- External recovery data is retained as source evidence; it is not imported
+  into or written back to AlohaScan.
 - No deployment, public exposure, service start, firewall or reverse-proxy
   changes without separate approval.
 - Never commit credentials, tokens, private connection strings or raw secrets.
+- API-Football direct collection is permitted only for MLS under the separately
+  approved exception. Verify current subscription, credential and quota before
+  any live request. Until then, use archived evidence and offline fixtures only.
 
-## Initial target
+## MLS data and model status
 
-Implement the shared platform/API foundation, a SELECT-only PostgreSQL adapter,
-then the independent Ecuador LigaPro engine and its LIVE dashboard. Italy
-Serie A is the second selected engine. Each league keeps its own source
-adapters, data-quality rules, parameters and model validation.
+The repository contains an offline MLS external-recovery normalizer. It
+preserves source provenance and validates fixture identity, score agreement,
+ASA game/xG linkage, home/away orientation, numeric xG values and duplicate
+fixture identities. This recovery pipeline is not itself a predictive model.
 
-MLS recovery artifacts are retained as a separate, isolated research/audit
-track. They are not the first selected engine and are not connected to the
-Ecuador serving API or dashboard.
+The API registry now selects MLS first, but the serving engine remains stopped
+and its data source status remains unknown until actual source coverage,
+historical scope, feature availability and reproducible model validation have
+been established. No live metrics or prediction quality are claimed.
 
-## Current MLS recovery implementation
+## Engine isolation
 
-The archived external-recovery artifact is converted offline into a
-normalized registry. The normalizer does not connect to PostgreSQL or call
-external APIs.
-
-It validates independently:
-
-1. ASA game ID linkage to the ASA xG record.
-2. ASA final-score agreement with the read-only fixture-history reference.
-3. Home/away orientation, including reversed ASA source orientation.
-4. Numeric xG values (non-negative, finite numbers only; booleans rejected).
-5. Complete versus partial xG pairs.
-6. Unique target fixture IDs.
-
-Every accepted xG field retains its source ID, source URL, collection
-timestamp, raw field name and team-orientation mapping. Missing or conflicting
-values remain explicit. Official MLS linkage is retained as a separate
-corroborating source.
-
-See [MLS external recovery](docs/MLS_EXTERNAL_RECOVERY.md).
-
-## Data contract
-
-Every normalized match has a stable fixture identity, competition/season,
-UTC kickoff, teams, reference final score when known, and field-level
-provenance. Conflicts are retained rather than silently overwritten. Missing
-values remain null; they are never converted to zero.
+Every competition owns its source adapters, identity mapping, data-quality
+rules, feature preparation, model parameters, Lambda calculations, validation,
+backtesting and outputs. The shared platform supplies stable contracts,
+registry, read-only data access, orchestration, monitoring and dashboard
+delivery. Models and fitted parameters are not pooled across competitions by
+default.
 
 ## Development and tests
 
-Install dependencies inside the isolated project environment:
+Install dependencies only inside the isolated project environment:
 
 ~~~bash
 .venv/bin/python -m pip install -r requirements-dev.txt
@@ -74,18 +68,7 @@ Run the complete offline test suite from `/opt/lambda-experimental`:
 PYTHONPATH=lambda-experimental:lambda-experimental/src .venv/bin/python -m pytest -q lambda-experimental/tests lambda-experimental/backend/tests
 ~~~
 
-Start the API manually only when deployment/startup is separately approved:
-
-~~~bash
-PYTHONPATH=lambda-experimental:lambda-experimental/src .venv/bin/python -m uvicorn backend.platform.api.app:app --host 127.0.0.1 --port 8010
-~~~
-
-The FastAPI entrypoint provides process health, the Ecuador LigaPro engine
-registry, engine metadata and an honest stopped/unknown status until the real
-Ecuador source adapter and model are implemented. It does not fabricate live
-metrics. The versioned API envelope includes API version, generation timestamp
-and request ID. The separate MLS audit code is not mounted in the Ecuador
-serving API. The service is not started or publicly exposed by this change.
-
-GitHub Actions installs the declared backend/test dependencies and runs all
-foundation, API, recovery and read-only PostgreSQL audit tests offline.
+The FastAPI entrypoint provides process health, the selected MLS engine
+registry, metadata and an honest stopped/unknown status. It opens no database
+connection at import or startup. The API is not started or publicly exposed by
+this change.
