@@ -28,7 +28,7 @@ def test_engine_registry_contains_only_the_first_selected_mls_engine():
     assert engine["selected"] is True
     assert engine["product_type"] == "lambda_learning_engine"
     assert engine["implementation_status"] == "lambda_engine_and_dashboard_implemented"
-    assert engine["learning_status"] == "manual_chronological_run_available"
+    assert engine["learning_status"] == "daily_job_code_ready_timer_not_installed"
     assert engine["prediction_features"] is False
     assert engine["betting_features"] is False
 
@@ -43,7 +43,8 @@ def test_engine_status_reports_persisted_state_without_claiming_a_database_conne
     response = client.get("/api/v1/engines/mls-usa/status")
     assert response.status_code == 200
     status = response.json()["data"]
-    assert status["status"] == "running"
+    assert status["status"] == "available"
+    assert status["scheduled_automation"] == "configured_in_repository_not_installed"
     assert status["learning_status"] in (
         "ready_to_run",
         "candidate_comparison_complete",
