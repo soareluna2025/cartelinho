@@ -63,5 +63,11 @@ PYTHONPATH=lambda-experimental:lambda-experimental/src .venv/bin/python -m pytes
 
 Both foundation and backend registry suites are offline and require no database credentials. The backend recovery output is also checked against the shared canonical registry validator.
 
-A GitHub Actions workflow runs the backend registry tests when this project
-directory changes.
+The read-only MLS audit router is implemented under `backend/platform/api/`.
+It opens no database connection at import/startup; the audit runs only after an
+explicit POST request. The router is not mounted into a running application,
+and no service has been started or exposed.
+
+The offline suite now includes the shared registry, recovery normalizer and
+read-only PostgreSQL audit tests. GitHub Actions runs all foundation and
+backend tests when this project directory changes.
