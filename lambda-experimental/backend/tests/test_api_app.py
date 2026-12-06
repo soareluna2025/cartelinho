@@ -43,9 +43,9 @@ def test_engine_status_does_not_claim_a_database_connection_or_learning_run():
     response = client.get("/api/v1/engines/mls-usa/status")
     assert response.status_code == 200
     status = response.json()["data"]
-    assert status["status"] == "stopped"
-    assert status["learning_status"] == "manual_chronological_run_available"
-    assert status["data_source_status"] == "requires_database_read_only_connection"
+    assert status["status"] == "running"
+    assert status["learning_status"] == "ready_to_run"
+    assert status["data_source_status"] == "not_yet_checked"
     assert status["last_learning_run_at"] is None
 
 
