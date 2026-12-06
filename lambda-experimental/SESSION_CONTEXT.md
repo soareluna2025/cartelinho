@@ -411,3 +411,12 @@ Utilizatorul a aprobat explicit o excepție limitată de la regula anterioară f
 - Integrează auditul ca acțiune explicită în API-ul FastAPI, cu păstrarea unui singur raport local.
 - Înainte de rularea pe date reale, verifică în Termius branch-ul și fișierele locale; utilizatorul execută comenzile, fiecare pe o singură linie.
 - După integrare și verificarea locală, conectează butonul dashboard. Nu porni serviciul și nu expune API-ul fără aprobare separată.
+
+
+### Offline tests added
+- Added `lambda-experimental/backend/tests/test_mls_postgres_audit.py`.
+- Tests use a fake PostgreSQL connection/cursor and the Python standard library; they do not connect to a database or network.
+- Covers a complete inventory, missing/incomplete statistics and xG reporting, read-only verification and rollback after failure.
+- Commit test file: `317dc8569a1b050d83912b2bcba484f3eb771b84`.
+- Commit test harness correction: `6136039bc49368586c774575a4c47011c8226182`.
+- These tests are authored but have not yet been executed in the Vultr virtual environment. Do not describe them as passing until run.
