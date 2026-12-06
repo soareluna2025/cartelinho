@@ -91,3 +91,10 @@ def test_matches_on_same_calendar_day_cannot_leak_scores_into_each_other():
     assert changed_match["lambda_home"] == baseline_match["lambda_home"]
     assert changed_match["lambda_away"] == baseline_match["lambda_away"]
 
+def test_candidate_selection_falls_back_when_holdout_is_too_small():
+    learning = select_candidate(make_rows(20))
+    assert learning["learning_status"] == "insufficient_validation_history"
+    assert learning["best_candidate"] is None
+    assert learning["promotion_status"] == "no_candidate_selected_insufficient_validation"
+    assert select_active_config(learning).window == 20
+
