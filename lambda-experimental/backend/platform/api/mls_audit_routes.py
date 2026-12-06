@@ -80,7 +80,6 @@ def run_mls_audit() -> dict[str, Any]:
     """Run one read-only audit only after an explicit dashboard/API request."""
     connection = None
     try:
-        connection = _connect_read_only()
         raw_league_id = os.environ.get("LAMBDA_MLS_POSTGRES_LEAGUE_ID")
         if not raw_league_id:
             raise RuntimeError(
@@ -97,6 +96,7 @@ def run_mls_audit() -> dict[str, Any]:
             raise RuntimeError(
                 "LAMBDA_MLS_POSTGRES_LEAGUE_ID must be a positive integer"
             )
+        connection = _connect_read_only()
         report = run_mls_postgres_audit(
             connection,
             MLSAuditConfig(
