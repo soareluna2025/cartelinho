@@ -20,7 +20,7 @@ def test_connect_enables_and_verifies_read_only():
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.fetchone.return_value = ("on",)
-    with patch("backend.platform.db.read_only.psycopg2.connect", return_value=connection) as connect:
+    with patch("backend.platform.db.read_only.psycopg2.connect", return_value=connection, create=True) as connect:
         assert connect_read_only("postgresql://reader@example/db") is connection
     connect.assert_called_once_with(
         "postgresql://reader@example/db",
@@ -34,7 +34,7 @@ def test_connect_closes_if_read_only_not_verified():
     connection = MagicMock()
     connection.closed = False
     connection.cursor.return_value.__enter__.return_value.fetchone.return_value = ("off",)
-    with patch("backend.platform.db.read_only.psycopg2.connect", return_value=connection):
+    with patch("backend.platform.db.read_only.psycopg2.connect", return_value=connection, create=True):
         with pytest.raises(ReadOnlyDatabaseError, match="did not enter"):
             connect_read_only("postgresql://reader@example/db")
     connection.close.assert_called_once()
