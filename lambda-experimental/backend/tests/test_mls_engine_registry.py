@@ -105,3 +105,12 @@ def test_invalid_xg_value_blocks_model_readiness():
     result = audit_registry({"matches": [match]})
     assert any(item["code"] == "XG_VALUE_INVALID" for item in result["issues"])
     assert result["ready_for_modeling"] is False
+
+
+
+def test_incomplete_match_identity_blocks_model_readiness():
+    match = valid_match()
+    match["home_team"] = None
+    result = audit_registry({"matches": [match]})
+    assert any(item["code"] == "MATCH_IDENTITY_INCOMPLETE" for item in result["issues"])
+    assert result["ready_for_modeling"] is False
