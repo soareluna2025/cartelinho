@@ -1,10 +1,6 @@
 name: Lambda Experimental tests
 
 on:
-  push:
-    paths:
-      - "lambda-experimental/**"
-      - ".github/workflows/lambda-experimental-tests.yml"
   pull_request:
     paths:
       - "lambda-experimental/**"
