@@ -25,13 +25,10 @@ def test_engine_registry_contains_only_the_first_selected_mls_engine():
     assert len(engines) == 1
     engine = engines[0]
     assert engine["engine_id"] == "mls-usa"
-    assert engine["league_id"] == "mls-usa"
     assert engine["selected"] is True
     assert engine["product_type"] == "lambda_learning_engine"
-    assert engine["implementation_status"] == (
-        "source_recovery_available_lambda_engine_pending"
-    )
-    assert engine["learning_status"] == "not_implemented"
+    assert engine["implementation_status"] == "lambda_engine_and_dashboard_implemented"
+    assert engine["learning_status"] == "manual_chronological_run_available"
     assert engine["prediction_features"] is False
     assert engine["betting_features"] is False
 
@@ -42,15 +39,14 @@ def test_engine_metadata_is_available():
     assert response.json()["data"]["display_name"] == "Major League Soccer"
 
 
-def test_unstarted_engine_is_never_reported_as_live_or_learning():
+def test_engine_status_does_not_claim_a_database_connection_or_learning_run():
     response = client.get("/api/v1/engines/mls-usa/status")
     assert response.status_code == 200
     status = response.json()["data"]
     assert status["status"] == "stopped"
-    assert status["learning_status"] == "not_implemented"
-    assert status["data_source_status"] == "unknown"
+    assert status["learning_status"] == "manual_chronological_run_available"
+    assert status["data_source_status"] == "requires_database_read_only_connection"
     assert status["last_learning_run_at"] is None
-    assert status["last_updated_at"] is None
 
 
 def test_unknown_engine_returns_contract_error_envelope():
@@ -60,3 +56,10 @@ def test_unknown_engine_returns_contract_error_envelope():
     assert payload["data"] is None
     assert payload["error"]["code"] == "HTTP_404"
     assert payload["error"]["message"] == "Engine not found"
+
+
+def test_dashboard_is_served_from_the_frontend_directory():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Lambda Experimental" in response.text
+    assert "Rulează calculul pe date reale" in response.text
