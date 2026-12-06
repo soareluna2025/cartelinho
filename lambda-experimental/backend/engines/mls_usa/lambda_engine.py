@@ -80,15 +80,17 @@ def calculate_match_lambda(
     lambda_away = league_away_avg * (away_attack / max(league_away_avg, 1e-9)) * (
         home_defence / max(league_away_avg, 1e-9)
     )
+    rounded_home = round(lambda_home, 4)
+    rounded_away = round(lambda_away, 4)
     return {
         "fixture_id": row.get("fixture_id"),
         "match_date": row.get("match_date"),
         "home_team": home,
         "away_team": away,
         "score": {"home": row["home_goals"], "away": row["away_goals"]},
-        "lambda_home": round(lambda_home, 4),
-        "lambda_away": round(lambda_away, 4),
-        "lambda_total": round(lambda_home + lambda_away, 4),
+        "lambda_home": rounded_home,
+        "lambda_away": rounded_away,
+        "lambda_total": round(rounded_home + rounded_away, 4),
         "sample": {
             "home_attack_matches": home_n,
             "home_defence_matches": home_d_n,
