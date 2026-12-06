@@ -67,3 +67,23 @@ def test_short_history_returns_no_invented_league_baseline():
     assert result["status"] == "insufficient_history"
     assert result["league_baseline"] is None
     assert result["latest_historical_lambda"] is None
+
+def test_matches_on_same_calendar_day_cannot_leak_scores_into_each_other():
+    rows = make_rows(80)
+    rows[50]["match_date"] = rows[51]["match_date"]
+    baseline = run_chronological_engine(rows, LambdaConfig(window=20))
+    changed = [dict(row) for row in rows]
+    changed[50]["home_goals"] = 9
+    changed[50]["away_goals"] = 7
+    recalculated = run_chronological_engine(changed, LambdaConfig(window=20))
+    baseline_match = next(
+        item for item in baseline["lambda_rows"]
+        if item["fixture_id"] == rows[51]["fixture_id"]
+    )
+    changed_match = next(
+        item for item in recalculated["lambda_rows"]
+        if item["fixture_id"] == rows[51]["fixture_id"]
+    )
+    assert changed_match["lambda_home"] == baseline_match["lambda_home"]
+    assert changed_match["lambda_away"] == baseline_match["lambda_away"]
+
