@@ -39,6 +39,20 @@ def run_mls_postgres_audit(
     connection: psycopg2.extensions.connection,
     config: MLSAuditConfig = MLSAuditConfig(),
 ) -> dict[str, Any]:
+    """Run the audit and always close its read-only transaction with ROLLBACK."""
+    if connection.closed:
+        raise RuntimeError("PostgreSQL connection is closed")
+    try:
+        return _run_mls_postgres_audit_in_transaction(connection, config)
+    finally:
+        if not connection.closed:
+            connection.rollback()
+
+
+def _run_mls_postgres_audit_in_transaction(
+    connection: psycopg2.extensions.connection,
+    config: MLSAuditConfig = MLSAuditConfig(),
+) -> dict[str, Any]:
     """Run one MLS inventory and reconciliation pass in a read-only transaction.
 
     The function does not commit, write files, change schema, or mutate data.
@@ -130,18 +144,21 @@ def run_mls_postgres_audit(
 
         cursor.execute(
             """
-            SELECT COUNT(*) AS id_matched,
+            SELECT COUNT(*) FILTER (WHERE f.fixture_id IS NOT NULL AND h.fixture_id IS NOT NULL) AS id_matched,
                    COUNT(*) FILTER (
-                       WHERE f.home_team_name IS DISTINCT FROM h.home_team_name
-                          OR f.away_team_name IS DISTINCT FROM h.away_team_name
-                          OR f.match_date IS DISTINCT FROM h.match_date
+                       WHERE f.fixture_id IS NOT NULL AND h.fixture_id IS NOT NULL
+                         AND (f.home_team_name IS DISTINCT FROM h.home_team_name
+                           OR f.away_team_name IS DISTINCT FROM h.away_team_name
+                           OR f.match_date IS DISTINCT FROM h.match_date)
                    ) AS identity_field_mismatches,
                    COUNT(*) FILTER (
-                       WHERE f.home_goals IS DISTINCT FROM h.home_goals
-                          OR f.away_goals IS DISTINCT FROM h.away_goals
+                       WHERE f.fixture_id IS NOT NULL AND h.fixture_id IS NOT NULL
+                         AND (f.home_goals IS DISTINCT FROM h.home_goals
+                           OR f.away_goals IS DISTINCT FROM h.away_goals)
                    ) AS score_mismatches,
                    COUNT(*) FILTER (
-                       WHERE f.status_short IS DISTINCT FROM h.status_short
+                       WHERE f.fixture_id IS NOT NULL AND h.fixture_id IS NOT NULL
+                         AND f.status_short IS DISTINCT FROM h.status_short
                    ) AS status_mismatches,
                    COUNT(*) FILTER (WHERE f.fixture_id IS NULL) AS history_only,
                    COUNT(*) FILTER (WHERE h.fixture_id IS NULL) AS fixtures_only
