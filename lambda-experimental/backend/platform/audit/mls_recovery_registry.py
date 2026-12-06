@@ -85,6 +85,8 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
         and asa_id is not None
         and str(xg_id) == str(asa_id)
     )
+    asa_orientation = asa.get("orientation")
+    xg_orientation_valid = asa_orientation in ("home_away", "reversed")
     xg_meta = _source_meta(artifact, "asa_game_xgoals")
     fields: dict[str, dict[str, Any]] = {}
 
@@ -100,13 +102,21 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
             )
             fields[canonical]["validation"] = "reference_identity_score"
 
-    if xg_link_valid:
-        for side in ("home", "away"):
-            raw_field, value = _xg_field(xg_record, side)
+    if xg_link_valid and xg_orientation_valid:
+        source_sides = (
+            {"home": "home", "away": "away"}
+            if asa_orientation == "home_away"
+            else {"home": "away", "away": "home"}
+        )
+        for target_side, source_side in source_sides.items():
+            raw_field, value = _xg_field(xg_record, source_side)
             if raw_field and _valid_xg(value):
-                fields[f"{side}_xg"] = _provenance(
+                fields[f"{target_side}_xg"] = _provenance(
                     "American Soccer Analysis /mls/games/xgoals",
                     xg_id, xg_meta, raw_field, value,
+                )
+                fields[f"{target_side}_xg"]["team_orientation"] = (
+                    f"ASA {source_side} mapped to target {target_side}"
                 )
 
     asa_status = asa.get("status", "missing")
@@ -120,6 +130,8 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
         validation_status = "REVIEW_SCORE_MISMATCH"
     elif not xg_link_valid:
         validation_status = "ASA_SCORE_CONFIRMED_XG_LINK_MISSING"
+    elif not xg_orientation_valid:
+        validation_status = "ASA_SCORE_CONFIRMED_XG_ORIENTATION_UNRESOLVED"
     elif xg_pair_available:
         validation_status = "ASA_SCORE_CONFIRMED_XG_COMPLETE"
     elif "home_xg" in fields or "away_xg" in fields:
@@ -148,6 +160,8 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
             "asa_score_match": score_match if asa_status == "matched" else None,
             "asa_xgoals_status": xg_status,
             "asa_xgoals_link_valid": xg_link_valid,
+            "asa_orientation": asa_orientation,
+            "asa_xgoals_orientation_valid": xg_orientation_valid,
             "mls_official_match_id": str(official_id) if official_id is not None else None,
             "mls_official_status": official_status,
         },
@@ -199,6 +213,7 @@ def build_registry(artifact: dict[str, Any]) -> dict[str, Any]:
                 "ASA_SCORE_CONFIRMED_XG_PARTIAL",
                 "ASA_SCORE_CONFIRMED_XG_VALUES_MISSING",
                 "ASA_SCORE_CONFIRMED_XG_LINK_MISSING",
+                "ASA_SCORE_CONFIRMED_XG_ORIENTATION_UNRESOLVED",
             ) for r in records
         ),
     }
