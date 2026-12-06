@@ -1,6 +1,7 @@
 """FastAPI application for the isolated Lambda Experimental platform."""
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.platform.api.mls_audit_routes import router as mls_audit_router
-from backend.platform.api.mls_lambda_routes import router as mls_lambda_router
+from backend.platform.api.mls_lambda_routes import _data_dir, router as mls_lambda_router
 
 API_VERSION = "v1"
 FRONTEND_DIR = Path(__file__).resolve().parents[3] / "frontend"
@@ -86,13 +87,12 @@ def get_engine(engine_id: str) -> dict[str, Any]:
 def get_engine_status(engine_id: str) -> dict[str, Any]:
     if engine_id != ENGINE["engine_id"]:
         raise HTTPException(status_code=404, detail="Engine not found")
-    report_path = Path(__file__).resolve().parents[3] / "data" / "mls-usa" / "lambda" / "latest.json"
+    report_path = _data_dir() / "latest.json"
     last_run = None
     data_status = "not_yet_checked"
     learning_status = "ready_to_run"
     if report_path.is_file():
         try:
-            import json
             report = json.loads(report_path.read_text(encoding="utf-8"))
             last_run = report.get("generated_at")
             data_status = "verified_read_only_on_last_run"
@@ -113,6 +113,7 @@ def get_engine_status(engine_id: str) -> dict[str, Any]:
         "scheduled_automation": "configured_in_repository_not_installed",
         "implementation_status": ENGINE["implementation_status"],
     })
+
 
 app.include_router(mls_audit_router)
 app.include_router(mls_lambda_router)
