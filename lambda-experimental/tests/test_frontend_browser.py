@@ -1,4 +1,4 @@
-"""Real Chromium interaction test for every dashboard navigation button."""
+"""Chromium interaction test for every MLS navigation button."""
 import json
 
 from fastapi.testclient import TestClient
@@ -14,26 +14,28 @@ def test_all_dashboard_buttons_work_in_real_browser():
     fixtures = {
         "/api/v1/mls/overview": {
             "data": {"lambda_total": "—", "sections": [
-                {"id": "west"}, {"id": "east"}, {"id": "cup"}
-            ]}
+                {"id": "west"}, {"id": "east"}
+            ]},
+            "database": "connected_read_only",
         },
         "/api/v1/mls/standings/west": {
-            "data": [{"id": 101, "name": "West Test FC", "position": 1}]
+            "data": [{"id": 101, "name": "West Test FC", "position": 1}],
+            "database": "connected_read_only",
         },
-        "/api/v1/mls/standings/east": {"data": []},
-        "/api/v1/mls/cup": {
-            "data": {"west": [], "final": None, "east": []}
+        "/api/v1/mls/standings/east": {
+            "data": [{"id": 201, "name": "East Test FC", "position": 1}],
+            "database": "connected_read_only",
         },
         "/api/v1/mls/teams/101": {
             "data": {
                 "team_id": 101, "name": "West Test FC", "lambda": "—",
                 "lambda_total": "—",
                 "last_five": [{
-                    "date": "2026-12-01T00:00:00+00:00",
-                    "opponent": "Opponent FC", "venue": "Acasă",
-                    "score": "2 : 1", "lambda": "—"
+                    "date": "01.12.2026", "opponent": "Opponent FC",
+                    "venue": "Acasă", "score": "2 : 1", "lambda": "—"
                 }]
-            }
+            },
+            "database": "connected_read_only",
         },
     }
 
@@ -46,17 +48,22 @@ def test_all_dashboard_buttons_work_in_real_browser():
         def api_stub(route):
             path = route.request.url.split("lambda.test", 1)[-1]
             payload = fixtures.get(path, {"data": {}})
-            route.fulfill(status=200, content_type="application/json",
-                          body=json.dumps(payload, ensure_ascii=False))
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(payload, ensure_ascii=False),
+            )
 
         page.route("http://lambda.test/api/v1/**", api_stub)
         page.set_content(html, wait_until="domcontentloaded")
 
-        # Splash -> leagues -> MLS.
+        # Splash -> league list -> MLS.
         page.get_by_role("button", name="Intră în Lambda").click()
         expect(page.locator("#home")).to_be_visible()
+        expect(page.locator("#home button.card")).to_have_count(1)
         page.get_by_role("button", name="Major League Soccer (MLS)").click()
         expect(page.locator("#mls")).to_be_visible()
+        expect(page.locator("#mls button.card")).to_have_count(2)
 
         # West -> team detail -> conference -> MLS.
         page.locator("#mls button.card").nth(0).click()
@@ -64,27 +71,21 @@ def test_all_dashboard_buttons_work_in_real_browser():
         page.get_by_role("button", name="West Test FC").click()
         expect(page.locator("#team")).to_be_visible()
         expect(page.get_by_text("Opponent FC")).to_be_visible()
+        expect(page.get_by_text("01.12.2026")).to_be_visible()
         expect(page.get_by_text("2 : 1")).to_be_visible()
         page.locator("#team .back").click()
         expect(page.locator("#conference")).to_be_visible()
         page.locator("#conference .back").click()
         expect(page.locator("#mls")).to_be_visible()
 
-        # East route and its back button.
+        # East -> its team card -> back.
         page.locator("#mls button.card").nth(1).click()
         expect(page.locator("#conferenceTitle")).to_have_text("MLS Est")
+        expect(page.get_by_role("button", name="East Test FC")).to_be_visible()
         page.locator("#conference .back").click()
         expect(page.locator("#mls")).to_be_visible()
 
-        # MLS Cup button must call loadCup and display the Cup screen.
-        page.locator("#mls button.card").nth(2).click()
-        expect(page.locator("#cup")).to_be_visible()
-        expect(page.get_by_role("heading", name="MLS Cup")).to_be_visible()
-        assert page.get_by_text("Datele tabloului nu sunt disponibile.").count() == 3
-        page.locator("#cup .back").click()
-        expect(page.locator("#mls")).to_be_visible()
-
-        # Remaining MLS and league-screen back buttons.
+        # Back buttons to league list and splash.
         page.locator("#mls .back").click()
         expect(page.locator("#home")).to_be_visible()
         page.locator("#home .back").click()
