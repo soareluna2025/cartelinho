@@ -39,14 +39,27 @@ def test_engine_metadata_is_available():
     assert response.json()["data"]["display_name"] == "Major League Soccer"
 
 
-def test_engine_status_does_not_claim_a_database_connection_or_learning_run():
+def test_engine_status_reports_persisted_state_without_claiming_a_database_connection():
     response = client.get("/api/v1/engines/mls-usa/status")
     assert response.status_code == 200
     status = response.json()["data"]
     assert status["status"] == "running"
-    assert status["learning_status"] in ("ready_to_run", "candidate_comparison_complete", "insufficient_data")
-    assert status["data_source_status"] in ("not_yet_checked", "verified_read_only_on_last_run")
-    assert status["last_learning_run_at"] is None
+    assert status["learning_status"] in (
+        "ready_to_run",
+        "candidate_comparison_complete",
+        "insufficient_data",
+        "chronological_holdout_selection_complete",
+        "insufficient_validation_history",
+        "report_error",
+    )
+    assert status["data_source_status"] in (
+        "not_yet_checked",
+        "verified_read_only_on_last_run",
+        "latest_report_invalid",
+    )
+    assert status["last_learning_run_at"] is None or isinstance(
+        status["last_learning_run_at"], str
+    )
 
 
 def test_unknown_engine_returns_contract_error_envelope():
