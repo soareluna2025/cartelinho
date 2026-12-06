@@ -67,4 +67,5 @@ try{const r=await fetch("/api/v1/engines/mls-usa/run",{method:"POST"});const d=a
 const h=await fetch("/api/v1/engines/mls-usa/history?limit=20");if(h.ok){const hist=await h.json();$("history").innerHTML=hist.items.slice().reverse().map(v=>"<tr><td>"+String(v.match_date).slice(0,10)+"</td><td>"+v.home_team+" – "+v.away_team+"</td><td>"+v.score.home+"–"+v.score.away+"</td><td class='num'>"+fmt(v.lambda_home)+"</td><td class='num'>"+fmt(v.lambda_away)+"</td><td class='num'>"+fmt(v.lambda_total)+"</td></tr>").join("")||'<tr><td colspan="6" class="empty">Nu există puncte calculate</td></tr>';}}
 catch(e){setStatus("EROARE","error");$("error").textContent=e.message;}finally{b.disabled=false;b.textContent="Rulează calculul pe date reale";}});
 loadLatest();
+setInterval(loadLatest,60000);
 </script></body></html>
