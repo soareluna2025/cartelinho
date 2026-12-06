@@ -60,3 +60,10 @@ def test_empty_or_tiny_dataset_is_reported_as_insufficient():
     result = run_chronological_engine(make_rows(1), LambdaConfig())
     assert result["status"] == "insufficient_data"
     assert result["metrics"] is None
+
+
+def test_short_history_returns_no_invented_league_baseline():
+    result = run_chronological_engine(make_rows(20), LambdaConfig())
+    assert result["status"] == "insufficient_history"
+    assert result["league_baseline"] is None
+    assert result["latest_historical_lambda"] is None
