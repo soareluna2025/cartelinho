@@ -163,6 +163,36 @@ def get_latest_lambda_run() -> dict[str, Any]:
         ) from exc
 
 
+@router.get("/runs")
+def get_learning_runs(limit: int = 30) -> dict[str, Any]:
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    runs_dir = _data_dir() / "runs"
+    if not runs_dir.is_dir():
+        return {"engine_id": "mls-usa", "total_runs": 0, "items": []}
+    items = []
+    for path in sorted(runs_dir.glob("*.json"), reverse=True)[:limit]:
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+            active = report.get("active_diagnostic", {})
+            learning = report.get("learning", {})
+            items.append({
+                "run_id": path.stem,
+                "generated_at": report.get("generated_at"),
+                "run_type": report.get("run_type", "manual"),
+                "matches_loaded": report.get("matches_loaded"),
+                "lambda_points": len(report.get("lambda_history", [])),
+                "formula_version": active.get("formula_version"),
+                "mae_goals": (active.get("metrics") or {}).get("mae_goals"),
+                "learning_status": learning.get("learning_status"),
+                "best_candidate": learning.get("best_candidate"),
+                "promotion_status": learning.get("promotion_status"),
+            })
+        except (OSError, json.JSONDecodeError, TypeError):
+            continue
+    return {"engine_id": "mls-usa", "total_runs": len(items), "items": items}
+
+
 @router.get("/history")
 def get_lambda_history(limit: int = 100) -> dict[str, Any]:
     if limit < 1 or limit > 1000:
