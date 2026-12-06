@@ -2,7 +2,8 @@
 
 **Status:** foundation specification; implementation is partial  
 **Deployment target:** Vultr, under /opt/lambda-experimental  
-**First selected engine:** mls-usa — Major League Soccer, USA  
+**First selected engine:** ecuador-ligapro — Ecuador LigaPro  
+**Second selected engine:** italy-serie-a — Italy Serie A  
 **Future leagues:** added only when explicitly selected by the user
 
 ## Purpose
