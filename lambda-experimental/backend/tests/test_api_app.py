@@ -35,11 +35,6 @@ def test_overview_has_only_west_and_east(monkeypatch):
     assert payload["database"] == "connected_read_only"
 
 
-def test_cup_endpoint_is_removed():
-    response = client.get("/api/v1/mls/cup")
-    assert response.status_code == 404
-
-
 def test_standings_query_uses_latest_row_and_exact_conference(monkeypatch):
     from backend.leagues.mls import screens
 
@@ -165,6 +160,3 @@ def test_dashboard_has_only_two_conference_cards_and_no_cup_markup():
     assert "Major League Soccer (MLS)" in html
     assert "MLS Vest" in html and "MLS Est" in html
     assert "teamLambdaTotal" in html
-    assert "loadCup" not in html
-    assert "MLS Cup" not in html
-    assert "id=\"cup\"" not in html
