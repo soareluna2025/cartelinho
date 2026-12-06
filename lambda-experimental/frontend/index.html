@@ -12,11 +12,11 @@ h1{font-size:22px;margin:0 0 20px;font-weight:650}h2{font-size:18px;margin:0}.br
 .team{min-height:54px;padding:12px 14px;margin-bottom:7px}.team .pos{color:var(--muted);width:28px}.team .name{flex:1;padding-right:8px}
 .bracket{display:flex;flex-direction:column;gap:12px}.bracket-section{border:1px solid var(--line);border-radius:12px;padding:12px}.bracket-label{color:var(--green);font-size:12px;letter-spacing:1px;margin-bottom:10px}
 .match{border:1px solid #293b33;border-radius:10px;padding:10px;margin:8px 0;background:#0d1310}.match button{border:0;background:none;color:#f2f7f4;width:100%;padding:5px 0;text-align:left;display:flex;justify-content:space-between}.match small{color:var(--muted)}
-.empty{color:var(--muted);padding:14px 4px;font-size:14px}.detail{border-top:1px solid var(--line);padding:14px 0}.detail span{color:var(--muted);font-size:13px}
+.empty{color:var(--muted);padding:14px 4px;font-size:14px}.detail{border-top:1px solid var(--line);padding:14px 0}.detail span{color:var(--muted);font-size:13px}.matchmeta{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin:6px 0}.matchscore{font-size:17px;font-weight:650;margin-top:5px}.matchlambda{color:var(--green);font-size:13px;margin-top:5px}.teamtotal{margin:12px 0 18px;color:var(--muted)}.teamtotal b{color:var(--green)}
 .hidden{display:none!important}
 </style></head><body><main>
 <section id="splash" class="brand"><button aria-label="Intră în Lambda" onclick="show('home')">Λ LAMBDA</button></section>
-<section id="home" class="hidden"><header></header><button class="card" onclick="loadOverview()"><strong>Major League Soccer (MLS)</strong><span class="lambda">›</span></button></section>
+<section id="home" class="hidden"><header><button class="back" onclick="show(\'splash\')">‹ Înapoi</button></header><button class="card" onclick="loadOverview()"><strong>Major League Soccer (MLS)</strong><span class="lambda">›</span></button></section>
 <section id="mls" class="hidden"><header><button class="back" onclick="show('home')">‹ Înapoi</button></header>
 <div class="toplambda">Lambda total: <b>—</b></div>
 <button class="card" onclick="loadConference('west')"><strong>MLS Vest</strong><span>›</span></button>
@@ -27,7 +27,7 @@ h1{font-size:22px;margin:0 0 20px;font-weight:650}h2{font-size:18px;margin:0}.br
 <div class="bracket-section"><div class="bracket-label">VEST</div><div id="westBracket" class="empty">—</div></div>
 <div class="bracket-section"><div class="bracket-label">FINALĂ</div><div id="finalBracket" class="empty">—</div></div>
 <div class="bracket-section"><div class="bracket-label">EST</div><div id="eastBracket" class="empty">—</div></div></div></section>
-<section id="team" class="hidden"><header><button class="back" onclick="show(teamReturnScreen)">‹ Înapoi</button></header><h1 id="teamName">—</h1><div class="toplambda">Lambda: <b>—</b></div><h2>Ultimele 5 meciuri</h2><div id="matches"></div></section>
+<section id="team" class="hidden"><header><button class="back" onclick="show(teamReturnScreen)">‹ Înapoi</button></header><h1 id="teamName">—</h1><div class="toplambda">Lambda: <b>—</b></div><div id="teamLambdaTotal" class="teamtotal">Lambda total: <b>—</b></div><h2>Ultimele 5 meciuri</h2><div id="matches"></div></section>
 <script>
 const screens=['splash','home','mls','conference','cup','team'];let current='splash',lastConference='west',teamReturnScreen='conference';
 function show(id){screens.forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));current=id}
@@ -35,7 +35,16 @@ async function api(path){try{const r=await fetch('/api/v1'+path);if(!r.ok)throw 
 async function loadOverview(){await api('/mls/overview');show('mls')}
 function teamCard(t,i){const b=document.createElement('button');b.className='card team';b.innerHTML='<span class="pos">'+(t.position??'—')+'</span><span class="name"></span><span class="lambda">Λ —</span>';b.querySelector('.name').textContent=t.name??'—';b.onclick=()=>loadTeam(t.id??'unknown',t.name??'—');return b}
 async function loadConference(which){lastConference=which;document.getElementById('conferenceTitle').textContent=which==='west'?'MLS Vest':'MLS Est';const box=document.getElementById('teams');box.replaceChildren();const r=await api('/mls/standings/'+which);const rows=r?.data??[];if(!rows.length){box.innerHTML='<div class="empty">Datele clasamentului nu sunt disponibile.</div>'}else rows.forEach((t,i)=>box.append(teamCard(t,i)));show('conference')}
-function matchCard(m){const d=document.createElement('div');d.className='detail';const home=m.home_team??'—',away=m.away_team??'—';d.innerHTML='<strong></strong><div><span></span></div><div class="lambda">Λ —</div>';d.querySelector('strong').textContent=(m.home_goals??'—')+' : '+(m.away_goals??'—');d.querySelector('div span').textContent=(m.date??'—')+' · '+home+' – '+away;return d}
-async function loadCup(){const r=await api('/mls/cup');const data=r?.data??{};for(const [id,key] of [['westBracket','west'],['finalBracket','final'],['eastBracket','east']]){const box=document.getElementById(id);box.replaceChildren();const items=Array.isArray(data[key])?data[key]:data[key]?[data[key]]:[];if(!items.length){box.textContent='—';continue}items.forEach(m=>{const el=document.createElement('div');el.className='match';const names=[m.home_team??'—',m.away_team??'—'];names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n+' · Λ —';b.onclick=()=>loadTeam(m[['home_team_id','away_team_id'][i]]??'unknown',n,'cup');el.append(b)});const s=document.createElement('small');s.textContent=m.series_score??'—';el.append(s);box.append(el)})}show('cup')}
+function matchCard(m){
+ const d=document.createElement('div');d.className='detail';
+ const title=document.createElement('strong');title.textContent=m.opponent??'—';
+ const meta=document.createElement('div');meta.className='matchmeta';
+ const date=document.createElement('span');date.textContent=m.date??'—';
+ const venue=document.createElement('span');venue.textContent=m.venue??(m.home_away==='home'?'Acasă':m.home_away==='away'?'Deplasare':'—');
+ meta.append(date,venue);
+ const score=document.createElement('div');score.className='matchscore';score.textContent=m.score??'—';
+ const lambda=document.createElement('div');lambda.className='matchlambda';lambda.textContent='Λ —';
+ d.append(title,meta,score,lambda);return d
+}
 async function loadTeam(id,name,returnTo='conference'){teamReturnScreen=returnTo;document.getElementById('teamName').textContent=name;const box=document.getElementById('matches');box.replaceChildren();const r=await api('/mls/teams/'+encodeURIComponent(id));const rows=r?.data?.last_five??[];if(!rows.length)box.innerHTML='<div class="empty">Meciurile nu sunt disponibile.</div>';else rows.forEach(m=>box.append(matchCard(m)));show('team')}
 </script></main></body></html>
