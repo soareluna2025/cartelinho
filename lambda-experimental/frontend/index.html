@@ -77,4 +77,43 @@ await loadLatest();
 }catch(e){setStatus("EROARE","error");$("error").textContent=e.message;}finally{b.disabled=false;b.textContent="Rulează calculul pe date reale";}});
 loadLatest();
 setInterval(loadLatest,60000);
+</script>
+<script>
+(function(){
+"use strict";
+let socket=null,retryDelay=1000,retryTimer=null,pingTimer=null,lastMessageAt=0;
+const status=document.getElementById("status");
+function showLive(){if(status){status.textContent="LIVE · WEBSOCKET";status.className="status live";}}
+function send(type){if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type}));}
+function connect(){
+ if(socket&&(socket.readyState===WebSocket.OPEN||socket.readyState===WebSocket.CONNECTING))return;
+ const scheme=location.protocol==="https:"?"wss:":"ws:";
+ const current=new WebSocket(scheme+"//"+location.host+"/ws");socket=current;
+ current.onopen=()=>{
+  retryDelay=1000;lastMessageAt=Date.now();showLive();current.send(JSON.stringify({type:"SYNC"}));
+  clearInterval(pingTimer);pingTimer=setInterval(()=>{if(current.readyState===WebSocket.OPEN)current.send(JSON.stringify({type:"PING"}));},25000);
+ };
+ current.onmessage=event=>{
+  lastMessageAt=Date.now();
+  let message;try{message=JSON.parse(event.data);}catch(_){return;}
+  if(message.type==="LAMBDA_UPDATE"){
+   if(typeof loadLatest==="function")loadLatest().then(showLive);
+  }else if(message.type==="TICK"||message.type==="PONG"){showLive();}
+ };
+ current.onerror=()=>current.close();
+ current.onclose=()=>{
+  clearInterval(pingTimer);if(socket===current)socket=null;
+  if(status){status.textContent="REST · RECONNECTARE";status.className="status";}
+  clearTimeout(retryTimer);retryTimer=setTimeout(connect,retryDelay);
+  retryDelay=Math.min(retryDelay*2,30000);
+ };
+}
+setInterval(()=>{
+ if(socket&&socket.readyState===WebSocket.OPEN&&Date.now()-lastMessageAt>35000)socket.close();
+},5000);
+window.addEventListener("online",()=>{if(!socket)connect();else send("SYNC");if(typeof loadLatest==="function")loadLatest();});
+window.addEventListener("pageshow",()=>{if(!socket)connect();else send("SYNC");});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(!socket)connect();else send("SYNC");if(typeof loadLatest==="function")loadLatest();}});
+connect();
+})();
 </script></body></html>
