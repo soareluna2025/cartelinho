@@ -87,7 +87,12 @@ def norm_team(value: Any) -> str:
     words = [w for w in text.split() if w not in {
         "fc", "cf", "sc", "club", "de", "the", "united"
     }]
-    return " ".join(words)
+    normalized = " ".join(words)
+    # Official MLS long form versus common provider abbreviation.
+    aliases = {
+        "los angeles football": "los angeles",
+    }
+    return aliases.get(normalized, normalized)
 
 
 def parse_date(value: Any) -> datetime | None:
@@ -322,6 +327,28 @@ def read_targets() -> list[dict[str, Any]]:
         conn.close()
 
 
+def collect_paginated_rows(fetch_page, per_page: int = 100,
+                            max_pages: int = 20) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Collect every page; fail closed rather than archiving a partial source."""
+    all_rows: list[dict[str, Any]] = []
+    page_metadata: list[dict[str, Any]] = []
+    for page in range(1, max_pages + 1):
+        payload, metadata = fetch_page(page)
+        page_metadata.append(metadata)
+        status = metadata.get("http_status")
+        if status is None or not 200 <= int(status) < 300 or metadata.get("error"):
+            raise RuntimeError(
+                f"MLS official pagination failed on page {page}: {metadata}"
+            )
+        rows = rows_from(payload)
+        all_rows.extend(rows)
+        if len(rows) < per_page:
+            return all_rows, page_metadata
+    raise RuntimeError(
+        f"MLS official pagination exceeded safety limit ({max_pages} pages)"
+    )
+
+
 def query_url(base: str, params: dict[str, str]) -> str:
     return base + "?" + urllib.parse.urlencode(params)
 
@@ -357,15 +384,24 @@ def main() -> int:
     official_rows: list[dict[str, Any]] = []
     official_meta: list[dict[str, Any]] = []
     for competition in MLS_COMPETITIONS:
-        url = query_url(
-            f"{MLS}/matches/seasons/{MLS_SEASON_ID}",
-            {"match_date[gte]": start_date, "match_date[lte]": end_date,
-             "competition_id": competition, "per_page": "100",
-             "sort": "planned_kickoff_time:asc"},
+        def fetch_official_page(page: int, competition_id: str = competition):
+            url = query_url(
+                f"{MLS}/matches/seasons/{MLS_SEASON_ID}",
+                {"match_date[gte]": start_date, "match_date[lte]": end_date,
+                 "competition_id": competition_id, "per_page": "100",
+                 "page": str(page), "sort": "planned_kickoff_time:asc"},
+            )
+            return json_request(url)
+
+        competition_rows, competition_pages = collect_paginated_rows(
+            fetch_official_page, per_page=100, max_pages=20
         )
-        payload, meta = json_request(url)
-        official_meta.append(meta)
-        official_rows.extend(rows_from(payload))
+        official_meta.append({
+            "competition_id": competition,
+            "pages": competition_pages,
+            "rows": len(competition_rows),
+        })
+        official_rows.extend(competition_rows)
 
     asa_game_rows = rows_from(asa_games)
     asa_xg_rows = rows_from(asa_xg)
