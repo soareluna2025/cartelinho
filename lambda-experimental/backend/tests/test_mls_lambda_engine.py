@@ -1,4 +1,4 @@
-from backend.engines.mls_usa.lambda_engine import (
+from backend.leagues.mls.engine import (
     LambdaConfig,
     run_chronological_engine,
     select_active_config,
