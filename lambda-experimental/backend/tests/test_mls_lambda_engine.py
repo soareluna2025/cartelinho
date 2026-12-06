@@ -1,0 +1,62 @@
+from backend.engines.mls_usa.lambda_engine import (
+    LambdaConfig,
+    run_chronological_engine,
+    select_candidate,
+)
+
+
+def make_rows(n=80):
+    return [
+        {
+            "fixture_id": str(i),
+            "match_date": f"2025-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}T18:00:00+00:00",
+            "home_team": "Club A",
+            "away_team": "Club B",
+            "home_goals": 1 + (i % 3 == 0),
+            "away_goals": 1 if i % 4 else 0,
+        }
+        for i in range(n)
+    ]
+
+
+def test_engine_calculates_only_after_historical_warmup_and_sums_lambda():
+    result = run_chronological_engine(make_rows(), LambdaConfig(window=20))
+    assert result["status"] == "calculated"
+    assert result["matches_loaded"] == 80
+    assert result["matches_calculated"] > 0
+    latest = result["latest_historical_lambda"]
+    assert latest["lambda_total"] == round(
+        latest["lambda_home"] + latest["lambda_away"], 4
+    )
+    assert latest["calculation_basis"] == "prior_mls_matches_only"
+
+
+def test_chronological_calculation_does_not_depend_on_future_scores():
+    rows = make_rows()
+    baseline = run_chronological_engine(rows[:50], LambdaConfig(window=20))
+    changed_future = [dict(row) for row in rows]
+    for row in changed_future[50:]:
+        row["home_goals"] = 9
+        row["away_goals"] = 8
+    extended = run_chronological_engine(changed_future, LambdaConfig(window=20))
+    first_latest = baseline["latest_historical_lambda"]
+    matching = next(
+        item for item in extended["lambda_rows"]
+        if item["fixture_id"] == first_latest["fixture_id"]
+    )
+    assert matching["lambda_home"] == first_latest["lambda_home"]
+    assert matching["lambda_away"] == first_latest["lambda_away"]
+
+
+def test_candidate_comparison_never_auto_promotes():
+    result = select_candidate(make_rows())
+    assert result["learning_status"] == "candidate_comparison_complete"
+    assert result["promotion_status"] == "not_promoted"
+    assert len(result["candidate_results"]) == 3
+    assert result["best_candidate"] is not None
+
+
+def test_empty_or_tiny_dataset_is_reported_as_insufficient():
+    result = run_chronological_engine(make_rows(1), LambdaConfig())
+    assert result["status"] == "insufficient_data"
+    assert result["metrics"] is None
