@@ -30,11 +30,13 @@ def valid_match(fixture_id=101):
                 "source": "ASA",
                 "source_record_id": "g-101",
                 "raw_field": "home_xg",
+                "value": 1.25,
             },
             "away_xg": {
                 "source": "ASA",
                 "source_record_id": "g-101",
                 "raw_field": "away_xg",
+                "value": 0.75,
             },
         },
     }
