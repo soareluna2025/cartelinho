@@ -9,6 +9,7 @@ on:
     paths:
       - "lambda-experimental/**"
       - ".github/workflows/lambda-experimental-tests.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
