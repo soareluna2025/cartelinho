@@ -46,15 +46,15 @@ This is the only league selected for implementation at this stage. No order or i
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/engines` | List registered engines and their availability |
-| GET | `/engines/{engine_id}` | Engine metadata and configuration identity |
-| GET | `/engines/{engine_id}/status` | LIVE status, last update and health |
-| GET | `/engines/{engine_id}/overview` | Dashboard summary metrics |
-| GET | `/engines/{engine_id}/trend` | Time-series data for the Lambda trend chart |
-| GET | `/engines/{engine_id}/activity` | Recent engine activity feed |
-| GET | `/engines/{engine_id}/matches` | Match list and analysis state |
-| GET | `/engines/{engine_id}/matches/{match_id}` | Full analysis payload for one match |
-| GET | `/engines/{engine_id}/events` | Live update stream; transport to be selected |
+| GET | `/api/v1/engines` | List registered engines and their availability |
+| GET | `/api/v1/engines/{engine_id}` | Engine metadata and configuration identity |
+| GET | `/api/v1/engines/{engine_id}/status` | LIVE status, last update and health |
+| GET | `/api/v1/engines/{engine_id}/overview` | Dashboard summary metrics |
+| GET | `/api/v1/engines/{engine_id}/trend` | Time-series data for the Lambda trend chart |
+| GET | `/api/v1/engines/{engine_id}/activity` | Recent engine activity feed |
+| GET | `/api/v1/engines/{engine_id}/matches` | Match list and analysis state |
+| GET | `/api/v1/engines/{engine_id}/matches/{match_id}` | Full analysis payload for one match |
+| GET | `/api/v1/engines/{engine_id}/events` | Live update stream; transport to be selected |
 
 All endpoints are read-only HTTP GET operations in the initial dashboard contract. Any future operational control endpoint requires a separate design and explicit approval.
 
@@ -71,8 +71,8 @@ Example:
 
 ```json
 {
-  "engine_id": "mls-usa",
-  "league_id": "mls",
+  "engine_id": "ecuador-ligapro",
+  "league_id": "ecuador-ligapro",
   "status": "running",
   "last_started_at": "2026-01-01T10:00:00Z",
   "last_updated_at": "2026-01-01T12:00:00Z",
@@ -93,8 +93,8 @@ Proposed shape:
 
 ```json
 {
-  "engine_id": "mls-usa",
-  "league_id": "mls",
+  "engine_id": "ecuador-ligapro",
+  "league_id": "ecuador-ligapro",
   "metrics": {
     "matches_tracked": { "value": null, "as_of": null },
     "matches_analyzed": { "value": null, "as_of": null },
@@ -112,8 +112,8 @@ Minimum shared fields:
 ```json
 {
   "match_id": "source-or-platform-match-id",
-  "engine_id": "mls-usa",
-  "league_id": "mls",
+  "engine_id": "ecuador-ligapro",
+  "league_id": "ecuador-ligapro",
   "kickoff_at": "2026-01-01T18:00:00Z",
   "status": "scheduled",
   "home_team": { "id": "home-id", "name": "Home team" },
@@ -131,7 +131,7 @@ Minimum shared fields:
 
 Match status and analysis status are separate concepts. Initial match status values: `scheduled`, `live`, `halftime`, `finished`, `postponed`, `cancelled`, `unknown`. Initial analysis status values: `pending`, `processing`, `complete`, `unavailable`, `error`.
 
-The exact MLS source IDs, kickoff semantics, score availability, season/competition identifiers and Lambda definitions must be validated against available source data before implementation.
+The exact Ecuador source IDs, kickoff semantics, score availability, season/competition identifiers and Lambda definitions must be validated against available source data before implementation.
 
 ## 7. Trend and activity models
 
@@ -173,9 +173,9 @@ The frontend must visibly distinguish live data, stale data, unavailable data an
 
 ## 11. Open decisions before implementation
 
-- Exact MLS Lambda definitions and metric set.
+- Exact Ecuador LigaPro Lambda definitions and metric set.
 - PostgreSQL source tables and columns, verified using read-only inspection.
-- MLS season/competition scope and match eligibility rules.
+- Ecuador LigaPro season/competition scope and match eligibility rules.
 - Live event transport and refresh cadence.
 - Authentication and external exposure requirements for the dashboard API.
 - MLS-specific Figma design and exact widget-to-field mapping.
@@ -187,12 +187,12 @@ The FastAPI application entrypoint is `backend.platform.api.app:app`. The follow
 | Method | Path | Current behavior |
 |---|---|---|
 | GET | `/health` | Process health only; does not imply an engine is live |
-| GET | `/api/v1/engines` | Lists the explicitly selected MLS engine |
+| GET | `/api/v1/engines` | Lists the explicitly selected Ecuador LigaPro engine |
 | GET | `/api/v1/engines/{engine_id}` | Returns engine metadata |
 | GET | `/api/v1/engines/{engine_id}/status` | Reports stopped/unknown until real runtime and source monitoring exist |
 | POST | `/api/audit/mls` | Manually runs the approved read-only MLS PostgreSQL audit |
 | GET | `/api/audit/mls/latest` | Reads the latest saved audit report |
 
-All versioned platform responses use the documented `data/meta/error` envelope. Unknown engine IDs return a structured 404. The audit router performs no database access during import or application startup; the explicit POST request is the only route that initiates the read-only audit.
+All versioned platform responses use the documented `data/meta/error` envelope. Unknown engine IDs return a structured 404. The separate MLS audit router is not mounted in the Ecuador serving API.
 
 The overview, trend, activity, matches, match detail and live event endpoints for Ecuador LigaPro remain unimplemented. They must be added only when they can return real, validated data; no demo or fabricated live values are permitted.
