@@ -61,6 +61,7 @@ class MlsRecoveryRegistryTests(unittest.TestCase):
         self.assertEqual(result["counts"]["target_matches"], 1)
         self.assertEqual(result["counts"]["asa_score_confirmed"], 1)
         self.assertEqual(result["counts"]["asa_xg_pair_available"], 1)
+        self.assertEqual(result["validation_status_counts"]["ASA_SCORE_CONFIRMED_XG_COMPLETE"], 1)
         record = result["records"][0]
         field = record["fields"]["home_xg"]
         self.assertEqual(field["value"], 1.7)
