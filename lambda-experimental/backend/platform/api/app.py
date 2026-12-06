@@ -1,8 +1,9 @@
 """FastAPI application for the isolated Lambda Experimental platform.
 
 Importing this module performs no database access and starts no background jobs.
-The MLS audit router opens a read-only PostgreSQL connection only when its
-explicit POST endpoint is called.
+The application imports no database adapters and opens no database connection
+at import/startup. The isolated MLS audit code is intentionally not mounted in
+the Ecuador-first serving API.
 """
 from __future__ import annotations
 
@@ -13,15 +14,13 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from backend.platform.api.mls_audit_routes import router as mls_audit_router
-
 API_VERSION = "v1"
 
 ENGINE = {
-    "engine_id": "mls-usa",
-    "league_id": "mls",
-    "display_name": "Major League Soccer",
-    "country": "USA",
+    "engine_id": "ecuador-ligapro",
+    "league_id": "ecuador-ligapro",
+    "display_name": "Ecuador LigaPro",
+    "country": "Ecuador",
     "selected": True,
     "implementation_status": "foundation",
 }
@@ -102,5 +101,3 @@ def get_engine_status(engine_id: str) -> dict[str, Any]:
         "implementation_status": ENGINE["implementation_status"],
     })
 
-
-app.include_router(mls_audit_router)
