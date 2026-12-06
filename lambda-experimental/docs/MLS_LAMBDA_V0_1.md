@@ -44,15 +44,15 @@ Defence_{away} = \frac{AwayGoalsConcededRate}{\mu_{home}}
 \lambda_{total} = \lambda_{home} + \lambda_{away}
 ]
 
-The engine emits a value only when each of the four team/venue samples contains at least three earlier matches. The match being calculated is added to history only after its Lambda values have been calculated. Therefore its score and all future scores cannot influence its own Lambda.
+The engine emits a value only when each of the four team/venue samples contains at least three earlier matches. All matches on the same calendar date are calculated against the same prior-day history because reliable kickoff ordering is not guaranteed. Scores from that date are added only after the entire date batch is calculated. Therefore neither the match's own score, another same-day result, nor any future result can influence its Lambda.
 
 ## Daily learning experiment
 
 Three fixed rolling windows are compared: 10, 20 and 30 matches; the prior weight remains 8 in this first experiment.
 
-For every candidate, the engine calculates chronological mean absolute error (MAE) and signed bias against the historical goals. This is a diagnostic of how the Lambda values align with observed goals, not a match-prediction endpoint and not independent release validation.
+The latest 20% of unique MLS calendar dates is reserved as a chronological holdout. For each candidate, historical Lambda values are calculated using only earlier dates, then the candidate's MAE and signed bias are measured on the holdout. At least 10 evaluated holdout matches are required before a candidate can be selected.
 
-The candidate with the lowest chronological diagnostic MAE is reported as the current experiment leader. It is **not** automatically promoted. A later validation stage must use a separate untouched chronological holdout and stability checks before any candidate can become the reference version.
+The lowest-holdout-MAE candidate is automatically selected for that calculation run and for the next daily recalculation. The choice is recalculated from the full MLS history every day; it is not a permanent formula release or a claim of independent validation. No betting or upcoming-match output is generated.
 
 ## Important limitations
 
