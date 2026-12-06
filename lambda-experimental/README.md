@@ -19,8 +19,10 @@ MLS (`mls-usa`) is the first laboratory.
   shrinkage.
 - Outputs `lambda_home`, `lambda_away`, and
   `lambda_total = lambda_home + lambda_away`.
-- Three fixed candidate windows are compared using chronological MAE and bias.
-  Candidate comparison is diagnostic only; no automatic promotion occurs.
+- Three rolling windows (10/20/30) are compared on the latest 20% of unique
+  calendar dates using chronological holdout MAE and bias. With at least 10
+  evaluated holdout matches, the best candidate is automatically selected for
+  that run and recalculated daily; no permanent formula release is implied.
 - FastAPI endpoints, persisted latest run, history endpoint, and an HTML
   dashboard served from the same application.
 - Daily job entrypoint and isolated systemd service/timer definitions are
