@@ -43,6 +43,14 @@ const $=id=>document.getElementById(id);
 function setStatus(t,k){$("status").textContent=t;$("status").className="status "+(k||"");}
 function fmt(v){return v==null?"—":Number(v).toFixed(4);}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
+function renderHistory(items){
+$("history").innerHTML=items.slice().reverse().map(v=>{
+const date=esc(String(v.match_date??"").slice(0,10));
+const home=esc(v.home_team),away=esc(v.away_team);
+const homeGoals=Number(v.score?.home),awayGoals=Number(v.score?.away);
+return "<tr><td>"+date+"</td><td>"+home+" – "+away+"</td><td>"+homeGoals+"–"+awayGoals+"</td><td class='num'>"+fmt(v.lambda_home)+"</td><td class='num'>"+fmt(v.lambda_away)+"</td><td class='num'>"+fmt(v.lambda_total)+"</td></tr>";
+}).join("")||'<tr><td colspan="6" class="empty">Nu există puncte calculate</td></tr>';
+}
 function render(d){
 $("error").textContent="";setStatus("DATE REALE ÎNCĂRCATE","live");$("stamp").textContent="Ultima rulare: "+new Date(d.generated_at).toLocaleString("ro-RO");
 $("matches").textContent=Number(d.matches_loaded||0).toLocaleString("ro-RO");$("calculated").textContent=Number(d.history_points||0).toLocaleString("ro-RO");$("version").textContent=d.formula_version||"—";$("mae").textContent=d.metrics?fmt(d.metrics.mae_goals):"—";
@@ -57,15 +65,15 @@ const r=await fetch("/api/v1/engines/mls-usa/latest");
 if(r.ok){
 render(await r.json());
 const h=await fetch("/api/v1/engines/mls-usa/history?limit=20");
-if(h.ok){const hist=await h.json();$("history").innerHTML=hist.items.slice().reverse().map(v=>"<tr><td>"+String(v.match_date).slice(0,10)+"</td><td>"+esc(v.home_team)+" – "+esc(v.away_team)+"</td><td>"+v.score.home+"–"+v.score.away+"</td><td class='num'>"+fmt(v.lambda_home)+"</td><td class='num'>"+fmt(v.lambda_away)+"</td><td class='num'>"+fmt(v.lambda_total)+"</td></tr>").join("")||'<tr><td colspan="6" class="empty">Nu există puncte calculate</td></tr>';}
+if(h.ok){const hist=await h.json();renderHistory(hist.items);}
 }
 const rr=await fetch("/api/v1/engines/mls-usa/runs?limit=20");
-if(rr.ok){const rd=await rr.json();$("runs").innerHTML=rd.items.map(v=>"<tr><td>"+(v.generated_at||"").replace("T"," ").slice(0,19)+"</td><td>"+esc(v.run_type||"manual")+"</td><td>"+(v.matches_loaded||0)+"</td><td>"+esc(v.formula_version||"—")+"</td><td class='num'>"+fmt(v.mae_goals)+"</td><td>"+esc(v.promotion_status||"—")+"</td></tr>").join("")||'<tr><td colspan="6" class="empty">Nicio rundă arhivată încă</td></tr>';}
+if(rr.ok){const rd=await rr.json();$("runs").innerHTML=rd.items.map(v=>"<tr><td>"+esc((v.generated_at||"").replace("T"," ").slice(0,19))+"</td><td>"+esc(v.run_type||"manual")+"</td><td>"+Number(v.matches_loaded||0)+"</td><td>"+esc(v.formula_version||"—")+"</td><td class='num'>"+fmt(v.mae_goals)+"</td><td>"+esc(v.promotion_status||"—")+"</td></tr>").join("")||'<tr><td colspan="6" class="empty">Nicio rundă arhivată încă</td></tr>';}
 }catch(e){setStatus("API INDISPONIBILĂ","error");}
 }
 $("run").addEventListener("click",async()=>{const b=$("run");b.disabled=true;b.textContent="Se calculează…";$("error").textContent="";setStatus("CALCUL ÎN DESFĂȘURARE","");
 try{const r=await fetch("/api/v1/engines/mls-usa/run",{method:"POST"});const d=await r.json();if(!r.ok)throw new Error(d.detail||d.error?.message||"Calculul nu a putut fi executat");render(d);
-const h=await fetch("/api/v1/engines/mls-usa/history?limit=20");if(h.ok){const hist=await h.json();$("history").innerHTML=hist.items.slice().reverse().map(v=>"<tr><td>"+String(v.match_date).slice(0,10)+"</td><td>"+esc(v.home_team)+" – "+esc(v.away_team)+"</td><td>"+v.score.home+"–"+v.score.away+"</td><td class='num'>"+fmt(v.lambda_home)+"</td><td class='num'>"+fmt(v.lambda_away)+"</td><td class='num'>"+fmt(v.lambda_total)+"</td></tr>").join("")||'<tr><td colspan="6" class="empty">Nu există puncte calculate</td></tr>';}}
+await loadLatest();
 catch(e){setStatus("EROARE","error");$("error").textContent=e.message;}finally{b.disabled=false;b.textContent="Rulează calculul pe date reale";}});
 loadLatest();
 setInterval(loadLatest,60000);
