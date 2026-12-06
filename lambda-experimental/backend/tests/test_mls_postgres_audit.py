@@ -16,6 +16,7 @@ sys.modules.setdefault("psycopg2", fake_psycopg2)
 spec = importlib.util.spec_from_file_location("mls_postgres_audit", MODULE_PATH)
 audit = importlib.util.module_from_spec(spec)
 assert spec and spec.loader
+sys.modules[spec.name] = audit
 spec.loader.exec_module(audit)
 
 
@@ -35,6 +36,8 @@ class FakeCursor:
     def execute(self, query, params=None):
         self.executed.append((query, params))
         normalized = " ".join(query.split())
+        if normalized.startswith("SET TRANSACTION READ ONLY"):
+            return
         if normalized.startswith("SHOW transaction_read_only"):
             self.current_rows = [("on",)]
             self.description = [("transaction_read_only",)]
