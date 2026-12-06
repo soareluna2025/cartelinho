@@ -1,194 +1,177 @@
-# Lambda Experimental — Architecture
+# Lambda Experimental — Multi-Competition Architecture
 
-**Status:** shared platform foundation retained; MLS engine implementation in progress  
+**Status:** shared platform foundation retained; independent MLS Lambda engine in development  
 **Deployment target:** Vultr, under `/opt/lambda-experimental`  
-**First selected engine:** `mls-usa` — Major League Soccer  
-**Expansion target:** up to 200 independent competition engines, added sequentially
+**First laboratory:** `mls-usa` — Major League Soccer  
+**Expansion capacity:** up to 200 competition-specific engines, added sequentially
 
 ## 1. Product boundary
 
-Lambda Experimental is a standalone multi-league football analysis platform. It
-is not part of AlohaScan and must not modify, interrupt or depend on AlohaScan's
-runtime.
+Lambda Experimental builds, observes and continuously refines a mathematical
+Lambda function independently for each football competition.
 
-The platform has one shared core and isolated competition engines. The shared
-core is built once: common contracts, engine registry, read-only data access,
-validation interfaces, orchestration, monitoring and dashboard delivery.
-Each competition engine owns its source integrations, data-quality rules,
-feature preparation, model parameters, calculations, validation and outputs.
+It is not a betting, tips, odds, selection or match-prediction product.
+Its core outputs are the competition's Lambda calculations:
+`lambda_home`, `lambda_away` and `lambda_total`, plus the versioned
+learning process that refines the function and its parameters.
 
-**Delivery order:** complete MLS end to end first. Only after MLS passes data,
-model, chronological backtest and dashboard validation should the next
-competition be selected and implemented as its own engine. A change in league
-order is a registry/configuration decision, not a reason to reconstruct the
-shared foundation.
+MLS is the first laboratory, not the final purpose of the platform. Other
+competitions are added one by one only after the current engine is complete
+and its learning process is validated.
 
-## 2. Data flow
+## 2. Shared platform — build once
 
-For each competition:
+The shared platform provides:
+- engine registry and competition isolation;
+- stable API contracts and canonical schemas;
+- source adapters and field-level provenance;
+- read-only database access;
+- validation, deduplication and reconciliation;
+- daily orchestration and run scheduling;
+- experiment, formula and parameter version history;
+- monitoring, activity logs and error reporting;
+- reusable frontend dashboard shell.
 
-Official competition/federation source → competition-specific adapter →
-canonical validated data → independent engine → Lambda API → dashboard.
+The shared platform must remain stable. A change to it requires a demonstrated
+defect, a documented reason and regression tests.
 
-Where approved historical data is available:
+## 3. Independent competition engines
 
-PostgreSQL (SELECT-only) → read-only adapter → canonical validated data.
+Every competition owns its:
+- data sources, source mappings and archived evidence;
+- seasons, phases, team identities and competition-specific rules;
+- data-quality checks and eligible learning dataset;
+- mathematical Lambda definition and units;
+- `lambda_home`, `lambda_away` and `lambda_total` calculations;
+- formula versions, parameters and experiments;
+- learning history, evaluation criteria and dashboard metrics.
 
-Sources are reconciled using stable identifiers where possible, otherwise
-carefully validated combinations of competition, season, kickoff, teams and
-score. Conflicts retain provenance and are not silently overwritten.
+No competition's data, learned parameters or learning runs are mixed with
+another competition by default. Shared code is allowed; shared learning is
+not.
 
-API-Football feeds AlohaScan's existing database; it is not Lambda's internal
-API and is not automatically the official authority for every competition.
-Lambda must not change AlohaScan's provider ingestion or database.
+## 4. Data flow
 
-## 3. MLS-first source and collection policy
+Competition-specific sources → raw evidence archive → canonical validated
+records → competition-specific learning dataset → Lambda calculation engine
+→ versioned learning and evaluation runs → API → frontend.
 
-The repository contains an offline MLS recovery normalizer. It consumes
-previously archived evidence and preserves source provenance; it does not
-connect to PostgreSQL or external APIs.
+The existing AlohaScan PostgreSQL archive is a historical/reference source
+accessed strictly through SELECT-only transactions. External data is archived
+inside Lambda Experimental. Source disagreements remain visible with
+provenance; no conflicting value is silently promoted.
 
-A narrow standalone API-Football collector was separately approved for MLS
-only, engine ID `mls-usa`, provider league ID `253`. No other competition may
-use direct API-Football collection without separate explicit approval.
+## 5. MLS source boundary
 
-- Keep collector code, configuration, logs and data inside
-  `/opt/lambda-experimental`; never read or reuse AlohaScan credentials or
-  configuration.
-- Preserve raw responses, endpoint/parameters, retrieval timestamps and
-  normalized records with provenance.
-- Restrict requests to MLS and explicitly approved seasons/endpoints.
-- Add conservative pacing, quota monitoring, retries/backoff, pagination,
-  resumability and duplicate protection before live collection.
-- Never commit credentials or expose them to the frontend.
-- Verify current subscription, terms, credential and remaining quota before
-  any live request. Last known Mega subscription ended 2026-11-27; do not
-  assume access is active.
-- Until access is verified, use only archived data and offline fixtures.
+The first engine uses MLS-only information from:
+- existing AlohaScan PostgreSQL history, strictly read-only;
+- official MLS sources;
+- American Soccer Analysis (ASA), with source statistics such as xG retained
+  separately from Lambda.
 
-The existing AlohaScan PostgreSQL archive is a separate read-only historical
-and reconciliation source. No AlohaScan write, schema change, ingestion
-change, process change or deployment change is authorized.
+The repository contains offline MLS recovery and validation code. Its current
+recovery artifacts prove coverage only for their documented scope; they do
+not establish completeness for all MLS seasons or sources.
 
-## 4. Official-source-first policy
+API-Football direct access is limited to the separately approved MLS-only
+collector, provider league ID 253. Verify subscription, credential and quota
+before any live request. Last known Mega subscription ended 2026-11-27; do not
+assume access is active. Until access is verified, use archived evidence and
+offline fixtures only.
 
-For every competition, investigate the organizer, league or federation's
-official API, data feed, match centre and published records. Document ownership,
-coverage, identifiers, seasons, competition phases, scores, statistics,
-authentication, terms, rate limits, update cadence and gaps. If official
-coverage is insufficient, use documented secondary sources where permitted.
+## 6. Lambda definition and learning
 
-For MLS, establish the exact seasons and phases represented in the existing
-recovery artifacts and historical archive before defining the model dataset.
-Do not assume the artifacts are complete or current.
+The mathematical definition of Lambda must be explicit before calculation:
+meaning, units, inputs, transformations, outputs and version. External xG
+and other source statistics are distinct fields and are not automatically
+Lambda.
 
-## 5. Shared platform and isolated engines
+The engine calculates:
+- `lambda_home`: Lambda value for the home side;
+- `lambda_away`: Lambda value for the away side;
+- `lambda_total`: the documented combination of the two values.
 
-### Shared platform — build once
+The exact formula and meaning of the combination must be defined in the
+engine's approved mathematical specification. Do not silently assume a
+formula or substitute a familiar statistic.
 
-- Engine registry and activation state.
-- Stable API contracts and canonical schemas.
-- Source-adapter interfaces and field-level provenance.
-- Read-only database access.
-- Validation, deduplication and reconciliation utilities.
-- Orchestration only for engines explicitly activated by the user.
-- Health, freshness, error and activity monitoring.
-- Dashboard shell and reusable components.
-- Common evaluation tooling and audit logs.
+Daily automation:
+1. collects newly available data for that competition;
+2. validates identity, chronology, provenance and completeness;
+3. creates an immutable, timestamped learning-data snapshot;
+4. runs the active Lambda version and configured candidate experiments;
+5. compares candidates using documented, reproducible criteria;
+6. records parameter changes, results, errors and limitations;
+7. promotes a candidate only when measured improvement is demonstrated.
 
-### Each competition engine owns
+A learning run may correctly conclude that no change is justified. The system
+must not change parameters merely to appear to learn. Candidate versions are
+kept separate from the active version until validation is complete.
 
-- Competition identity, season calendar and format.
-- Source connectors and field mapping.
-- Regular-season, playoff, group and knockout rules.
-- Team identity mapping.
-- League-specific data-quality checks.
-- Feature preparation and training/calibration windows.
-- Independent model parameters and Lambda calculations.
-- Backtesting, calibration and performance monitoring.
-- Engine-specific dashboard metrics and outputs.
+Each run retains its data snapshot, cutoff, code/formula version, parameters,
+experiment hypothesis, comparison results and promotion/rejection decision.
+Historical evaluation must respect what information was available at each
+calculation time and must prevent future-data leakage.
 
-Shared utility code is permitted. Fitted model parameters and model outputs are
-not shared across competitions by default. Cross-league pooling or transfer
-learning requires a separate designed, tested and approved experiment.
+## 7. Data quality and provenance
 
-## 6. Canonical data and provenance
+Canonical records include competition, season/phase, teams and aliases,
+fixture identity, kickoff, match status, regulation score and timestamped
+statistics.
 
-Canonical entities include competition/season/phase, teams and aliases,
-fixtures, kickoff, match status, regulation score, extra-time score,
-penalty-shootout result and timestamped match/team statistics.
+Every source field retains source name, source entity ID, retrieval time,
+source update time, validation state and conflict notes.
 
-Every source field should retain source name/classification, endpoint or
-document reference, source entity ID, retrieval timestamp, source event/update
-timestamp, competition scope, validation state and conflict notes.
+Missing values remain null/unknown, never zero by default. Actual goals,
+external xG, raw statistics and Lambda outputs are distinct data types.
+Incomplete or conflicting records remain inspectable and are not silently
+treated as valid learning inputs.
 
-Missing values remain null/unknown, never zero. Actual goals remain separate
-from xG and model estimates. Do not infer competition phases or identities
-when evidence is insufficient.
+## 8. Backend and frontend
 
-## 7. Model quality and validation
+The backend manages source collection, normalization, learning datasets,
+Lambda calculation, experiment execution, scheduling, versioning and reports.
 
-The goal is the strongest reliable competition-specific estimate supported by
-evidence, not a promised accuracy level.
+The frontend consumes the API only; it does not connect directly to PostgreSQL
+or third-party sources.
 
-Each engine must:
-1. Validate source coverage, identities, chronology, statuses and scores.
-2. Establish eligible historical targets and time-valid team histories.
-3. Define home and away Lambda precisely, including units and meaning.
-4. Build features available at the prediction cutoff.
-5. Establish simple baselines before complex models.
-6. Use chronological walk-forward/rolling-origin evaluation.
-7. Prevent same-kickoff matches from informing one another.
-8. Compare scoring and calibration, not hit rate alone.
-9. Check performance by season, team, probability range and sample size.
-10. retain model version, training cutoff, features and reproducible reports.
-11. promote only changes with demonstrated out-of-sample benefit.
+The dashboard displays:
+- current engine state and latest learning run;
+- `lambda_home`, `lambda_away`, `lambda_total` and their evolution;
+- active formula/version and parameters;
+- candidate-versus-active experiment comparisons;
+- source coverage, data quality and provenance;
+- daily automation activity, errors and run history.
 
-No accuracy claim without metric definition, sample, evaluation window,
-prediction cutoff policy and reproducible result. No future leakage from
-post-match statistics, final standings, late lineups or future fixtures.
+LIVE, STALE, STOPPED, UNAVAILABLE, ERROR and NOT VALIDATED are distinct
+states. Process health must never be presented as proof that Lambda has been
+calculated or that learning has occurred. Demo data must never be represented
+as live data.
 
-## 8. API and dashboard boundary
+## 9. Safety and operations
 
-The frontend consumes only the Lambda API; it never queries PostgreSQL or
-third-party sources directly. Every request and event is engine-scoped.
-
-Dashboard states distinguish LIVE, STALE, DEMO, UNAVAILABLE/ERROR and
-NOT VALIDATED. Demo values must never be shown as live. Missing values remain
-null.
-
-The API registry now selects MLS first. Process health and registry metadata
-are implemented; engine runtime remains stopped/unknown until real source and
-model operations exist. Analytics endpoints are not claimed as implemented.
-
-## 9. Data and operational safety
-
-- PostgreSQL access is SELECT-only through the dedicated
-  `cartelinho_reader` role.
-- No INSERT, UPDATE, DELETE, UPSERT, TRUNCATE, DDL, migrations, triggers,
-  functions, schema or permission changes.
-- Never write Lambda data into AlohaScan tables.
-- Never use AlohaScan's write-capable role or credentials.
-- No secrets in GitHub or frontend code.
+- All project files remain under `lambda-experimental/` in Cartelinho.
+- PostgreSQL access uses only the dedicated `cartelinho_reader` role and
+  SELECT-only transactions.
+- No writes, schema changes, migrations, triggers, functions or permission
+  changes in the existing AlohaScan database.
 - Do not modify `/root/scannerv2`, Aloha PM2 processes, Nginx, firewall or
   system services.
+- Never commit secrets or expose credentials to the frontend.
 - No service start, deployment or public exposure without explicit approval.
-- All project files remain under `lambda-experimental/` in Cartelinho.
 - Termius commands must be single-line commands.
 
-## 10. Implementation sequence
+## 10. Delivery sequence
 
-1. Stabilize the shared foundation and API contract; change it only for a
-   demonstrated technical defect with tests.
-2. Audit MLS source artifacts and read-only historical coverage.
-3. Build the independent MLS data-quality and feature pipeline.
-4. Define and implement MLS Lambda calculations and baselines.
-5. Run chronological leakage-safe backtests and calibration.
-6. Expose validated MLS results through the stable API.
-7. Connect and validate the MLS dashboard using real API responses.
-8. Freeze the shared foundation and add the next user-selected competition
-   with its own isolated engine.
-9. Repeat sequentially toward the 200-competition capacity target.
+1. Keep the existing shared foundation stable.
+2. Finish the MLS data contract and the mathematical definition of Lambda.
+3. Implement the independent MLS Lambda calculation engine.
+4. Implement the daily learning, experiment and version lifecycle.
+5. Validate repeatability, temporal integrity and measured refinement.
+6. Expose real calculations and learning history through the backend API.
+7. Connect and validate the frontend using real API responses.
+8. Freeze shared interfaces and add the next selected competition with its
+   own isolated engine.
 
-The project cycle for every change is mandatory:
+Mandatory development cycle:
 **verify → implement → re-analyze → correct → apply**.
