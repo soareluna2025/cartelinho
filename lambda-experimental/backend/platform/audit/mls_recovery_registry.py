@@ -41,10 +41,12 @@ def _provenance(
     return {
         "value": value,
         "source": source,
+        "source_record_id": str(source_id) if source_id is not None else None,
         "source_id": str(source_id) if source_id is not None else None,
         "source_url": metadata.get("url"),
         "collected_at": metadata.get("collected_at"),
         "raw_field": raw_field,
+        "validation_status": "source_value_present",
         "validation": "source_value_present",
     }
 
@@ -100,6 +102,7 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
                 "AlohaScan fixtures_history (read-only reference)",
                 fixture_id, {}, raw_field, value,
             )
+            fields[canonical]["validation_status"] = "reference_identity_score"
             fields[canonical]["validation"] = "reference_identity_score"
 
     if xg_link_valid and xg_orientation_valid:
@@ -141,12 +144,18 @@ def normalize_match(match: dict[str, Any], artifact: dict[str, Any]) -> dict[str
 
     return {
         "fixture_id": fixture_id,
+        "competition_id": "MLS",
         "competition": "MLS",
         "league_id": 253,
         "season": target.get("season", 2026),
         "kickoff_utc": target.get("match_date"),
         "home_team": target.get("home_team_name") or target.get("home_team"),
         "away_team": target.get("away_team_name") or target.get("away_team"),
+        "status": target.get("status_short"),
+        "score": {
+            "home": target.get("home_goals"),
+            "away": target.get("away_goals"),
+        },
         "final_score": {
             "home": target.get("home_goals"),
             "away": target.get("away_goals"),
@@ -236,6 +245,7 @@ def build_registry(artifact: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "schema_version": "1.1.0",
+        "registry_version": "1.1.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source_run_id": artifact.get("run_id"),
         "scope": artifact.get("scope", {}),
@@ -253,7 +263,7 @@ def build_registry(artifact: dict[str, Any]) -> dict[str, Any]:
         "validation_status_counts": dict(sorted(Counter(
             row["validation"]["status"] for row in records
         ).items())),
-        "records": records,
+        "matches": records,
     }
 
 
@@ -276,7 +286,7 @@ def main() -> int:
         json.dumps(registry, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    summary = {key: value for key, value in registry.items() if key != "records"}
+    summary = {key: value for key, value in registry.items() if key != "matches"}
     summary["artifact"] = str(registry_path)
     summary_path.write_text(
         json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
