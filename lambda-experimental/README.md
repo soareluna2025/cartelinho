@@ -13,16 +13,19 @@ MLS (`mls-usa`) is the first laboratory.
 - Dedicated `cartelinho_reader` role; the transaction is verified read-only
   before the historical data query.
 - Chronological Lambda v0.1 calculation. Each match is calculated only from
-  earlier MLS matches; the league baseline has a 30-match warm-up and team
-  rates use a rolling window with prior shrinkage.
+  earlier MLS calendar dates; all fixtures on the same date are calculated
+  from the same prior-day history to prevent same-day result leakage. The league
+  baseline has a 30-match warm-up and team rates use a rolling window with prior
+  shrinkage.
 - Outputs `lambda_home`, `lambda_away`, and
   `lambda_total = lambda_home + lambda_away`.
 - Three fixed candidate windows are compared using chronological MAE and bias.
   Candidate comparison is diagnostic only; no automatic promotion occurs.
 - FastAPI endpoints, persisted latest run, history endpoint, and an HTML
   dashboard served from the same application.
-- Daily job entrypoint is available for cron. Scheduling is a server operation
-  and is not considered active until installed and verified on the host.
+- Daily job entrypoint and isolated systemd service/timer definitions are
+  included. The timer is configured for 04:15 host-local time; it is not active
+  until the units are installed, enabled and verified on the host.
 
 The first formula is a versioned experimental baseline based on historical
 regulation-time goals, not external xG. It is not claimed to be the final
@@ -56,9 +59,13 @@ cd /opt/lambda-experimental/lambda-experimental
 PYTHONPATH=. ../.venv/bin/python -m backend.platform.jobs.daily_mls_learning
 ~~~
 
-A daily cron entry can call that command after the application has been
-verified. It writes only a report under `lambda-experimental/data/`; the
-existing PostgreSQL database remains read-only.
+The systemd units are in `deploy/systemd/`. After the host prerequisites and
+read-only database connection are verified, install the two unit files under
+`/etc/systemd/system/`, run `systemctl daemon-reload`, then enable and start
+`lambda-mls-learning.timer`. The timer launches only the MLS learning job at
+04:15 local time. It writes reports under `lambda-experimental/data/`; the
+existing PostgreSQL database remains read-only. Installation has not yet been
+performed on the VPS.
 
 ## Safety boundary
 
