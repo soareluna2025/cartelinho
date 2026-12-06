@@ -1,7 +1,7 @@
 """FastAPI application for the isolated Lambda Experimental platform.
 
 Importing this module performs no database access and starts no background jobs.
-League engines are registered explicitly; MLS is the first implementation target.
+League engines are registered explicitly; MLS is the first learning engine.
 """
 from __future__ import annotations
 
@@ -20,7 +20,11 @@ ENGINE = {
     "display_name": "Major League Soccer",
     "country": "USA",
     "selected": True,
-    "implementation_status": "recovery_pipeline_available_model_pending",
+    "product_type": "lambda_learning_engine",
+    "implementation_status": "source_recovery_available_lambda_engine_pending",
+    "learning_status": "not_implemented",
+    "prediction_features": False,
+    "betting_features": False,
 }
 
 
@@ -40,8 +44,8 @@ app = FastAPI(
     title="Lambda Experimental API",
     version=API_VERSION,
     description=(
-        "Private serving API for independently validated league engines. "
-        "No database connection is opened during application startup."
+        "API for independent competition-specific Lambda calculation and "
+        "continuous-learning engines. No database connection is opened at startup."
     ),
 )
 
@@ -67,13 +71,13 @@ async def http_exception_handler(
 
 @app.get("/health", tags=["Platform"])
 def health() -> dict[str, Any]:
-    """Process health only; this does not imply that a league engine is live."""
+    """Process health only; this does not imply that an engine is learning."""
     return _envelope({"status": "ok", "service": "lambda-experimental"})
 
 
 @app.get("/api/v1/engines", tags=["Engines"])
 def list_engines() -> dict[str, Any]:
-    """List explicitly selected engines without inventing operational metrics."""
+    """List selected engines without inventing operational metrics."""
     return _envelope([ENGINE.copy()])
 
 
@@ -92,7 +96,9 @@ def get_engine_status(engine_id: str) -> dict[str, Any]:
         "engine_id": ENGINE["engine_id"],
         "league_id": ENGINE["league_id"],
         "status": "stopped",
+        "learning_status": ENGINE["learning_status"],
         "last_started_at": None,
+        "last_learning_run_at": None,
         "last_updated_at": None,
         "data_source_status": "unknown",
         "last_error": None,
