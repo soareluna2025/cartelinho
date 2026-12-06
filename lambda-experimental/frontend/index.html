@@ -46,5 +46,25 @@ function matchCard(m){
  const lambda=document.createElement('div');lambda.className='matchlambda';lambda.textContent='Λ —';
  d.append(title,meta,score,lambda);return d
 }
+async function loadCup(){
+ const response=await api('/mls/cup');
+ const data=response?.data??{};
+ const sections=[['westBracket',data.west],['finalBracket',data.final],['eastBracket',data.east]];
+ for(const [id,value] of sections){
+  const box=document.getElementById(id);
+  box.replaceChildren();
+  const hasItems=Array.isArray(value)?value.length>0:value!==null&&value!==undefined;
+  if(!hasItems){
+   const empty=document.createElement('div');empty.className='empty';
+   empty.textContent='Datele tabloului nu sunt disponibile.';
+   box.append(empty);
+  }else{
+   const empty=document.createElement('div');empty.className='empty';
+   empty.textContent='Datele sunt primite, dar formatul seriilor nu este validat.';
+   box.append(empty);
+  }
+ }
+ show('cup');
+}
 async function loadTeam(id,name,returnTo='conference'){teamReturnScreen=returnTo;document.getElementById('teamName').textContent=name;const box=document.getElementById('matches');box.replaceChildren();const r=await api('/mls/teams/'+encodeURIComponent(id));const rows=r?.data?.last_five??[];if(!rows.length)box.innerHTML='<div class="empty">Meciurile nu sunt disponibile.</div>';else rows.forEach(m=>box.append(matchCard(m)));show('team')}
 </script></main></body></html>
