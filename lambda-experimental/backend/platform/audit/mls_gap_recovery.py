@@ -163,6 +163,117 @@ def match_candidate(target: dict[str, Any], candidates: list[dict[str, Any]],
     }
 
 
+def asa_team_identity(name: Any, teams: list[dict[str, Any]]) -> dict[str, Any] | None:
+    scored = []
+    for team in teams:
+        team_id = pick(team, "team_id", "id")
+        names = [pick(team, "team_name"), pick(team, "team_short_name"),
+                 pick(team, "team_abbreviation")]
+        score = max((team_similarity(name, value) for value in names if value), default=0.0)
+        if team_id is not None:
+            scored.append((score, team))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    if not scored:
+        return None
+    best = scored[0]
+    second = scored[1][0] if len(scored) > 1 else 0.0
+    if best[0] < 0.84 or best[0] - second < 0.035:
+        return {
+            "status": "ambiguous",
+            "requested_name": name,
+            "best_score": round(best[0], 4),
+            "candidate_gap": round(best[0] - second, 4),
+            "candidates": [
+                {"team_id": pick(x[1], "team_id", "id"),
+                 "team_name": pick(x[1], "team_name"),
+                 "team_short_name": pick(x[1], "team_short_name"),
+                 "score": round(x[0], 4)}
+                for x in scored[:3]
+            ],
+        }
+    return {
+        "status": "matched",
+        "team_id": str(pick(best[1], "team_id", "id")),
+        "team_name": pick(best[1], "team_name"),
+        "confidence": round(best[0], 4),
+    }
+
+
+def match_asa_candidate(target: dict[str, Any], games: list[dict[str, Any]],
+                        teams: list[dict[str, Any]]) -> dict[str, Any] | None:
+    home = asa_team_identity(target.get("home_team_name"), teams)
+    away = asa_team_identity(target.get("away_team_name"), teams)
+    if not home or home.get("status") != "matched" or not away or away.get("status") != "matched":
+        return {
+            "source": "ASA games",
+            "status": "team_identity_unresolved",
+            "home_team": home,
+            "away_team": away,
+        }
+    target_date = parse_date(target.get("match_date"))
+    candidates = []
+    for game in games:
+        game_home = str(pick(game, "home_team_id") or "")
+        game_away = str(pick(game, "away_team_id") or "")
+        if game_home == home["team_id"] and game_away == away["team_id"]:
+            orientation = "home_away"
+        elif game_home == away["team_id"] and game_away == home["team_id"]:
+            orientation = "reversed"
+        else:
+            continue
+        game_date = parse_date(pick(game, "date_time_utc", "date"))
+        if not target_date or not game_date:
+            continue
+        day_gap = abs((game_date.date() - target_date.date()).days)
+        if day_gap > 1:
+            continue
+        score_match = (
+            int(pick(game, "home_score") or -999) == int(target["home_goals"]) and
+            int(pick(game, "away_score") or -999) == int(target["away_goals"])
+        ) if orientation == "home_away" else (
+            int(pick(game, "home_score") or -999) == int(target["away_goals"]) and
+            int(pick(game, "away_score") or -999) == int(target["home_goals"])
+        )
+        candidates.append({
+            "game": game, "orientation": orientation, "day_gap": day_gap,
+            "score_match": score_match,
+            "team_confidence": min(home["confidence"], away["confidence"]),
+            "date_time_utc": pick(game, "date_time_utc"),
+        })
+    if not candidates:
+        return {
+            "source": "ASA games",
+            "status": "no_game_for_resolved_team_ids",
+            "home_team": home, "away_team": away,
+        }
+    candidates.sort(key=lambda x: (not x["score_match"], x["day_gap"]))
+    best = candidates[0]
+    if len(candidates) > 1 and (
+        candidates[1]["score_match"] == best["score_match"] and
+        candidates[1]["day_gap"] == best["day_gap"]
+    ):
+        return {
+            "source": "ASA games", "status": "ambiguous",
+            "home_team": home, "away_team": away,
+            "candidates": [
+                {"game_id": pick(x["game"], "game_id"),
+                 "date_time_utc": x["date_time_utc"],
+                 "score_match": x["score_match"], "day_gap": x["day_gap"]}
+                for x in candidates[:3]
+            ],
+        }
+    return {
+        "source": "ASA games", "status": "matched",
+        "match_confidence": best["team_confidence"],
+        "day_gap": best["day_gap"],
+        "orientation": best["orientation"],
+        "score_match": best["score_match"],
+        "source_id": pick(best["game"], "game_id"),
+        "record": best["game"],
+        "team_identity": {"home": home, "away": away},
+    }
+
+
 def read_targets() -> list[dict[str, Any]]:
     host = os.environ.get("PGHOST")
     passfile = Path(os.environ.get("PGPASSFILE", "/opt/lambda-experimental/.pgpass"))
@@ -219,6 +330,8 @@ def main() -> int:
     asa_xg_url = query_url(f"{ASA}/mls/games/xgoals", {"season_name": "2026"})
     asa_games, asa_games_meta = json_request(asa_games_url)
     asa_xg, asa_xg_meta = json_request(asa_xg_url)
+    asa_teams_url = f"{ASA}/mls/teams"
+    asa_teams, asa_teams_meta = json_request(asa_teams_url)
 
     # MLS official match listing is split by competition to include playoffs.
     dates = [parse_date(x["match_date"]) for x in targets if x.get("match_date")]
@@ -239,6 +352,7 @@ def main() -> int:
 
     asa_game_rows = rows_from(asa_games)
     asa_xg_rows = rows_from(asa_xg)
+    asa_team_rows = rows_from(asa_teams)
     xg_by_id = {
         str(pick(x, "game_id", "id")): x for x in asa_xg_rows
         if pick(x, "game_id", "id") is not None
@@ -246,7 +360,7 @@ def main() -> int:
 
     results = []
     for target in targets:
-        asa_match = match_candidate(target, asa_game_rows, "ASA games")
+        asa_match = match_asa_candidate(target, asa_game_rows, asa_team_rows)
         asa_xg_match = None
         if asa_match and asa_match.get("status") == "matched":
             game_id = str(asa_match.get("source_id"))
@@ -280,6 +394,7 @@ def main() -> int:
         "sources": {
             "asa_games": {"metadata": asa_games_meta, "payload": asa_games},
             "asa_game_xgoals": {"metadata": asa_xg_meta, "payload": asa_xg},
+            "asa_teams": {"metadata": asa_teams_meta, "payload": asa_teams},
             "mls_official_match_lists": {"metadata": official_meta,
                                          "records": official_rows},
         },
@@ -295,6 +410,8 @@ def main() -> int:
         "source_status": {
             "asa_games_http": asa_games_meta["http_status"],
             "asa_xgoals_http": asa_xg_meta["http_status"],
+            "asa_teams_http": asa_teams_meta["http_status"],
+            "asa_teams_rows": len(asa_team_rows),
             "mls_official_http": [x["http_status"] for x in official_meta],
             "asa_games_rows": len(asa_game_rows),
             "asa_xgoals_rows": len(asa_xg_rows),
@@ -302,7 +419,9 @@ def main() -> int:
         },
         "counts": {
             "asa_matched": sum(1 for x in results if x["asa"] and x["asa"].get("status") == "matched"),
-            "asa_ambiguous": sum(1 for x in results if x["asa"] and x["asa"].get("status") == "ambiguous"),
+            "asa_ambiguous": sum(1 for x in results if x["asa"] and x["asa"].get("status") in ("ambiguous", "team_identity_unresolved")),
+            "asa_team_identity_matched": sum(1 for x in results if x["asa"] and x["asa"].get("status") == "matched"),
+            "asa_score_match": sum(1 for x in results if x["asa"] and x["asa"].get("status") == "matched" and x["asa"].get("score_match")),
             "asa_xg_found": sum(1 for x in results if x["asa_xgoals"] and x["asa_xgoals"].get("status") == "matched_by_game_id"),
             "mls_official_matched": sum(1 for x in results if x["mls_official"] and x["mls_official"].get("status") == "matched"),
             "mls_official_detail_ok": sum(1 for x in results if x["mls_official_detail"] and x["mls_official_detail"].get("record") is not None),
