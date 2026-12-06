@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080b0a">
+<title>Lambda Experimental · MLS</title>
+<style>
+:root{color-scheme:dark;--bg:#080b0a;--panel:#111715;--line:#24332d;--green:#00d68a;--muted:#91a39a;--text:#e9f2ed;--red:#ff6b6b;--amber:#e8bc5b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#10251c 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:1240px;margin:auto;padding:28px 22px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding-bottom:22px}
+.brand{font-size:12px;letter-spacing:.18em;color:var(--green);font-weight:800}.title{font-size:clamp(25px,4vw,38px);font-weight:750;letter-spacing:-.04em;margin:8px 0 2px}.sub{color:var(--muted);font-size:13px}
+.status{border:1px solid var(--line);border-radius:999px;padding:8px 13px;color:var(--amber);font-size:12px;white-space:nowrap}.status.live{color:var(--green);border-color:#1d6749}.status.error{color:var(--red);border-color:#743c3c}
+.actions{display:flex;align-items:center;gap:12px;margin:22px 0}.btn{background:var(--green);color:#06120c;border:0;border-radius:8px;padding:12px 18px;font-weight:800;cursor:pointer}.btn:disabled{opacity:.55;cursor:wait}.stamp{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.panel{background:linear-gradient(145deg,#141d19,#0e1411);border:1px solid var(--line);border-radius:13px;padding:17px;min-width:0}.kicker{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.12em}.value{font-size:30px;font-weight:750;letter-spacing:-.04em;margin:8px 0 2px;font-variant-numeric:tabular-nums}.hint{font-size:12px;color:var(--muted)}
+.section{margin-top:22px}.section h2{font-size:17px;margin:0 0 12px}.two{display:grid;grid-template-columns:1.15fr .85fr;gap:13px}.lambda{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.lambda .panel{background:#0d1712}.lambda .value{color:var(--green);font-size:27px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.08em}td.num{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto}.note{border-left:3px solid var(--green);padding:10px 13px;background:#0d1712;color:#b9c9c0;font-size:12px;margin-top:14px}.empty{color:var(--muted);padding:16px 0;font-size:13px}.err{color:var(--red);white-space:pre-wrap;font-size:13px}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
+@media(max-width:520px){.wrap{padding:18px 13px 40px}.top{align-items:flex-start;flex-direction:column}.grid{gap:9px}.panel{padding:13px}.value{font-size:25px}.lambda{gap:7px}.lambda .panel{padding:10px}.lambda .value{font-size:21px}.actions{align-items:flex-start;flex-direction:column}}
+</style></head>
+<body><main class="wrap">
+<header class="top"><div><div class="brand">LAMBDA EXPERIMENTAL / ENGINE 01</div><div class="title">Major League Soccer</div><div class="sub">Motor independent de calcul și învățare · date istorice MLS</div></div><div id="status" class="status">NECONECTAT LA DATE</div></header>
+<div class="actions"><button id="run" class="btn">Rulează calculul pe date reale</button><span id="stamp" class="stamp">Așteaptă prima rulare</span></div>
+<section class="grid">
+<div class="panel"><div class="kicker">Meciuri istorice încărcate</div><div id="matches" class="value">—</div><div class="hint">MLS · 2018–2026 · FT</div></div>
+<div class="panel"><div class="kicker">Calcule Lambda efectuate</div><div id="calculated" class="value">—</div><div class="hint">cronologic, fără date viitoare</div></div>
+<div class="panel"><div class="kicker">Versiune formulă</div><div id="version" class="value" style="font-size:19px">—</div><div class="hint">candidat de cercetare</div></div>
+<div class="panel"><div class="kicker">MAE diagnostic</div><div id="mae" class="value">—</div><div class="hint">diferență medie față de goluri</div></div>
+</section>
+<section class="section"><h2>Ultimul calcul istoric</h2><div class="lambda">
+<div class="panel"><div class="kicker">λ Home</div><div id="lh" class="value">—</div><div id="home-team" class="hint">gazde</div></div>
+<div class="panel"><div class="kicker">λ Away</div><div id="la" class="value">—</div><div id="away-team" class="hint">oaspeți</div></div>
+<div class="panel"><div class="kicker">λ Total</div><div id="lt" class="value">—</div><div class="hint">λ Home + λ Away</div></div></div><div id="score" class="hint" style="margin-top:9px">Scor istoric: —</div></section>
+<section class="section two">
+<div class="panel"><h2>Învățare / comparație candidați</h2><div class="scroll"><table><thead><tr><th>Versiune</th><th>Fereastră</th><th class="num">Meciuri</th><th class="num">MAE</th></tr></thead><tbody id="candidates"><tr><td colspan="4" class="empty">Nicio rulare încă</td></tr></tbody></table></div><div class="note">Motorul compară variantele pe istoric cronologic. Nicio variantă nu se promovează automat; rezultatul este diagnostic, nu validare independentă.</div></div>
+<div class="panel"><h2>Starea motorului</h2><table><tbody><tr><td>Campionat</td><td class="num">MLS – USA</td></tr><tr><td>Sursă</td><td class="num">PostgreSQL / fixtures_history</td></tr><tr><td>Acces DB</td><td class="num">SELECT ONLY</td></tr><tr><td>Învățare</td><td id="learning" class="num">nepornită</td></tr><tr><td>Promovare</td><td id="promotion" class="num">blocată implicit</td></tr><tr><td>Istoric Lambda</td><td id="points" class="num">—</td></tr></tbody></table></div>
+</section>
+<section class="section panel"><h2>Ultimele valori Lambda calculate</h2><div class="scroll"><table><thead><tr><th>Data</th><th>Meci</th><th>Scor</th><th class="num">λ Home</th><th class="num">λ Away</th><th class="num">λ Total</th></tr></thead><tbody id="history"><tr><td colspan="6" class="empty">Nicio rulare încă</td></tr></tbody></table></div></section>
+<div id="error" class="err" role="alert"></div><footer class="sub" style="margin-top:25px">Lambda Experimental · MLS este primul laborator. Fără ponturi, predicții de meci, cote sau funcții de pariere.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function setStatus(t,k){$("status").textContent=t;$("status").className="status "+(k||"");}
+function fmt(v){return v==null?"—":Number(v).toFixed(4);}
+function render(d){
+$("error").textContent="";setStatus("DATE REALE ÎNCĂRCATE","live");$("stamp").textContent="Ultima rulare: "+new Date(d.generated_at).toLocaleString("ro-RO");
+$("matches").textContent=Number(d.matches_loaded||0).toLocaleString("ro-RO");$("calculated").textContent=Number(d.history_points||0).toLocaleString("ro-RO");$("version").textContent=d.formula_version||"—";$("mae").textContent=d.metrics?fmt(d.metrics.mae_goals):"—";
+const x=d.latest_historical_lambda||{};$("lh").textContent=fmt(x.lambda_home);$("la").textContent=fmt(x.lambda_away);$("lt").textContent=fmt(x.lambda_total);$("home-team").textContent=x.home_team||"gazde";$("away-team").textContent=x.away_team||"oaspeți";
+$("score").textContent=x.score?"Scor istoric: "+x.home_team+" "+x.score.home+" – "+x.score.away+" "+x.away_team+" · "+x.match_date:"Scor istoric indisponibil";
+$("learning").textContent=d.learning?.learning_status||"—";$("promotion").textContent=d.promotion_status||"—";$("points").textContent=Number(d.history_points||0).toLocaleString("ro-RO");
+const cs=d.learning?.candidate_results||[];$("candidates").innerHTML=cs.map(c=>"<tr><td>"+c.formula_version+"</td><td class='num'>"+c.window+"</td><td class='num'>"+c.matches_calculated+"</td><td class='num'>"+(c.metrics?fmt(c.metrics.mae_goals):"—")+"</td></tr>").join("")||'<tr><td colspan="4" class="empty">Date insuficiente</td></tr>';
+}
+async function loadLatest(){try{const r=await fetch("/api/v1/engines/mls-usa/latest");if(r.ok)render(await r.json());}catch(e){setStatus("API INDISPONIBILĂ","error");}}
+$("run").addEventListener("click",async()=>{const b=$("run");b.disabled=true;b.textContent="Se calculează…";$("error").textContent="";setStatus("CALCUL ÎN DESFĂȘURARE","");
+try{const r=await fetch("/api/v1/engines/mls-usa/run",{method:"POST"});const d=await r.json();if(!r.ok)throw new Error(d.detail||d.error?.message||"Calculul nu a putut fi executat");render(d);
+const h=await fetch("/api/v1/engines/mls-usa/history?limit=20");if(h.ok){const hist=await h.json();$("history").innerHTML=hist.items.slice().reverse().map(v=>"<tr><td>"+String(v.match_date).slice(0,10)+"</td><td>"+v.home_team+" – "+v.away_team+"</td><td>"+v.score.home+"–"+v.score.away+"</td><td class='num'>"+fmt(v.lambda_home)+"</td><td class='num'>"+fmt(v.lambda_away)+"</td><td class='num'>"+fmt(v.lambda_total)+"</td></tr>").join("")||'<tr><td colspan="6" class="empty">Nu există puncte calculate</td></tr>';}}
+catch(e){setStatus("EROARE","error");$("error").textContent=e.message;}finally{b.disabled=false;b.textContent="Rulează calculul pe date reale";}});
+loadLatest();
+</script></body></html>
