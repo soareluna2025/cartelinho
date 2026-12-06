@@ -53,7 +53,7 @@ def run_mls_postgres_audit(
 
 def _run_mls_postgres_audit_in_transaction(
     connection: psycopg2.extensions.connection,
-    config: MLSAuditConfig = MLSAuditConfig(),
+    config: MLSAuditConfig,
 ) -> dict[str, Any]:
     """Run one MLS inventory and reconciliation pass in a read-only transaction.
 
