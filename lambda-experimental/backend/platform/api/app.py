@@ -1,13 +1,15 @@
 """FastAPI application for the isolated Lambda Experimental platform."""
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -113,6 +115,60 @@ def get_engine_status(engine_id: str) -> dict[str, Any]:
         "scheduled_automation": "configured_in_repository_not_installed",
         "implementation_status": ENGINE["implementation_status"],
     })
+
+
+@app.websocket("/ws")
+async def dashboard_websocket(websocket: WebSocket) -> None:
+    """Push latest MLS learning-run changes to connected dashboards."""
+    await websocket.accept()
+    report_path = _data_dir() / "latest.json"
+    last_signature: tuple[int, int] | None = None
+    last_tick = 0.0
+
+    try:
+        while True:
+            try:
+                if report_path.is_file():
+                    stat = report_path.stat()
+                    signature = (stat.st_mtime_ns, stat.st_size)
+                    if signature != last_signature:
+                        report = json.loads(report_path.read_text(encoding="utf-8"))
+                        await websocket.send_json({
+                            "type": "LAMBDA_UPDATE",
+                            "payload": {
+                                "generated_at": report.get("generated_at"),
+                                "engine_id": report.get("engine_id", "mls-usa"),
+                            },
+                        })
+                        last_signature = signature
+
+                now = time.monotonic()
+                if now - last_tick >= 10:
+                    await websocket.send_json({
+                        "type": "TICK",
+                        "payload": {"ts": int(time.time() * 1000)},
+                    })
+                    last_tick = now
+
+                try:
+                    message = await asyncio.wait_for(
+                        websocket.receive_json(), timeout=1.0
+                    )
+                    if isinstance(message, dict):
+                        if message.get("type") == "SYNC":
+                            last_signature = None
+                        elif message.get("type") == "PING":
+                            await websocket.send_json({
+                                "type": "PONG",
+                                "payload": {"ts": int(time.time() * 1000)},
+                            })
+                except asyncio.TimeoutError:
+                    pass
+            except (OSError, ValueError, TypeError):
+                # A partially written or temporarily unavailable report is retried.
+                pass
+    except WebSocketDisconnect:
+        return
 
 
 app.include_router(mls_audit_router)
