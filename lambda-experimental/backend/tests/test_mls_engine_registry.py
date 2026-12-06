@@ -129,6 +129,24 @@ def test_unconfirmed_external_score_blocks_score_label_eligibility():
     assert any(item["code"] == "EXTERNAL_SCORE_NOT_CONFIRMED" for item in result["issues"])
 
 
+def test_xg_score_mismatch_is_explicitly_quarantined_warning():
+    match = valid_match()
+    match["validation"]["status"] = "ASA_SCORE_CONFIRMED_XG_SCORE_MISMATCH"
+    match["source_matches"]["asa_xgoals_score_match"] = False
+    # Quarantined values are intentionally absent from usable fields.
+    match["fields"] = {}
+    result = audit_registry({"matches": [match]})
+    assert result["integrity_passed"] is True
+    assert result["score_labels_confirmed"] is True
+    assert result["xg_complete_records"] == 0
+    assert result["xg_quarantined_records"] == 1
+    assert any(
+        item["code"] == "XG_SCORE_MISMATCH_QUARANTINED"
+        and item["fixture_id"] == 101
+        for item in result["warnings"]
+    )
+
+
 def test_partial_xg_does_not_invalidate_confirmed_score_label():
     match = valid_match()
     del match["fields"]["away_xg"]
