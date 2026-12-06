@@ -1,7 +1,7 @@
 # Lambda Experimental — API Contract
 
 **Version:** v1 draft  
-**Status:** proposed interface; not yet fully implemented  
+**Status:** partially implemented; initial platform and engine endpoints are available, while match analytics endpoints remain planned  
 **Audience:** backend and frontend
 
 This contract is the integration boundary between the shared platform, independent league engines and the LIVE dashboards. The frontend consumes this API only; it does not connect directly to PostgreSQL.
@@ -179,3 +179,20 @@ The frontend must visibly distinguish live data, stale data, unavailable data an
 - Live event transport and refresh cadence.
 - Authentication and external exposure requirements for the dashboard API.
 - MLS-specific Figma design and exact widget-to-field mapping.
+
+## 12. Current implementation snapshot
+
+The FastAPI application entrypoint is `backend.platform.api.app:app`. The following endpoints are implemented and covered by offline contract tests:
+
+| Method | Path | Current behavior |
+|---|---|---|
+| GET | `/health` | Process health only; does not imply an engine is live |
+| GET | `/api/v1/engines` | Lists the explicitly selected MLS engine |
+| GET | `/api/v1/engines/{engine_id}` | Returns engine metadata |
+| GET | `/api/v1/engines/{engine_id}/status` | Reports stopped/unknown until real runtime and source monitoring exist |
+| POST | `/api/audit/mls` | Manually runs the approved read-only MLS PostgreSQL audit |
+| GET | `/api/audit/mls/latest` | Reads the latest saved audit report |
+
+All versioned platform responses use the documented `data/meta/error` envelope. Unknown engine IDs return a structured 404. The audit router performs no database access during import or application startup; the explicit POST request is the only route that initiates the read-only audit.
+
+The overview, trend, activity, matches, match detail and live event endpoints remain unimplemented. They must be added only when they can return real, validated data; no demo or fabricated live values are permitted.
