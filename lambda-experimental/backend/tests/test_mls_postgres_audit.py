@@ -8,7 +8,7 @@ import types
 import unittest
 
 
-MODULE_PATH = pathlib.Path(__file__).parents[1] / "platform" / "audit" / "mls_postgres.py"
+MODULE_PATH = pathlib.Path(__file__).parents[1] / "leagues" / "mls" / "audit_data.py"
 fake_psycopg2 = types.ModuleType("psycopg2")
 fake_psycopg2.extensions = types.SimpleNamespace(connection=object)
 sys.modules.setdefault("psycopg2", fake_psycopg2)
