@@ -26,7 +26,7 @@ def _data_dir() -> Path:
     return Path(__file__).resolve().parents[3] / "data" / "mls-usa" / "lambda"
 
 
-def _read_mls_history() -> list[dict[str, Any]]:
+def _configured_league_id() -> int:
     raw_id = os.environ.get("LAMBDA_MLS_POSTGRES_LEAGUE_ID", str(DEFAULT_LEAGUE_ID))
     try:
         league_id = int(raw_id)
@@ -34,7 +34,11 @@ def _read_mls_history() -> list[dict[str, Any]]:
         raise RuntimeError("LAMBDA_MLS_POSTGRES_LEAGUE_ID must be an integer") from exc
     if league_id <= 0:
         raise RuntimeError("LAMBDA_MLS_POSTGRES_LEAGUE_ID must be positive")
+    return league_id
 
+
+def _read_mls_history() -> list[dict[str, Any]]:
+    league_id = _configured_league_id()
     connection = _connect_read_only()
     try:
         with connection.cursor() as cursor:
@@ -109,7 +113,7 @@ def run_lambda_learning() -> dict[str, Any]:
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "data_source": "PostgreSQL elefant / fixtures_history",
             "database_access": "SELECT_ONLY_TRANSACTION_READ_ONLY_VERIFIED",
-            "scope": {"league_id": 253, "seasons": [2018, 2026], "status": "FT"},
+            "scope": {"league_id": _configured_league_id(), "seasons": [2018, 2026], "status": "FT"},
             "matches_loaded": len(rows),
             "active_diagnostic": active,
             "learning": learning,
