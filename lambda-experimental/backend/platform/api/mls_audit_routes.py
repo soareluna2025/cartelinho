@@ -101,7 +101,7 @@ def run_mls_audit() -> dict[str, Any]:
             connection,
             MLSAuditConfig(
                 league_id=postgres_league_id,
-                first_season=2024,
+                first_season=2018,
                 last_season=2026,
             ),
         )
