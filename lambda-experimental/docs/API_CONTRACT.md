@@ -178,7 +178,7 @@ The frontend must visibly distinguish live data, stale data, unavailable data an
 - Ecuador LigaPro season/competition scope and match eligibility rules.
 - Live event transport and refresh cadence.
 - Authentication and external exposure requirements for the dashboard API.
-- MLS-specific Figma design and exact widget-to-field mapping.
+- Ecuador LigaPro Figma widget-to-field mapping and exact field formatting.
 
 ## 12. Current implementation snapshot
 
