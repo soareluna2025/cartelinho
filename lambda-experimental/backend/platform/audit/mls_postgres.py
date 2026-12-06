@@ -15,7 +15,9 @@ import psycopg2
 
 @dataclass(frozen=True)
 class MLSAuditConfig:
-    league_id: int = 253
+    # The PostgreSQL league_id is an internal DB key and must be discovered,
+    # never assumed to equal an external provider's league identifier.
+    league_id: int
     first_season: int = 2024
     last_season: int = 2026
 
@@ -37,7 +39,7 @@ def _safe_int(value: Any) -> int:
 
 def run_mls_postgres_audit(
     connection: psycopg2.extensions.connection,
-    config: MLSAuditConfig = MLSAuditConfig(),
+    config: MLSAuditConfig,
 ) -> dict[str, Any]:
     """Run the audit and always close its read-only transaction with ROLLBACK."""
     if connection.closed:
