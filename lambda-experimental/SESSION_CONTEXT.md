@@ -262,3 +262,52 @@ This section supersedes earlier statements in this journal that named Ecuador Li
 - The minimal FastAPI skeleton was created locally under `lambda-experimental/backend/platform/api/main.py`; syntax, imports/routes and OpenAPI checks passed. The service has not been started.
 - No PostgreSQL access occurred during this documentation update. No database or AlohaScan changes were made.
 - Next action: synchronize the local Vultr clone with the documentation commits, inspect Git status (the local backend directory is currently untracked), then continue defining MLS data scope. Do not overwrite or discard the untracked backend files.
+
+
+## Sesiunea 2026-12-06 — arhitectura multi-campionat și politica API-urilor oficiale
+
+### Decizie de produs confirmată de utilizator
+Lambda Experimental va fi o platformă centrală cu motoare independente pentru fiecare campionat selectat explicit de utilizator. MLS este primul motor. Seria A, Bundesliga, Premier League și alte competiții sunt exemple de motoare viitoare, nu ligi deja activate sau ordonate.
+
+### Politica surselor
+- Pentru fiecare competiție investigăm mai întâi API-ul/feed-ul oficial al organizatorului, ligii sau federației.
+- API-ul oficial este sursa preferată, nu o presupunere: verificăm accesul, termenii, rate limits, endpoint-urile, sezoanele, fazele și acoperirea reală.
+- Dacă API-ul oficial nu există sau nu acoperă toate datele, folosim site-uri/documente oficiale și, numai pentru golurile rămase, surse secundare documentate.
+- Datele din PostgreSQL pot completa și valida istoricul prin acces strict SELECT-only.
+- Fiecare câmp trebuie să păstreze proveniența; conflictele între surse se marchează, nu se suprascriu în tăcere.
+
+### Arhitectura decisă
+- Un nucleu comun: registry, API contracts, canonical schema, source adapters, validation, monitoring, dashboard shell.
+- Un motor separat pentru fiecare ligă: conectori, configurare, feature engineering, model, Lambda, backtesting și monitorizare proprii.
+- Niciun motor nu preia automat Lambda sau parametrii modelului altui campionat.
+- Nu se activează/adaugă campionate automat; utilizatorul decide fiecare campionat și momentul.
+- Frontend-ul comunică doar cu API-ul intern Lambda, niciodată direct cu PostgreSQL sau API-urile externe.
+- Colectăm cât mai multe date relevante disponibile: structură competiție, meciuri/rezultate, echipe/logo-uri, loturi/antrenori, statistici, xG, formă, disponibilitate și context. Acoperirea și timestamp-urile trebuie verificate; mai multe date nu înseamnă automat predicții mai bune.
+- Lambda se validează prin backtesting cronologic, fără leakage; meciurile cu același kickoff nu se folosesc reciproc ca informație anterioară. Nu publicăm acuratețe fără metodă, eșantion și perioadă reproductibile.
+
+### MLS — sursa oficială
+- MLS rămâne primul motor (mls-usa).
+- MLS Stats API este candidatul inițial de sursă oficială.
+- Acoperirea endpoint-urilor și sezoanelor, în special 2018–2023, trebuie verificată înainte de a presupune că API-ul acoperă tot istoricul.
+- Regular Season și MLS Cup Playoffs trebuie separate; runde, serii Best-of-3, scor regulamentar, prelungiri și penalty-uri trebuie păstrate distinct.
+- Nicio integrare MLS nu a fost încă implementată și nu s-a pornit niciun colector.
+
+### Documentație publicată
+- Actualizat lambda-experimental/docs/ARCHITECTURE.md cu politica official-source-first, motoare izolate, canonical data/provenance, categorii de date, model validation și limitele de siguranță.
+- Creat lambda-experimental/docs/MULTI_LEAGUE_ENGINE_ARCHITECTURE.md ca specificație detaliată a arhitecturii multi-campionat.
+- Actualizat acest SESSION_CONTEXT.md cu deciziile și următorii pași.
+- Branch țintă: lambda-experimental-foundation.
+- Commiturile trebuie verificate după publicare; nu publica pe main.
+
+### Impact și siguranță
+- Modificări doar în documentația GitHub a proiectului Lambda.
+- Nu s-au rulat comenzi pe Vultr în această sesiune.
+- Nu s-a accesat sau modificat PostgreSQL.
+- Nu s-au schimbat fișiere, procese, PM2, Nginx, firewall sau servicii AlohaScan.
+- Nu s-a instalat niciun pachet și nu s-a pornit niciun serviciu.
+
+### Următorul pas
+1. Verifică commitul și conținutul publicat pe lambda-experimental-foundation.
+2. Citește specificația nouă înainte de orice implementare.
+3. Continuă cu verificarea tehnică a MLS Stats API: endpoints, acces, terms, rate limits și acoperire istorică.
+4. Nu implementa conectorul și nu adăuga alt campionat până la verificarea sursei și deciziile utilizatorului.
