@@ -125,6 +125,8 @@ def run_chronological_engine(
     prior_home_goals = 0.0
     prior_away_goals = 0.0
     prior_match_count = 0
+    latest_league_home_avg: float | None = None
+    latest_league_away_avg: float | None = None
 
     for row in matches:
         # Use only the league baseline available before this match.
@@ -132,6 +134,8 @@ def run_chronological_engine(
         if prior_match_count >= 30:
             league_home_avg = prior_home_goals / prior_match_count
             league_away_avg = prior_away_goals / prior_match_count
+            latest_league_home_avg = league_home_avg
+            latest_league_away_avg = league_away_avg
             result = calculate_match_lambda(
                 row, history, league_home_avg, league_away_avg, config
             )
@@ -177,10 +181,14 @@ def run_chronological_engine(
         "warmup_excluded": warmup_excluded,
         "window": config.window,
         "prior_matches": config.prior_matches,
-        "league_baseline": {
-            "home_goals_per_match": round(league_home_avg, 5),
-            "away_goals_per_match": round(league_away_avg, 5),
-        },
+        "league_baseline": (
+            {
+                "home_goals_per_match": round(latest_league_home_avg, 5),
+                "away_goals_per_match": round(latest_league_away_avg, 5),
+            }
+            if latest_league_home_avg is not None and latest_league_away_avg is not None
+            else None
+        ),
         "latest_historical_lambda": latest,
         "lambda_rows": calculated,
         "metrics": metrics,
