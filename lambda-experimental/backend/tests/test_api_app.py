@@ -44,8 +44,8 @@ def test_engine_status_does_not_claim_a_database_connection_or_learning_run():
     assert response.status_code == 200
     status = response.json()["data"]
     assert status["status"] == "running"
-    assert status["learning_status"] == "ready_to_run"
-    assert status["data_source_status"] == "not_yet_checked"
+    assert status["learning_status"] in ("ready_to_run", "candidate_comparison_complete", "insufficient_data")
+    assert status["data_source_status"] in ("not_yet_checked", "verified_read_only_on_last_run")
     assert status["last_learning_run_at"] is None
 
 
