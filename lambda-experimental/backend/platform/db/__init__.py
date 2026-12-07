@@ -1,1 +1,1 @@
-"""Database adapters for Lambda Experimental."""
+"""Database access helpers for the Lambda platform."""
