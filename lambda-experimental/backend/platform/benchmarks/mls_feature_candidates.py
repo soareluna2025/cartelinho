@@ -130,14 +130,15 @@ def _adjust(base: dict[str, float], feature: str, value: float, weight: float):
 def _new_stats() -> dict[str, float | int]:
     return {
         "validation_model_sum": 0.0, "validation_baseline_sum": 0.0,
-        "validation_matches": 0, "test_model_sum": 0.0,
-        "test_baseline_sum": 0.0, "test_matches": 0,
+        "validation_matches": 0, "validation_active_sum": 0.0,
+        "test_model_sum": 0.0, "test_baseline_sum": 0.0,
+        "test_active_sum": 0.0, "test_matches": 0,
     }
 
 
 def _record(stats: dict[str, Any], prediction: dict[str, float] | None,
-            row: dict[str, Any], baseline: tuple[float, float] | None,
-            phase: str) -> None:
+            active_prediction: dict[str, float], row: dict[str, Any],
+            baseline: tuple[float, float] | None, phase: str) -> None:
     if prediction is None or baseline is None:
         return
     actual_home, actual_away = int(row["home_goals"]), int(row["away_goals"])
@@ -145,11 +146,16 @@ def _record(stats: dict[str, Any], prediction: dict[str, float] | None,
         _poisson_deviance(actual_home, prediction["lambda_home"])
         + _poisson_deviance(actual_away, prediction["lambda_away"])
     )
+    active_deviance = (
+        _poisson_deviance(actual_home, active_prediction["lambda_home"])
+        + _poisson_deviance(actual_away, active_prediction["lambda_away"])
+    )
     baseline_deviance = (
         _poisson_deviance(actual_home, baseline[0])
         + _poisson_deviance(actual_away, baseline[1])
     )
     stats[f"{phase}_model_sum"] += model_deviance
+    stats[f"{phase}_active_sum"] += active_deviance
     stats[f"{phase}_baseline_sum"] += baseline_deviance
     stats[f"{phase}_matches"] += 1
 
@@ -216,11 +222,21 @@ def _is_incremental_parameter(feature: str, parameter: float) -> bool:
 
 
 def _metric_for(stats: dict[str, Any], phase: str) -> dict[str, Any]:
-    return _metrics(
+    metrics = _metrics(
         stats[f"{phase}_model_sum"],
         stats[f"{phase}_baseline_sum"],
         stats[f"{phase}_matches"],
     )
+    count = stats[f"{phase}_matches"]
+    active = stats[f"{phase}_active_sum"] / count if count else None
+    candidate = metrics["model_poisson_deviance_per_match"]
+    improvement = (
+        (active - candidate) / active * 100.0
+        if active is not None and candidate is not None and active > 0 else None
+    )
+    metrics["active_formula_deviance_per_match"] = round(active, 6) if active is not None else None
+    metrics["improvement_vs_active_formula_pct"] = round(improvement, 3) if improvement is not None else None
+    return metrics
 
 
 def evaluate_feature_season(row_factory: Callable[[int], Any],
@@ -292,7 +308,7 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
                         )
                         _record(
                             candidate_stats[feature][parameter],
-                            prediction, row, baseline_average, phase,
+                            prediction, base, row, baseline_average, phase,
                         )
 
         _append_state_for_feature_engine(goal_history, batch, goal_totals)
@@ -321,10 +337,12 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
                 "test": test,
             })
             improvement = validation["improvement_vs_12m_baseline_pct"]
+            active_improvement = validation["improvement_vs_active_formula_pct"]
             if (
                 _is_incremental_parameter(feature, parameter)
                 and validation["evaluated_matches"] >= MIN_VALIDATION_MATCHES
                 and improvement is not None and improvement > 0
+                and active_improvement is not None and active_improvement > 0
             ):
                 eligible.append((improvement, parameter))
         if not eligible:
@@ -345,6 +363,8 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
             test_metrics["evaluated_matches"] >= MIN_VALIDATION_MATCHES
             and test_metrics["improvement_vs_12m_baseline_pct"] is not None
             and test_metrics["improvement_vs_12m_baseline_pct"] > 0
+            and test_metrics["improvement_vs_active_formula_pct"] is not None
+            and test_metrics["improvement_vs_active_formula_pct"] > 0
         )
         features[feature] = {
             "status": "evaluated" if test_metrics["evaluated_matches"] else "insufficient_test_feature_data",
