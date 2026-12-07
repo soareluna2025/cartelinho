@@ -57,12 +57,14 @@ def test_standings_query_uses_latest_row_and_exact_conference(monkeypatch):
     assert payload["lambda"] == "—"
     sql = cursor.execute.call_args.args[0]
     params = cursor.execute.call_args.args[1]
+    assert "MAX(season) AS season" in sql
+    assert "latest_season" in sql
     assert "ROW_NUMBER() OVER" in sql
     assert "PARTITION BY team_id" in sql
     assert "ORDER BY updated_at DESC NULLS LAST" in sql
     assert "ORDER BY rank ASC" in sql
     assert "group_name = %s" in sql
-    assert params == (253, 2026, "Western Conference")
+    assert params == (253, "Western Conference")
     connection.rollback.assert_called_once()
     connection.close.assert_called_once()
 
@@ -80,7 +82,7 @@ def test_east_standings_uses_eastern_conference(monkeypatch):
     assert response.json()["data"] == [
         {"id": 201, "name": "East Test FC", "position": 1}
     ]
-    assert cursor.execute.call_args.args[1] == (253, 2026, "Eastern Conference")
+    assert cursor.execute.call_args.args[1] == (253, "Eastern Conference")
 
 
 def test_unknown_conference_is_explicit():
@@ -107,7 +109,7 @@ def test_team_endpoint_returns_five_real_match_fields_and_date_format(monkeypatc
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.fetchall.return_value = [
-        (101, datetime(2026, 12, 1, tzinfo=timezone.utc), 7, "Team A", 9, "Team B", 2, 1)
+        (101, datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc), 7, "Team A", 9, "Team B", 2, 1)
     ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
 
@@ -118,7 +120,7 @@ def test_team_endpoint_returns_five_real_match_fields_and_date_format(monkeypatc
     assert data["lambda"] == data["lambda_total"] == "—"
     assert len(data["last_five"]) == 1
     match = data["last_five"][0]
-    assert match["date"] == "01.12.2026"
+    assert match["date"] == "30.11.2026"  # 00:00 UTC is still the previous date in New York
     assert match["opponent"] == "Team B"
     assert match["venue"] == "Acasă"
     assert match["score"] == "2 : 1"
