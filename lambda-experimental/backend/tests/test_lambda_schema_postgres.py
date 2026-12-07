@@ -49,11 +49,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             cur.execute("SET ROLE lambda_sync")
             cur.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
             cur.execute("RESET ROLE")
-            cur.execute("""
-                INSERT INTO usa_mls.matches
-                    (fixture_id, league_id, season, status_short)
-                VALUES (900001, 253, 2026, 'FT')
-            """)
+            cur.execute("SELECT has_function_privilege('lambda_web', 'usa_mls.guard_lambda_snapshot_immutability()', 'EXECUTE')")
+            assert cur.fetchone()[0] is False
             cur.execute("""
                 INSERT INTO usa_mls.schedule
                     (fixture_id, league_id, season, match_date)
@@ -100,6 +97,36 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             """)
     finally:
         admin.close()
+
+    from datetime import datetime, timezone
+    from backend.platform.sync.mls_sync import HISTORY_SQL, _history_row, _raw_values, _write_batch
+
+    retrieved = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    history_row = {
+        "fixture_id": 900001, "league_id": 253, "season": 2026,
+        "match_date": datetime(2026, 1, 1, tzinfo=timezone.utc),
+        "status_short": "FT", "home_team_id": 1, "home_team_name": "Home",
+        "away_team_id": 2, "away_team_name": "Away", "home_goals": 2, "away_goals": 1,
+    }
+    writer = psycopg2.connect(dsn, user="lambda_sync")
+    try:
+        for _ in range(2):
+            _write_batch(
+                writer, HISTORY_SQL, [_history_row(history_row, retrieved)],
+                _raw_values("elefant", "fixtures_history", [history_row], retrieved, "fixture_id"),
+            )
+        with writer.cursor() as cur:
+            cur.execute("SELECT count(*) FROM usa_mls.matches WHERE fixture_id = 900001")
+            assert cur.fetchone()[0] == 1
+            cur.execute("""
+                SELECT count(*) FROM common.raw_source_records
+                WHERE source_name='elefant' AND entity_type='fixtures_history'
+                  AND source_id='900001' AND season=2026
+            """)
+            assert cur.fetchone()[0] == 1
+        writer.commit()
+    finally:
+        writer.close()
 
     from backend.platform.db.lambda_preflight import run_lambda_preflight
 

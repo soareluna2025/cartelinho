@@ -12,7 +12,7 @@ def test_lambda_preflight_requires_complete_sync_and_select_only_web_role():
         (120, 25, 30, 30, 10, 25),
         ("completed", "120", "120"),
         (True, False, False, False),
-        (True, True, False),
+        (True, True, False, False),
     ]
 
     report = run_lambda_preflight(lambda: connection)
@@ -36,7 +36,7 @@ def test_lambda_preflight_rejects_mismatched_sync_counts():
         (120, 25, 30, 30, 10, 25),
         ("completed", "121", "120"),
         (True, False, False, False),
-        (True, True, False),
+        (True, True, False, False),
     ]
 
     report = run_lambda_preflight(lambda: connection)
@@ -55,7 +55,7 @@ def test_lambda_preflight_rejects_web_write_permissions():
         (120, 25, 30, 30, 10, 25),
         ("completed", "120", "120"),
         (True, True, False, False),
-        (True, True, False),
+        (True, True, False, False),
     ]
 
     report = run_lambda_preflight(lambda: connection)

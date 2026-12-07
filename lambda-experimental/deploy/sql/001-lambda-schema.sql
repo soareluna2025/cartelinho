@@ -144,6 +144,9 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION usa_mls.guard_lambda_snapshot_immutability() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION usa_mls.guard_lambda_snapshot_immutability() TO lambda_sync;
+
 DROP TRIGGER IF EXISTS lambda_snapshot_immutable
     ON usa_mls.lambda_snapshots;
 CREATE TRIGGER lambda_snapshot_immutable
@@ -188,3 +191,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE lambda_sync IN SCHEMA common
     GRANT SELECT ON TABLES TO lambda_web;
 ALTER DEFAULT PRIVILEGES FOR ROLE lambda_sync IN SCHEMA usa_mls
     GRANT SELECT ON TABLES TO lambda_web;
+ALTER DEFAULT PRIVILEGES FOR ROLE lambda_sync IN SCHEMA common
+    REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE lambda_sync IN SCHEMA usa_mls
+    REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;

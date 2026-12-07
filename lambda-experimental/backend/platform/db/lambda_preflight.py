@@ -60,13 +60,16 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
             cursor.execute("""
                 SELECT has_schema_privilege(current_user, 'common', 'USAGE'),
                        has_schema_privilege(current_user, 'usa_mls', 'USAGE'),
-                       has_schema_privilege(current_user, 'public', 'CREATE')
+                       has_schema_privilege(current_user, 'public', 'CREATE'),
+                       has_function_privilege(current_user,
+                           'usa_mls.guard_lambda_snapshot_immutability()', 'EXECUTE')
             """)
-            common_usage, mls_usage, public_create = cursor.fetchone()
+            common_usage, mls_usage, public_create, function_execute = cursor.fetchone()
             report["schema_permissions"] = {
                 "common_usage": bool(common_usage),
                 "usa_mls_usage": bool(mls_usage),
                 "public_create": bool(public_create),
+                "function_execute": bool(function_execute),
             }
 
         latest = report["latest_sync"]
@@ -88,6 +91,7 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
             and report["schema_permissions"]["common_usage"]
             and report["schema_permissions"]["usa_mls_usage"]
             and not report["schema_permissions"]["public_create"]
+            and not report["schema_permissions"]["function_execute"]
         )
         return report
     finally:
