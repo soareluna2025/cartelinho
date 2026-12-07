@@ -59,11 +59,11 @@ def test_standings_uses_latest_season_rank_and_team_logo(monkeypatch):
     }
     sql_calls = [call.args[0] for call in cursor.execute.call_args_list]
     assert "MAX(season)" in sql_calls[0]
-    assert "FROM public.standings" in sql_calls[1]
+    assert "FROM usa_mls.standings" in sql_calls[1]
     assert "ORDER BY rank ASC" in sql_calls[1]
     assert "season = %s" in sql_calls[1]
     assert cursor.execute.call_args_list[1].args[1] == (253, 2025, "Western Conference")
-    assert "FROM public.teams" in sql_calls[2]
+    assert "FROM usa_mls.teams" in sql_calls[2]
     assert "t.logo" in sql_calls[2]
     assert "s.team_id = t.team_id" in sql_calls[2]
     assert cursor.execute.call_args_list[2].args[1] == (253, 2025)
@@ -127,7 +127,7 @@ def test_team_screen_reads_completed_matches_only_and_converts_timezone():
     cursor = MagicMock()
     _read_history(cursor)
     sql = cursor.execute.call_args.args[0]
-    assert "FROM public.fixtures_history" in sql
+    assert "FROM usa_mls.matches" in sql
     assert "status_short = 'FT'" in sql
     assert "home_team_id" in sql and "away_team_id" in sql
     assert "to_char(match_date AT TIME ZONE 'UTC'" in sql
