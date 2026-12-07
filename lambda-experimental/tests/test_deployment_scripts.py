@@ -24,7 +24,7 @@ def test_installer_is_scoped_and_contains_no_firewall_or_alohascan_actions():
         "iptables", "ip6tables", "ufw", "firewall-cmd",
     ):
         assert forbidden not in installer
-    assert "git archive" in installer
+    assert ' archive "$commit" lambda-experimental' in installer
     assert "-m backend.leagues.mls.preflight" in installer
     assert "lambda-web" in installer
     assert "lambda-mls-api.service" in installer
