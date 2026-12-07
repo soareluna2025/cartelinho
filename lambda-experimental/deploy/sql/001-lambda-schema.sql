@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS usa_mls.teams (
     team_id BIGINT PRIMARY KEY,
     team_name TEXT,
     logo TEXT,
+    venue_id BIGINT,
     source_name TEXT NOT NULL DEFAULT 'elefant',
     retrieved_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
@@ -52,9 +53,50 @@ CREATE TABLE IF NOT EXISTS usa_mls.matches (
     away_team_name TEXT,
     home_goals INTEGER CHECK (home_goals IS NULL OR home_goals >= 0),
     away_goals INTEGER CHECK (away_goals IS NULL OR away_goals >= 0),
+    venue_id BIGINT,
+    venue_name TEXT,
+    venue_city TEXT,
     source_name TEXT NOT NULL DEFAULT 'elefant',
     retrieved_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
+
+ALTER TABLE usa_mls.teams ADD COLUMN IF NOT EXISTS venue_id BIGINT;
+ALTER TABLE usa_mls.matches ADD COLUMN IF NOT EXISTS venue_id BIGINT;
+ALTER TABLE usa_mls.matches ADD COLUMN IF NOT EXISTS venue_name TEXT;
+ALTER TABLE usa_mls.matches ADD COLUMN IF NOT EXISTS venue_city TEXT;
+
+CREATE TABLE IF NOT EXISTS usa_mls.venues (
+    venue_id BIGINT PRIMARY KEY,
+    name TEXT,
+    city TEXT,
+    country TEXT,
+    latitude NUMERIC(10, 6),
+    longitude NUMERIC(10, 6),
+    altitude_m NUMERIC(10, 2),
+    source_name TEXT NOT NULL DEFAULT 'elefant',
+    retrieved_at TIMESTAMPTZ NOT NULL,
+    payload JSONB NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS venues_coordinates_idx
+    ON usa_mls.venues (latitude, longitude);
+
+CREATE TABLE IF NOT EXISTS usa_mls.match_stats_xg (
+    fixture_id BIGINT PRIMARY KEY REFERENCES usa_mls.matches (fixture_id),
+    season INTEGER,
+    home_team_id BIGINT,
+    away_team_id BIGINT,
+    home_xg NUMERIC(10, 4),
+    away_xg NUMERIC(10, 4),
+    reconciliation_status TEXT NOT NULL DEFAULT 'unmatched'
+        CHECK (reconciliation_status IN ('matched', 'partial', 'unmatched')),
+    source_name TEXT NOT NULL DEFAULT 'match_stats',
+    retrieved_at TIMESTAMPTZ NOT NULL,
+    payload JSONB NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS match_stats_xg_season_idx
+    ON usa_mls.match_stats_xg (season);
 
 CREATE INDEX IF NOT EXISTS matches_season_date_idx
     ON usa_mls.matches (season, match_date);
@@ -70,9 +112,16 @@ CREATE TABLE IF NOT EXISTS usa_mls.schedule (
     home_team_name TEXT,
     away_team_id BIGINT,
     away_team_name TEXT,
+    venue_id BIGINT,
+    venue_name TEXT,
+    venue_city TEXT,
     source_name TEXT NOT NULL DEFAULT 'elefant',
     retrieved_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
+
+ALTER TABLE usa_mls.schedule ADD COLUMN IF NOT EXISTS venue_id BIGINT;
+ALTER TABLE usa_mls.schedule ADD COLUMN IF NOT EXISTS venue_name TEXT;
+ALTER TABLE usa_mls.schedule ADD COLUMN IF NOT EXISTS venue_city TEXT;
 
 CREATE INDEX IF NOT EXISTS schedule_date_idx
     ON usa_mls.schedule (match_date);
