@@ -49,3 +49,59 @@ Ecranul 1 reproduce intrarea Λ LAMBDA din machetă. Ecranul 2 are un singur car
 ## Server și operațiuni
 
 Orice instalare sau pornire de serviciu se face numai prin scriptul dedicat proiectului Lambda, cu utilizator fără root, limite systemd și portul 8502. Firewall-ul rămâne nemodificat. Scriptul de revenire păstrează versiunea anterioară. Nu se instalează, activează sau pornește nimic pe server fără aprobarea explicită a utilizatorului.
+
+
+---
+
+## 5. Decizii noi — promptul de implementare LAMBDA (2026-12-07)
+
+Această secțiune adaugă cerințele explicite din promptul de implementare din 2026-12-07. Regulile istorice de mai sus rămân păstrate. În caz de contradicție, se aplică numai modificarea explicită de mai jos, nu o înlocuire generală a documentului.
+
+### 5.1. Baza proprie și izolarea datelor
+
+- Se creează baza PostgreSQL separată `lambda` și rolul propriu `lambda_app`, cu limită de conexiuni și parolă generată pe server, fără afișarea parolei și fără includerea ei în repository.
+- `elefant` rămâne sursă strict read-only, accesată numai cu `cartelinho_reader`. Sunt interzise orice scrieri, DDL, migrații, GRANT/REVOKE sau schimbări de ACL în `elefant`.
+- Datele permise se COPIAZĂ din `elefant` în `lambda`: SELECT în sursă și INSERT în baza proprie. Nu se mută și nu se șterg date din sursă.
+- Pot fi copiate numai tabelele permise explicit în prompt: `fixtures`, `fixtures_history`, `standings`, `teams`, `leagues`, `venues`, `match_stats`, `match_events`, `player_stats`, `players_season`, `squads`, `injuries`, `teams_stats`, `league_stats`. Nu se copiază predicții, modele, cote sau setări Aloha.
+- Pentru drepturi SELECT lipsă se pregătește un singur bloc GRANT pentru revizuire; nu se execută în `elefant`.
+- Înainte de a continua configurarea bazei proprii, se verifică efectiv dacă `lambda_app` poate scrie în `elefant`, inclusiv prin privilegiile moștenite de la `PUBLIC`. Dacă există orice cale de scriere, lucrul la Etapa 2 se oprește și problema se raportează. Nu se repară prin modificarea ACL-urilor din `elefant`.
+- Aplicația citește exclusiv din `lambda`. Procesul de sincronizare este separat de identitatea aplicației.
+- Schemele inițiale sunt `common` (țări, campionate, echipe, surse) și `usa_mls` (date brute per sursă, meciuri normalizate, xG, clasament, program, Lambda pre-meci, rezultate de test și jurnal de sincronizare). Fiecare campionat ulterior primește schema și motorul propriu.
+- Sincronizarea zilnică este idempotentă, fără dubluri, programată după actualizarea sursei. Predicțiile pre-meci și snapshot-urile se păstrează; după startul meciului nu mai pot fi modificate.
+- Se migrează datele și snapshot-urile existente. Istoricul unei echipe din altă ligă poate fi consultat numai read-only la promovare/retrogradare.
+- Scripturile de actualizare și revenire funcționează peste instalarea existentă. Backup-ul bazei `lambda` este zilnic, iar datele persistente se păstrează în afara directoarelor de release.
+- În această etapă se construiește numai MLS; Italia și alte ligi nu se adaugă.
+
+### 5.2. Interfața MLS
+
+- Ecranul principal este `Λ LAMBDA`, cu carduri pe țară extensibile și retractabile la apăsare.
+- Pentru SUA se afișează Major League Soccer, MLS Vest și MLS Est, cu siglele și valorile cerute în promptul de implementare.
+- Clasamentul afișează poziția, sigla, echipa și Lambda.
+- Pagina echipei afișează Lambda echipei, următoarele 3 meciuri și ultimele 5.
+- Siglele sunt obligatorii, fără cerc/fundal și la dimensiune uniformă. Se copiază din `teams.logo`, `leagues.logo` și `leagues.flag` din sursa permisă; se verifică toate cele 30 de echipe. Siglele lipsă se raportează, nu se inventează.
+- Se păstrează stilul vizual existent. Nicio valoare demonstrativă din machete nu este prezentată ca dată reală.
+
+### 5.3. Bancul de test și formula
+
+- Evaluarea se face cronologic, separat pentru 2024, 2025 și 2026, fără informații din viitor.
+- Metrica de selecție este Poisson deviance. Reperul fiecărui meci este media ligii din ultimele 12 luni anterioare acelui meci.
+- Parametrii se aleg exclusiv din date anterioare sezonului evaluat. Rapoartele includ incertitudinea.
+- Formula activă nu se schimbă automat. Se testează întâi golurile (recență, forța adversarului, prudență la eșantion mic, reportare între sezoane), apoi separat xG din `match_stats` (2023+) și ASA, apoi factorii de acasă, altitudine, distanță și odihnă.
+- Pentru stadioane se caută mai întâi `teams.venue_id` și `venues`.
+- Un factor rămâne numai dacă îmbunătățește rezultatele măsurate. O formulă candidată trebuie să bată reperul în toate cele trei sezoane. Activarea oricărei formule noi necesită aprobarea explicită a utilizatorului.
+- Sistemul poate și trebuie să raporteze că nicio candidată nu îmbunătățește reperul.
+
+### 5.4. Sezonul 2027
+
+- Se verifică din date etichetele și structura sezoanelor; nu se codifică ani sau formate fixe.
+- Se testează compatibilitatea cu sezonul scurt februarie–mai 2027 (14 meciuri de conferință și playoff), urmat de sezonul 2027–28 din iulie.
+- MLS trebuie pregătit înainte de februarie 2027.
+
+### 5.5. Control, documentare și livrare
+
+- La fiecare push pe ramura de lucru, GitHub Actions rulează teste pe Python 3.10 și PostgreSQL real.
+- Verificările automate trebuie să detecteze surse MLS oficiale interzise, operații de scriere asupra bazei `elefant` și secrete în repository.
+- Testele CI includ capturi la lățime iPhone.
+- După fiecare etapă se recitește diff-ul, se rulează testele, se corectează, se face commit și se raportează rezultatul. Testele roșii împiedică declararea etapei ca finalizată; verificările neefectuate sunt marcate „neverificat”.
+- Ramurile de lucru pornesc din `feat/lambda-mls-complete`. Nu se face merge în `main`.
+- Livrarea finală cere aplicație actualizată și verificată pe server, sincronizare și backup funcționale, sigle validate, rezultate ale bancului de test prezentate și confirmarea că AlohaScan a rămas neatins.
