@@ -13,17 +13,20 @@ def _connection(counts, journal, permissions):
     return connection
 
 
-def test_lambda_preflight_requires_complete_sync_and_select_only_web_role():
-    permissions = (
+def _read_only_permissions():
+    return (
         True, False, False, False,
-        True, True, False, False,
+        True, False, False, False,
         True, False, False, False,
         True, False, False, False,
     )
+
+
+def test_lambda_preflight_requires_complete_sync_and_select_only_web_role():
     connection = _connection(
         (120, 25, 30, 30, 10, 8, 6, 6, 5, 2, 25),
         ("completed", "120", "120"),
-        permissions,
+        _read_only_permissions(),
     )
     report = run_lambda_preflight(lambda: connection)
 
@@ -45,15 +48,10 @@ def test_lambda_preflight_requires_complete_sync_and_select_only_web_role():
 
 
 def test_lambda_preflight_rejects_mismatched_sync_counts():
-    permissions = (
-        True, False, False, False,
-        True, False, False, False,
-        True, False, False, False,
-    )
     connection = _connection(
         (120, 25, 30, 30, 10, 8, 6, 6, 5, 2, 25),
         ("completed", "121", "120"),
-        permissions,
+        _read_only_permissions(),
     )
     report = run_lambda_preflight(lambda: connection)
     assert report["ready"] is False
@@ -62,15 +60,12 @@ def test_lambda_preflight_rejects_mismatched_sync_counts():
 
 
 def test_lambda_preflight_rejects_web_write_permissions_on_any_source_table():
-    permissions = (
-        True, False, False, False,
-        True, True, False, False,
-        True, False, False, False,
-    )
+    permissions = list(_read_only_permissions())
+    permissions[5] = True
     connection = _connection(
         (120, 25, 30, 30, 10, 8, 6, 6, 5, 2, 25),
         ("completed", "120", "120"),
-        permissions,
+        tuple(permissions),
     )
     report = run_lambda_preflight(lambda: connection)
     assert report["ready"] is False
