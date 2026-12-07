@@ -1,0 +1,103 @@
+from pathlib import Path
+import os
+
+import psycopg2
+import pytest
+
+
+PROJECT = Path(__file__).resolve().parents[2]
+SCHEMA_SQL = PROJECT / "deploy" / "sql" / "001-lambda-schema.sql"
+
+
+def _dsn_for_user(dsn: str, user: str) -> str:
+    from urllib.parse import urlsplit, urlunsplit
+    parsed = urlsplit(dsn)
+    return urlunsplit((parsed.scheme, f"{user}@{parsed.hostname}:{parsed.port}", parsed.path,
+                       parsed.query, parsed.fragment))
+
+
+def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
+    dsn = os.environ.get("LAMBDA_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("CI-only real PostgreSQL integration test")
+
+    admin = psycopg2.connect(dsn)
+    admin.autocommit = True
+    try:
+        with admin.cursor() as cur:
+            cur.execute("DROP SCHEMA IF EXISTS usa_mls CASCADE")
+            cur.execute("DROP SCHEMA IF EXISTS common CASCADE")
+            cur.execute("""
+                DO $roles$
+                BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'lambda_sync') THEN
+                        CREATE ROLE lambda_sync LOGIN;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'lambda_web') THEN
+                        CREATE ROLE lambda_web LOGIN;
+                    END IF;
+                END
+                $roles$
+            """)
+            cur.execute("ALTER ROLE lambda_web SET default_transaction_read_only = on")
+            cur.execute("ALTER ROLE lambda_sync SET default_transaction_read_only = off")
+            cur.execute("SET ROLE lambda_sync")
+            cur.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
+            cur.execute("RESET ROLE")
+            cur.execute("""
+                INSERT INTO usa_mls.matches
+                    (fixture_id, league_id, season, status_short)
+                VALUES (900001, 253, 2026, 'FT')
+            """)
+            cur.execute("""
+                INSERT INTO usa_mls.schedule
+                    (fixture_id, league_id, season, match_date)
+                VALUES (900002, 253, 2026, now() + interval '1 day')
+            """)
+            cur.execute("""
+                INSERT INTO usa_mls.lambda_snapshots
+                    (fixture_id, match_start, calculated_at, lambda_home,
+                     lambda_away, lambda_total, formula_version)
+                VALUES (900002, now() + interval '1 day', now(),
+                        1.2, 0.8, 2.0, 'test-v1')
+            """)
+            cur.execute("""
+                UPDATE usa_mls.lambda_snapshots
+                SET lambda_total = 2.1
+                WHERE fixture_id = 900002
+            """)
+            with pytest.raises(psycopg2.errors.RaiseException):
+                cur.execute("""
+                    UPDATE usa_mls.lambda_snapshots
+                    SET match_start = now() - interval '1 second'
+                    WHERE fixture_id = 900002
+                """)
+                cur.execute("ROLLBACK")
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'INSERT')")
+            assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_sync', 'usa_mls.matches', 'INSERT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT count(*) FROM common.sync_journal")
+            assert cur.fetchone()[0] == 0
+    finally:
+        admin.close()
+
+    web = psycopg2.connect(_dsn_for_user(dsn, "lambda_web"))
+    try:
+        with web.cursor() as cur:
+            cur.execute("SHOW transaction_read_only")
+            assert cur.fetchone()[0] == "on"
+            cur.execute("SELECT fixture_id FROM usa_mls.matches WHERE fixture_id = 900001")
+            assert cur.fetchone() == (900001,)
+            cur.execute("SET default_transaction_read_only = off")
+            with pytest.raises(psycopg2.errors.InsufficientPrivilege):
+                cur.execute("""
+                    INSERT INTO usa_mls.matches
+                        (fixture_id, league_id, status_short)
+                    VALUES (900003, 253, 'FT')
+                """)
+        web.rollback()
+    finally:
+        web.close()

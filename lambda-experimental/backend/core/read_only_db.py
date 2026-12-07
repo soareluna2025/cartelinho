@@ -11,7 +11,7 @@ LAMBDA_ROOT = Path("/opt/lambda-experimental").resolve()
 
 
 def _passfile() -> Path:
-    raw = os.environ.get("LAMBDA_PGPASSFILE", str(LAMBDA_ROOT / ".pgpass"))
+    raw = os.environ.get("LAMBDA_SOURCE_PGPASSFILE", str(LAMBDA_ROOT / "secrets" / "source.pgpass"))
     candidate = Path(raw).expanduser()
     if not candidate.is_absolute():
         candidate = LAMBDA_ROOT / candidate
