@@ -94,7 +94,7 @@ def test_unknown_conference_is_explicit():
     assert response.json()["error"] == "unknown_conference"
 
 
-def test_team_screen_keeps_working_when_fixtures_select_is_denied(monkeypatch):
+def test_team_screen_reports_generic_fixture_error_as_unavailable(monkeypatch):
     from backend.leagues.mls import screens
     connection = MagicMock()
     connection.closed = False
@@ -111,7 +111,7 @@ def test_team_screen_keeps_working_when_fixtures_select_is_denied(monkeypatch):
     assert payload["data"]["name"] == "Example FC"
     assert payload["data"]["next_three"] == []
     assert payload["data"]["schedule_message"] == "Programul nu este disponibil încă"
-    assert payload["fixtures_access"] == "permission_denied"
+    assert payload["fixtures_access"] == "unavailable"
     assert payload["database"] == "connected_read_only"
 
 
@@ -147,3 +147,14 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "CIFRE DE EXEMPLU" not in html
     assert "Nashville SC" not in html
     assert "2,95" not in html
+
+
+def test_future_fixture_permission_error_is_classified_by_sqlstate(monkeypatch):
+    from backend.leagues.mls import screens
+    error = RuntimeError("permission denied")
+    error.pgcode = "42501"
+    monkeypatch.setattr(screens, "connect_read_only", MagicMock(side_effect=error))
+    fixtures, access = screens._read_future_fixtures(101)
+    assert fixtures == []
+    assert access == "permission_denied"
+
