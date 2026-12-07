@@ -169,6 +169,8 @@ CREATE TABLE IF NOT EXISTS usa_mls.test_results (
     CHECK (evaluation_start <= evaluation_end),
     CHECK (training_cutoff < evaluation_start)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS test_results_season_formula_cutoff_uidx
+    ON usa_mls.test_results (season, formula_version, training_cutoff);
 
 CREATE TABLE IF NOT EXISTS usa_mls.season_calendar (
     season_key TEXT PRIMARY KEY,
