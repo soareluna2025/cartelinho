@@ -43,9 +43,10 @@ def test_standings_uses_latest_season_rank_and_team_logo(monkeypatch):
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.fetchone.return_value = (2025,)
-    cursor.description = [("team_id",), ("team_name",), ("rank",), ("team_logo",)]
+    cursor.description = [("team_id",), ("team_name",), ("rank",)]
     cursor.fetchall.side_effect = [
-        [(101, "West Test FC", 1, "https://cdn.example/101.png")],
+        [(101, "West Test FC", 1)],
+        [(101, "https://cdn.example/101.png")],
         [],
     ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
@@ -58,10 +59,14 @@ def test_standings_uses_latest_season_rank_and_team_logo(monkeypatch):
     }
     sql_calls = [call.args[0] for call in cursor.execute.call_args_list]
     assert "MAX(season)" in sql_calls[0]
-    assert "team_logo" in sql_calls[1]
+    assert "FROM public.standings" in sql_calls[1]
     assert "ORDER BY rank ASC" in sql_calls[1]
     assert "season = %s" in sql_calls[1]
     assert cursor.execute.call_args_list[1].args[1] == (253, 2025, "Western Conference")
+    assert "FROM public.teams" in sql_calls[2]
+    assert "t.logo" in sql_calls[2]
+    assert "s.team_id = t.team_id" in sql_calls[2]
+    assert cursor.execute.call_args_list[2].args[1] == (253, 2025)
     connection.rollback.assert_called_once()
     connection.close.assert_called_once()
 
@@ -72,8 +77,12 @@ def test_east_standings_uses_eastern_conference(monkeypatch):
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.fetchone.return_value = (2025,)
-    cursor.description = [("team_id",), ("team_name",), ("rank",), ("team_logo",)]
-    cursor.fetchall.side_effect = [[(201, "East FC", 1, "https://cdn.example/east.png")], []]
+    cursor.description = [("team_id",), ("team_name",), ("rank",)]
+    cursor.fetchall.side_effect = [
+        [(201, "East FC", 1)],
+        [(201, "https://cdn.example/east.png")],
+        [],
+    ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
     response = client.get("/api/v1/mls/standings/east")
     assert response.json()["data"][0]["name"] == "East FC"
