@@ -164,8 +164,8 @@ def feature_availability_report(rows: Iterable[dict[str, Any]]) -> dict[str, Any
 def database_feature_rows(max_season: int):
     connection = connect_lambda_writer()
     try:
+        connection.set_session(readonly=True)
         with connection.cursor(name=f"lambda_feature_audit_{max_season}") as cursor:
-            cursor.execute("SET TRANSACTION READ ONLY")
             cursor.itersize = 2000
             cursor.execute(
                 FEATURE_QUERY,
