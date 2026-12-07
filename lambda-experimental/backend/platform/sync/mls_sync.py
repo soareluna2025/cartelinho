@@ -177,14 +177,16 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
     errors: list[dict[str, Any]] = []
     for season in ASA_EVALUATION_SEASONS:
         try:
-            games = asa_source.get_games(season)["items"]
-            xgoals = asa_source.get_game_xgoals(season)["items"]
-            raw_games = _raw_values("ASA", "games", [
-                dict(item, season=season) for item in games
-            ], retrieved_at, "game_id")
-            raw_xg = _raw_values("ASA", "game_xgoals", [
-                dict(item, season=season) for item in xgoals
-            ], retrieved_at, "game_id")
+            games = [
+                dict(item, season=season, game_id=item.get("game_id") or item.get("id"))
+                for item in asa_source.get_games(season)["items"]
+            ]
+            xgoals = [
+                dict(item, season=season, game_id=item.get("game_id") or item.get("id"))
+                for item in asa_source.get_game_xgoals(season)["items"]
+            ]
+            raw_games = _raw_values("ASA", "games", games, retrieved_at, "game_id")
+            raw_xg = _raw_values("ASA", "game_xgoals", xgoals, retrieved_at, "game_id")
             xg_rows = []
             for item in xgoals:
                 game_id = item.get("game_id")
@@ -355,7 +357,7 @@ def sync_mls() -> dict[str, Any]:
                 WHERE sync_id = %s
                 """,
                 (
-                    status, source_match_count, rows_written,
+                    status, rows_written, rows_written,
                     json.dumps({
                         "league_id": LEAGUE_ID,
                         "source_match_count": source_match_count,

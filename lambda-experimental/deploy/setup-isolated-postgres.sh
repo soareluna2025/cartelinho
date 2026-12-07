@@ -172,11 +172,13 @@ runuser -u "$SYNC_USER" -- env \
     "$VENV/bin/python" -m backend.leagues.mls.preflight
 
 SYNC_RC=0
-if ! SYNC_OUTPUT=$(runuser -u "$SYNC_USER" -- env \
+if SYNC_OUTPUT=$(runuser -u "$SYNC_USER" -- env \
     LAMBDA_SOURCE_PGPASSFILE="$SECRETS/source.pgpass" \
     LAMBDA_SYNC_PGPASSFILE="$SECRETS/lambda-sync.pgpass" \
     PYTHONPATH="$PROJECT:$PROJECT/src" \
     "$VENV/bin/python" -m backend.platform.sync.mls_sync 2>&1); then
+    SYNC_RC=0
+else
     SYNC_RC=$?
     printf '%s\n' "$SYNC_OUTPUT" >&2
     [[ "$SYNC_RC" -eq 2 ]] || fail "Initial MLS source synchronization failed."
@@ -194,14 +196,23 @@ runuser -u "$WEB_USER" -- env \
     PYTHONPATH="$PROJECT:$PROJECT/src" \
     "$VENV/bin/python" -m backend.platform.db.lambda_preflight
 
+systemctl is-active --quiet lambda-mls-web.service || fail "Existing Lambda web service is not active."
+[[ "$(systemctl show lambda-mls-web.service --property=User --value)" == lambda-web ]] || fail "Existing Lambda web service account changed."
 ACTIVE_RELEASE=$(systemctl show lambda-mls-web.service --property=WorkingDirectory --value)
 case "$ACTIVE_RELEASE" in "$ROOT"/releases/*) ;; *) fail "Active Lambda web release is outside releases; refusing to alter it." ;; esac
-ln -sfn "$ACTIVE_RELEASE" "$ROOT/current"
+if [[ -e "$ROOT/current" || -L "$ROOT/current" ]]; then
+    [[ "$(readlink -f "$ROOT/current")" == "$ACTIVE_RELEASE" ]] || fail "Existing current symlink points to a different release."
+else
+    ln -s "$ACTIVE_RELEASE" "$ROOT/current"
+fi
 
 install -d -o root -g root -m 0755 "$ROOT/bin" "$ROOT/backups/lambda-db"
 chown postgres:postgres "$ROOT/backups/lambda-db"
 chmod 0700 "$ROOT/backups/lambda-db"
 install -o root -g postgres -m 0750 "$PROJECT/deploy/backup-lambda-db.sh" "$ROOT/bin/backup-lambda-db.sh"
+for unit in lambda-db-backup.service lambda-db-backup.timer lambda-sync.service lambda-sync.timer; do
+    if [[ -f "/etc/systemd/system/$unit" ]]; then cp -a "/etc/systemd/system/$unit" "$BACKUP_DIR/$unit"; fi
+done
 install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-db-backup.service" /etc/systemd/system/lambda-db-backup.service
 install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-db-backup.timer" /etc/systemd/system/lambda-db-backup.timer
 install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-sync.service" /etc/systemd/system/lambda-sync.service
