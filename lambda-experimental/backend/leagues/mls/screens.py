@@ -342,7 +342,7 @@ def team(team_id: str) -> dict[str, Any]:
     snapshot_status = "available"
     try:
         persist_pre_match_snapshots(history, future, _snapshot_dir())
-    except OSError:
+    except Exception:
         snapshot_status = "unavailable"
     next_three = []
     for fixture in future:
