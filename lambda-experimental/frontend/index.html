@@ -39,6 +39,7 @@ button.card:active{border-color:var(--ac3)}
 h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;letter-spacing:1px;margin:18px 6px 10px}
 .detail{display:block}.detail .row{padding:12px 14px}.detail .meta{font-size:12px;color:var(--mu2);margin-top:3px}
 .empty{padding:16px 14px;color:var(--mu2);font-size:13px;line-height:1.5}
+.source-footer{padding:12px 6px 4px;color:var(--mu);font-size:11px;line-height:1.5;text-align:center}
 .hidden{display:none!important}
 #teamHeader{display:flex;align-items:center;gap:10px;min-width:0}
 @media(min-width:521px){main{padding-top:18px}}
@@ -59,7 +60,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
   <main><div class="card hero"><div class="lbl">Lambda total MLS</div><div class="big" id="leagueLambda">—</div><div class="sub">goluri pe meci</div></div>
     <button class="card" data-conference="west"><div class="row"><span class="grow"><span class="title">MLS Vest</span><span class="sub" style="display:block">Western Conference</span></span><span class="chev">›</span></div></button>
     <button class="card" data-conference="east"><div class="row"><span class="grow"><span class="title">MLS Est</span><span class="sub" style="display:block">Eastern Conference</span></span><span class="chev">›</span></div></button>
-    <div class="card" id="asaSourceCard"><div class="top"><span>Sursă externă · xG</span><span id="asaState">VERIFICARE</span></div><div class="row"><span class="grow"><span class="title">American Soccer Analysis</span><span class="sub" id="asaCoverage" style="display:block">Se verifică disponibilitatea datelor MLS…</span></span><span class="pill" id="asaXgCount">—</span></div><div class="empty" id="asaAttribution">Date furnizate de American Soccer Analysis · CC BY-SA 4.0</div></div>
+    <footer class="source-footer">Sursă xG: American Soccer Analysis (ASA) · CC BY-SA 4.0</footer>
   </main>
 </section>
 <section id="conference" class="hidden">
@@ -85,8 +86,7 @@ function text(tag,className,value){const el=document.createElement(tag);if(class
 function lambdaText(v){return v??'—'}
 function statBlock(a,b,c){const wrap=document.createElement('div');wrap.className='stats';[['Λ echipă',a],['Λ adversar',b],['Λ total',c]].forEach((x,i)=>{const cell=document.createElement('div');if(i===2)cell.className='t';cell.append(text('span','lbl',x[0]),text('b','',lambdaText(x[1])));wrap.append(cell)});return wrap}
 function empty(target,message){target.replaceChildren(text('div','empty',message))}
-async function loadAsaStatus(){const r=await api('/mls/sources/asa/status?season=2026');const state=$('asaState'),coverage=$('asaCoverage'),count=$('asaXgCount');if(!r||r.status!=='available'){state.textContent='INDISPONIBIL';coverage.textContent='ASA nu a putut fi contactată. Datele Lambda existente nu sunt afectate.';count.textContent='—';return}state.textContent='CONECTAT';coverage.textContent=(r.games_returned??0)+' meciuri · '+(r.game_xg_rows_returned??0)+' înregistrări xG · '+(r.game_ids_matched_inside_asa??0)+' ID-uri comune în ASA';count.textContent=String(r.game_xg_rows_returned??0);$('asaAttribution').textContent=r.attribution??'American Soccer Analysis · CC BY-SA 4.0'}
-async function loadOverview(){const r=await api('/mls/overview');$('leagueLambda').textContent=r?.data?.lambda_total??'—';show('mls');loadAsaStatus()}
+async function loadOverview(){const r=await api('/mls/overview');$('leagueLambda').textContent=r?.data?.lambda_total??'—';show('mls')}
 function teamCard(t){const b=document.createElement('button');b.className='row team';b.type='button';b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));const name=text('span','grow name',t.name);b.append(name,text('span','pill',t.lambda??'—'));b.addEventListener('click',()=>loadTeam(t.id,t.name));return b}
 async function loadConference(which){lastConference=which;$('conferenceTitle').textContent=which==='west'?'MLS Vest':'MLS Est';const box=$('teams');box.replaceChildren();const r=await api('/mls/standings/'+which);const rows=r?.data??[];if(r?.database==='unavailable'||!rows.length){empty(box,'Clasamentul nu este disponibil momentan.')}else rows.forEach(t=>box.append(teamCard(t)));show('conference')}
 function matchCard(m,upcoming){const card=document.createElement('div');card.className='card detail';const row=document.createElement('div');row.className='row';row.append(crest(m.opponent_logo,m.opponent));const body=document.createElement('div');body.className='grow';body.append(text('div','name',m.opponent));body.append(text('div','meta',(m.date??'—')+' · '+(m.venue??'—')));row.append(body);if(upcoming)row.append(text('span','vs','PROGRAMAT'));else row.append(text('span','score',m.score??'—'));card.append(row);card.append(statBlock(m.lambda_team,m.lambda_opponent,m.lambda_total));return card}

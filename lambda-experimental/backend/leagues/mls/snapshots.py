@@ -16,8 +16,11 @@ def _parse_datetime(value: Any) -> datetime | None:
     if isinstance(value, datetime):
         parsed = value
     elif value:
+        normalized = str(value).strip().replace("Z", "+00:00")
+        if re.search(r"[+-]\d{2}$", normalized):
+            normalized += ":00"
         try:
-            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(normalized)
         except ValueError:
             return None
     else:
