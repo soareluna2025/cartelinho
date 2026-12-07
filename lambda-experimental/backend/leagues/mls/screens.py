@@ -111,6 +111,20 @@ def _format_lambda(value: float | None) -> str:
     return f"{value:.2f}".replace(".", ",") if isinstance(value, (int, float)) else "—"
 
 
+def _team_oriented_lambdas(value: dict[str, Any] | None, is_home: bool) -> tuple[float | None, float | None, float | None]:
+    if not value:
+        return None, None, None
+    home, away = value.get("lambda_home"), value.get("lambda_away")
+    own, opponent = (home, away) if is_home else (away, home)
+    total = home + away if isinstance(home, (int, float)) and isinstance(away, (int, float)) else None
+    return own, opponent, total
+
+
+def _team_oriented_score(home_goals: Any, away_goals: Any, is_home: bool) -> str:
+    own, opponent = (home_goals, away_goals) if is_home else (away_goals, home_goals)
+    return f"{own} : {opponent}"
+
+
 def _parse_match_datetime(value: Any) -> datetime:
     """Parse PostgreSQL text timestamps, including offsets rendered as +00."""
     if isinstance(value, datetime):
@@ -121,21 +135,15 @@ def _parse_match_datetime(value: Any) -> datetime:
     return datetime.fromisoformat(normalized)
 
 
-def _read_future_fixtures(team_id: int, season: int) -> tuple[list[dict[str, Any]], bool]:
-    """Return next three fixtures; second value is True when fixtures SELECT is denied."""
+def _read_future_fixtures(team_id: int) -> tuple[list[dict[str, Any]], str]:
+    """Return next three fixtures and a precise access state."""
+
     connection = None
     try:
         connection = connect_read_only()
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                WITH latest_logos AS (
-                    SELECT DISTINCT ON (t.team_id) t.team_id, t.logo AS team_logo
-                    FROM public.teams AS t
-                    INNER JOIN public.standings AS s ON s.team_id = t.team_id
-                    WHERE s.league_id = %s AND s.season = %s
-                    ORDER BY t.team_id, (NULLIF(BTRIM(t.logo), '') IS NULL), t.logo
-                )
                 SELECT f.fixture_id::text AS fixture_id,
                        f.match_date::text AS match_date,
                        to_char(f.match_date AT TIME ZONE 'Europe/Berlin',
@@ -144,25 +152,27 @@ def _read_future_fixtures(team_id: int, season: int) -> tuple[list[dict[str, Any
                                'YYYY-MM-DD') AS match_day,
                        f.home_team_id::text AS home_team_id,
                        f.home_team_name,
-                       hl.team_logo AS home_team_logo,
+                       hl.logo AS home_team_logo,
                        f.away_team_id::text AS away_team_id,
                        f.away_team_name,
-                       al.team_logo AS away_team_logo
+                       al.logo AS away_team_logo
                 FROM public.fixtures f
-                LEFT JOIN latest_logos hl ON hl.team_id = f.home_team_id
-                LEFT JOIN latest_logos al ON al.team_id = f.away_team_id
+                LEFT JOIN public.teams hl ON hl.team_id = f.home_team_id
+                LEFT JOIN public.teams al ON al.team_id = f.away_team_id
                 WHERE f.league_id = %s
-                  AND f.season = %s
                   AND f.match_date > NOW()
                   AND (f.home_team_id = %s OR f.away_team_id = %s)
                 ORDER BY f.match_date ASC, f.fixture_id ASC
                 LIMIT 3
                 """,
-                (MLS_LEAGUE_ID, season, MLS_LEAGUE_ID, season, team_id, team_id),
+                (MLS_LEAGUE_ID, team_id, team_id),
             )
-            return _rows(cursor), False
-    except Exception:
-        return [], True
+            return _rows(cursor), "available"
+    except Exception as exc:
+        sqlstate = getattr(exc, "sqlstate", None) or getattr(exc, "pgcode", None)
+        if sqlstate == "42501":
+            return [], "permission_denied"
+        return [], "unavailable"
     finally:
         if connection is not None and not connection.closed:
             connection.rollback()
@@ -188,10 +198,12 @@ def overview() -> dict[str, Any]:
                     """
                     SELECT AVG(home_goals) + AVG(away_goals)
                     FROM public.fixtures_history
-                    WHERE league_id = %s AND season = %s AND status_short = 'FT'
+                    WHERE league_id = %s AND status_short = 'FT'
+                      AND match_date >= NOW() - INTERVAL '12 months'
+                      AND match_date <= NOW()
                       AND home_goals IS NOT NULL AND away_goals IS NOT NULL
                     """,
-                    (MLS_LEAGUE_ID, season),
+                    (MLS_LEAGUE_ID,),
                 )
                 aggregate = cursor.fetchone()
                 total = float(aggregate[0]) if aggregate and aggregate[0] is not None else None
@@ -323,6 +335,7 @@ def team(team_id: str) -> dict[str, Any]:
                           if item else None)
             match_home = item.get("lambda_home") if item else None
             match_away = item.get("lambda_away") if item else None
+            own_match_lambda, opponent_match_lambda, match_total = _team_oriented_lambdas(item, is_home)
             last_five.append({
                 "fixture_id": str(row["fixture_id"]),
                 "date": _parse_match_datetime(row["match_date"])
@@ -331,10 +344,10 @@ def team(team_id: str) -> dict[str, Any]:
                 "opponent_id": int(opponent_id),
                 "opponent_logo": logos.get(opponent_id),
                 "venue": "Acasă" if is_home else "Deplasare",
-                "score": f"{row['home_goals']} : {row['away_goals']}",
-                "lambda_team": _format_lambda(own_lambda),
-                "lambda_opponent": _format_lambda(opp_lambda),
-                "lambda_total": _format_lambda((match_home + match_away) if item else None),
+                "score": _team_oriented_score(row["home_goals"], row["away_goals"], is_home),
+                "lambda_team": _format_lambda(own_match_lambda),
+                "lambda_opponent": _format_lambda(opponent_match_lambda),
+                "lambda_total": _format_lambda(match_total),
             })
         team_lambda = calculate_team_lambda(history, numeric_team_id)
     except Exception:
@@ -348,11 +361,12 @@ def team(team_id: str) -> dict[str, Any]:
             connection.rollback()
             connection.close()
 
-    future, fixtures_denied = _read_future_fixtures(numeric_team_id, season) if season is not None else ([], False)
+    future, fixtures_access = _read_future_fixtures(numeric_team_id)
+    snapshot_status = "available"
     try:
         persist_pre_match_snapshots(history, future, _snapshot_dir())
     except OSError:
-        fixtures_denied = True
+        snapshot_status = "unavailable"
     next_three = []
     for fixture in future:
         snapshot = read_pre_match_snapshot(_snapshot_dir(), fixture["fixture_id"])
@@ -362,8 +376,7 @@ def team(team_id: str) -> dict[str, Any]:
         if value is None:
             value = None
         is_home = str(fixture["home_team_id"]) == str(numeric_team_id)
-        own = value.get("lambda_home_team" if is_home else "lambda_away_team") if value else None
-        opponent = value.get("lambda_away_team" if is_home else "lambda_home_team") if value else None
+        own, opponent, match_total = _team_oriented_lambdas(value, is_home)
         next_three.append({
             "fixture_id": fixture["fixture_id"],
             "date": fixture["local_date"],
@@ -375,7 +388,7 @@ def team(team_id: str) -> dict[str, Any]:
             "lambda_opponent": _format_lambda(opponent),
             "lambda_home": _format_lambda(value.get("lambda_home") if value else None),
             "lambda_away": _format_lambda(value.get("lambda_away") if value else None),
-            "lambda_total": _format_lambda(value.get("lambda_total") if value else None),
+            "lambda_total": _format_lambda(match_total),
         })
     return {
         "data": {
@@ -390,6 +403,7 @@ def team(team_id: str) -> dict[str, Any]:
             ),
             "last_five": last_five,
         },
-        "fixtures_access": "permission_denied" if fixtures_denied else "available",
+        "fixtures_access": fixtures_access,
+        "snapshot_status": snapshot_status,
         "database": "connected_read_only",
     }
