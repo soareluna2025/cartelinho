@@ -39,6 +39,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
                 END
                 $roles$
             """)
+            cur.execute("GRANT CONNECT, CREATE ON DATABASE lambda_test TO lambda_sync")
+            cur.execute("GRANT CONNECT ON DATABASE lambda_test TO lambda_web")
             cur.execute("ALTER ROLE lambda_web SET default_transaction_read_only = on")
             cur.execute("ALTER ROLE lambda_sync SET default_transaction_read_only = off")
             cur.execute("SET ROLE lambda_sync")

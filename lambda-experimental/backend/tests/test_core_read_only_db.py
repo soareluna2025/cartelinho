@@ -43,7 +43,8 @@ def test_reader_rejects_passfile_outside_lambda(tmp_path, monkeypatch):
 
 def test_reader_rejects_unsafe_passfile_permissions(tmp_path, monkeypatch):
     monkeypatch.setattr(read_only_db, "LAMBDA_ROOT", tmp_path)
-    passfile = tmp_path / ".pgpass"
+    passfile = tmp_path / "secrets" / "source.pgpass"
+    passfile.parent.mkdir()
     passfile.write_text("not-a-real-secret\n")
     passfile.chmod(0o644)
     monkeypatch.delenv("LAMBDA_SOURCE_PGPASSFILE", raising=False)
