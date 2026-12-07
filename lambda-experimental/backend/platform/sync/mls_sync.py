@@ -1,12 +1,13 @@
 """Idempotent MLS source-to-Lambda database synchronizer.
 
-Source access is SELECT-only. All writes are confined to the isolated Lambda DB.
+Elefant connections are SELECT-only. All writes are confined to the isolated
+Lambda database. ASA xG and match_stats xG remain separate sources.
 """
 from __future__ import annotations
 
 import json
 from datetime import date, datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Iterable
 
 from psycopg2.extras import Json, execute_values
@@ -17,6 +18,7 @@ from backend.platform.db.lambda_database import connect_lambda_writer
 
 LEAGUE_ID = 253
 BATCH_SIZE = 1000
+WRITE_BATCH_SIZE = 500
 ASA_EVALUATION_SEASONS = (2024, 2025, 2026)
 
 
@@ -32,6 +34,29 @@ def _jsonable(value: Any) -> Any:
     return value
 
 
+def _first(row: dict[str, Any], *names: str) -> Any:
+    for name in names:
+        if name in row and row[name] is not None:
+            return row[name]
+    return None
+
+
+def _as_int(value: Any) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _as_decimal(value: Any) -> Decimal | None:
+    if value is None:
+        return None
+    try:
+        return Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+
+
 def _raw_values(source: str, entity: str, rows: list[dict[str, Any]],
                 retrieved_at: datetime, id_field: str) -> list[tuple]:
     result = []
@@ -45,6 +70,20 @@ def _raw_values(source: str, entity: str, rows: list[dict[str, Any]],
             retrieved_at, Json(_jsonable(row)),
         ))
     return result
+
+
+def _source_columns(source_connection: Any, table: str) -> set[str]:
+    with source_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = %s
+            ORDER BY ordinal_position
+            """,
+            (table,),
+        )
+        return {row[0] for row in cursor.fetchall()}
 
 
 def _stream_rows(source_connection: Any, query: str, params: tuple,
@@ -64,7 +103,7 @@ def _write_batch(target_connection: Any, canonical_sql: str,
                  canonical_rows: list[tuple], raw_rows: list[tuple]) -> None:
     with target_connection.cursor() as cursor:
         if canonical_rows:
-            execute_values(cursor, canonical_sql, canonical_rows, page_size=500)
+            execute_values(cursor, canonical_sql, canonical_rows, page_size=WRITE_BATCH_SIZE)
         if raw_rows:
             execute_values(
                 cursor,
@@ -77,7 +116,7 @@ def _write_batch(target_connection: Any, canonical_sql: str,
                               payload = EXCLUDED.payload
                 """,
                 raw_rows,
-                page_size=500,
+                page_size=WRITE_BATCH_SIZE,
             )
     target_connection.commit()
 
@@ -101,7 +140,8 @@ def _history_row(row: dict[str, Any], retrieved: datetime) -> tuple:
         row["fixture_id"], row["league_id"], row.get("season"), row.get("match_date"),
         row.get("status_short") or "FT", row.get("home_team_id"), row.get("home_team_name"),
         row.get("away_team_id"), row.get("away_team_name"), row.get("home_goals"),
-        row.get("away_goals"), "elefant", retrieved,
+        row.get("away_goals"), row.get("venue_id"), row.get("venue_name"),
+        row.get("venue_city"), "elefant", retrieved,
     )
 
 
@@ -109,7 +149,8 @@ def _schedule_row(row: dict[str, Any], retrieved: datetime) -> tuple:
     return (
         row["fixture_id"], row["league_id"], row.get("season"), row.get("match_date"),
         row.get("home_team_id"), row.get("home_team_name"), row.get("away_team_id"),
-        row.get("away_team_name"), "elefant", retrieved,
+        row.get("away_team_name"), row.get("venue_id"), row.get("venue_name"),
+        row.get("venue_city"), "elefant", retrieved,
     )
 
 
@@ -121,14 +162,17 @@ def _standing_row(row: dict[str, Any], retrieved: datetime) -> tuple:
 
 
 def _team_row(row: dict[str, Any], retrieved: datetime) -> tuple:
-    return (row["team_id"], row.get("team_name"), row.get("logo"), "elefant", retrieved)
+    return (
+        row["team_id"], row.get("team_name"), row.get("logo"), row.get("venue_id"),
+        "elefant", retrieved,
+    )
 
 
 HISTORY_SQL = """
 INSERT INTO usa_mls.matches
     (fixture_id, league_id, season, match_date, status_short, home_team_id,
      home_team_name, away_team_id, away_team_name, home_goals, away_goals,
-     source_name, retrieved_at)
+     venue_id, venue_name, venue_city, source_name, retrieved_at)
 VALUES %s
 ON CONFLICT (fixture_id) DO UPDATE SET
     league_id = EXCLUDED.league_id, season = EXCLUDED.season,
@@ -136,20 +180,24 @@ ON CONFLICT (fixture_id) DO UPDATE SET
     home_team_id = EXCLUDED.home_team_id, home_team_name = EXCLUDED.home_team_name,
     away_team_id = EXCLUDED.away_team_id, away_team_name = EXCLUDED.away_team_name,
     home_goals = EXCLUDED.home_goals, away_goals = EXCLUDED.away_goals,
-    source_name = EXCLUDED.source_name, retrieved_at = EXCLUDED.retrieved_at
+    venue_id = EXCLUDED.venue_id, venue_name = EXCLUDED.venue_name,
+    venue_city = EXCLUDED.venue_city, source_name = EXCLUDED.source_name,
+    retrieved_at = EXCLUDED.retrieved_at
 """
 
 SCHEDULE_SQL = """
 INSERT INTO usa_mls.schedule
     (fixture_id, league_id, season, match_date, home_team_id, home_team_name,
-     away_team_id, away_team_name, source_name, retrieved_at)
+     away_team_id, away_team_name, venue_id, venue_name, venue_city,
+     source_name, retrieved_at)
 VALUES %s
 ON CONFLICT (fixture_id) DO UPDATE SET
     league_id = EXCLUDED.league_id, season = EXCLUDED.season,
     match_date = EXCLUDED.match_date, home_team_id = EXCLUDED.home_team_id,
     home_team_name = EXCLUDED.home_team_name, away_team_id = EXCLUDED.away_team_id,
-    away_team_name = EXCLUDED.away_team_name, source_name = EXCLUDED.source_name,
-    retrieved_at = EXCLUDED.retrieved_at
+    away_team_name = EXCLUDED.away_team_name, venue_id = EXCLUDED.venue_id,
+    venue_name = EXCLUDED.venue_name, venue_city = EXCLUDED.venue_city,
+    source_name = EXCLUDED.source_name, retrieved_at = EXCLUDED.retrieved_at
 """
 
 STANDINGS_SQL = """
@@ -162,12 +210,205 @@ ON CONFLICT (league_id, season, group_name, team_id) DO UPDATE SET
 """
 
 TEAMS_SQL = """
-INSERT INTO usa_mls.teams (team_id, team_name, logo, source_name, retrieved_at)
+INSERT INTO usa_mls.teams (team_id, team_name, logo, venue_id, source_name, retrieved_at)
 VALUES %s
 ON CONFLICT (team_id) DO UPDATE SET
     team_name = EXCLUDED.team_name, logo = EXCLUDED.logo,
-    source_name = EXCLUDED.source_name, retrieved_at = EXCLUDED.retrieved_at
+    venue_id = EXCLUDED.venue_id, source_name = EXCLUDED.source_name,
+    retrieved_at = EXCLUDED.retrieved_at
 """
+
+MATCH_STATS_XG_SQL = """
+INSERT INTO usa_mls.match_stats_xg
+    (fixture_id, season, home_team_id, away_team_id, home_xg, away_xg,
+     reconciliation_status, source_name, retrieved_at, payload)
+VALUES %s
+ON CONFLICT (fixture_id) DO UPDATE SET
+    season = EXCLUDED.season, home_team_id = EXCLUDED.home_team_id,
+    away_team_id = EXCLUDED.away_team_id, home_xg = EXCLUDED.home_xg,
+    away_xg = EXCLUDED.away_xg,
+    reconciliation_status = EXCLUDED.reconciliation_status,
+    source_name = EXCLUDED.source_name, retrieved_at = EXCLUDED.retrieved_at,
+    payload = EXCLUDED.payload
+"""
+
+VENUES_SQL = """
+INSERT INTO usa_mls.venues
+    (venue_id, name, city, country, latitude, longitude, altitude_m,
+     source_name, retrieved_at, payload)
+VALUES %s
+ON CONFLICT (venue_id) DO UPDATE SET
+    name = EXCLUDED.name, city = EXCLUDED.city, country = EXCLUDED.country,
+    latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude,
+    altitude_m = EXCLUDED.altitude_m, source_name = EXCLUDED.source_name,
+    retrieved_at = EXCLUDED.retrieved_at, payload = EXCLUDED.payload
+"""
+
+
+def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[str, Any]:
+    columns = _source_columns(source_connection, "match_stats")
+    required = {"fixture_id", "team_id", "expected_goals"}
+    missing = sorted(required - columns)
+    if missing:
+        return {"status": "unavailable", "reason": "missing_columns", "missing_columns": missing}
+    optional_team_name = "ms.team_name" if "team_name" in columns else "NULL::text"
+    optional_created = "ms.created_at" if "created_at" in columns else "NULL::timestamptz"
+    optional_prevented = "ms.goals_prevented" if "goals_prevented" in columns else "NULL::numeric"
+    order_created = "ms.created_at NULLS FIRST" if "created_at" in columns else "ms.fixture_id"
+    query = f"""
+        SELECT ms.fixture_id, ms.team_id, {optional_team_name} AS team_name,
+               ms.expected_goals, {optional_created} AS created_at,
+               {optional_prevented} AS goals_prevented,
+               h.season, f.home_team_id, f.away_team_id
+        FROM public.match_stats ms
+        JOIN public.fixtures f ON f.fixture_id = ms.fixture_id
+        JOIN public.fixtures_history h
+          ON h.fixture_id = ms.fixture_id AND h.league_id = f.league_id
+        WHERE f.league_id = %s AND h.status_short = 'FT'
+        ORDER BY ms.fixture_id, ms.team_id, {order_created}
+    """
+    retrieved_at = datetime.now(timezone.utc)
+    source_rows = fixture_rows = matched = partial = 0
+    canonical_batch: list[tuple] = []
+    raw_batch: list[tuple] = []
+    pending_id: Any = None
+    pending: list[dict[str, Any]] = []
+
+    def flush_group(group: list[dict[str, Any]]) -> None:
+        nonlocal fixture_rows, matched, partial, source_rows
+        if not group:
+            return
+        fixture_id = _as_int(group[0].get("fixture_id"))
+        home_id = _as_int(group[0].get("home_team_id"))
+        away_id = _as_int(group[0].get("away_team_id"))
+        home_xg = away_xg = None
+        raw_group = []
+        payload = []
+        for item in group:
+            team_id = _as_int(item.get("team_id"))
+            source_id = f"{item.get('fixture_id')}:{item.get('team_id')}"
+            raw_item = {
+                "source_id": source_id,
+                "season": item.get("season"),
+                "fixture_id": item.get("fixture_id"),
+                "team_id": item.get("team_id"),
+                "team_name": item.get("team_name"),
+                "expected_goals": item.get("expected_goals"),
+                "created_at": item.get("created_at"),
+                "goals_prevented": item.get("goals_prevented"),
+            }
+            raw_group.append(raw_item)
+            payload.append(_jsonable(raw_item))
+            if team_id == home_id:
+                home_xg = item.get("expected_goals")
+            elif team_id == away_id:
+                away_xg = item.get("expected_goals")
+        if fixture_id is None:
+            return
+        status = "matched" if home_xg is not None and away_xg is not None else (
+            "partial" if home_xg is not None or away_xg is not None else "unmatched"
+        )
+        canonical_batch.append((
+            fixture_id, group[0].get("season"), home_id, away_id,
+            home_xg, away_xg, status, "match_stats", retrieved_at, Json(payload),
+        ))
+        raw_batch.extend(_raw_values("elefant", "match_stats", raw_group, retrieved_at, "source_id"))
+        fixture_rows += 1
+        source_rows += len(group)
+        if status == "matched":
+            matched += 1
+        elif status == "partial":
+            partial += 1
+        if len(canonical_batch) >= WRITE_BATCH_SIZE:
+            _write_batch(target_connection, MATCH_STATS_XG_SQL, canonical_batch, raw_batch)
+            canonical_batch.clear()
+            raw_batch.clear()
+
+    for batch in _stream_rows(source_connection, query, (LEAGUE_ID,), "lambda_match_stats"):
+        for row in batch:
+            fixture_id = row.get("fixture_id")
+            if pending and fixture_id != pending_id:
+                flush_group(pending)
+                pending = []
+            pending_id = fixture_id
+            pending.append(row)
+    if pending:
+        flush_group(pending)
+    if canonical_batch or raw_batch:
+        _write_batch(target_connection, MATCH_STATS_XG_SQL, canonical_batch, raw_batch)
+
+    return {
+        "status": "available" if matched and matched == fixture_rows else (
+            "partial" if fixture_rows else "unavailable"
+        ),
+        "source_rows": source_rows,
+        "fixture_rows": fixture_rows,
+        "matched_fixture_rows": matched,
+        "partial_fixture_rows": partial,
+        "source_columns": sorted(columns),
+        "xg_mapping": "match_stats.expected_goals by fixture_id + team_id against fixtures home/away team_id",
+    }
+
+
+def _sync_venues(source_connection: Any, target_connection: Any) -> dict[str, Any]:
+    columns = _source_columns(source_connection, "venues")
+    id_column = "venue_id" if "venue_id" in columns else ("id" if "id" in columns else None)
+    if id_column is None:
+        return {"status": "unavailable", "reason": "venue_id_or_id_column_missing",
+                "source_columns": sorted(columns)}
+    retrieved_at = datetime.now(timezone.utc)
+    source_rows = venue_rows = coordinate_rows = altitude_rows = 0
+    canonical_batch: list[tuple] = []
+    raw_batch: list[tuple] = []
+    mapping = {
+        "id": id_column,
+        "name": next((key for key in ("venue_name", "name") if key in columns), None),
+        "city": next((key for key in ("venue_city", "city") if key in columns), None),
+        "country": next((key for key in ("country", "country_name") if key in columns), None),
+        "latitude": next((key for key in ("latitude", "lat") if key in columns), None),
+        "longitude": next((key for key in ("longitude", "lon", "lng") if key in columns), None),
+        "altitude_m": next((key for key in ("altitude_m", "altitude", "elevation_m", "elevation") if key in columns), None),
+    }
+    query = f"SELECT * FROM public.venues ORDER BY {id_column}"
+    for batch in _stream_rows(source_connection, query, (), "lambda_venues"):
+        for row in batch:
+            raw_id = row.get(id_column)
+            venue_id = _as_int(raw_id)
+            raw_item = dict(row, source_id=raw_id, season=0)
+            raw_batch.extend(_raw_values("elefant", "venues", [raw_item], retrieved_at, "source_id"))
+            source_rows += 1
+            if venue_id is None:
+                continue
+            latitude = _as_decimal(row.get(mapping["latitude"])) if mapping["latitude"] else None
+            longitude = _as_decimal(row.get(mapping["longitude"])) if mapping["longitude"] else None
+            altitude = _as_decimal(row.get(mapping["altitude_m"])) if mapping["altitude_m"] else None
+            canonical_batch.append((
+                venue_id,
+                row.get(mapping["name"]) if mapping["name"] else None,
+                row.get(mapping["city"]) if mapping["city"] else None,
+                row.get(mapping["country"]) if mapping["country"] else None,
+                latitude, longitude, altitude, "elefant", retrieved_at, Json(_jsonable(row)),
+            ))
+            venue_rows += 1
+            if latitude is not None and longitude is not None:
+                coordinate_rows += 1
+            if altitude is not None:
+                altitude_rows += 1
+            if len(canonical_batch) >= WRITE_BATCH_SIZE:
+                _write_batch(target_connection, VENUES_SQL, canonical_batch, raw_batch)
+                canonical_batch.clear()
+                raw_batch.clear()
+    if canonical_batch or raw_batch:
+        _write_batch(target_connection, VENUES_SQL, canonical_batch, raw_batch)
+    return {
+        "status": "available" if venue_rows else "unavailable",
+        "source_rows": source_rows,
+        "venue_rows": venue_rows,
+        "coordinate_rows": coordinate_rows,
+        "altitude_rows": altitude_rows,
+        "source_columns": sorted(columns),
+        "column_mapping": mapping,
+    }
 
 
 def _sync_asa(target_connection: Any) -> dict[str, Any]:
@@ -210,7 +451,7 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
                                       payload = EXCLUDED.payload
                         """,
                         raw_games + raw_xg,
-                        page_size=500,
+                        page_size=WRITE_BATCH_SIZE,
                     )
                 if xg_rows:
                     execute_values(
@@ -229,7 +470,7 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
                             payload = EXCLUDED.payload
                         """,
                         xg_rows,
-                        page_size=500,
+                        page_size=WRITE_BATCH_SIZE,
                     )
             target_connection.commit()
             games_written += len(raw_games)
@@ -238,7 +479,9 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
             target_connection.rollback()
             errors.append({"season": season, "error_type": type(exc).__name__})
     return {
-        "status": "available" if not errors else ("partial" if games_written or xg_written else "unavailable"),
+        "status": "available" if not errors and xg_written else (
+            "partial" if games_written or xg_written else "unavailable"
+        ),
         "games_raw_rows": games_written,
         "game_xg_rows": xg_written,
         "errors": errors,
@@ -252,7 +495,6 @@ def sync_mls() -> dict[str, Any]:
     target_connection = connect_lambda_writer()
     sync_id = None
     rows_written = 0
-    retrieved_at = datetime.now(timezone.utc)
     try:
         with source_connection.cursor() as cursor:
             cursor.execute("SHOW transaction_read_only")
@@ -273,12 +515,14 @@ def sync_mls() -> dict[str, Any]:
         rows_written += _sync_source_table(
             source_connection, target_connection,
             """
-            SELECT fixture_id, league_id, season, match_date, status_short,
-                   home_team_id, home_team_name, away_team_id, away_team_name,
-                   home_goals, away_goals
-            FROM public.fixtures_history
-            WHERE league_id = %s AND status_short = 'FT'
-            ORDER BY fixture_id
+            SELECT h.fixture_id, h.league_id, h.season, h.match_date, h.status_short,
+                   h.home_team_id, h.home_team_name, h.away_team_id, h.away_team_name,
+                   h.home_goals, h.away_goals, f.venue_id, f.venue_name, f.venue_city
+            FROM public.fixtures_history h
+            LEFT JOIN public.fixtures f
+              ON f.fixture_id = h.fixture_id AND f.league_id = h.league_id
+            WHERE h.league_id = %s AND h.status_short = 'FT'
+            ORDER BY h.fixture_id
             """,
             (LEAGUE_ID,), "lambda_history", "fixtures_history", "fixture_id",
             _history_row, HISTORY_SQL,
@@ -287,7 +531,8 @@ def sync_mls() -> dict[str, Any]:
             source_connection, target_connection,
             """
             SELECT fixture_id, league_id, season, match_date, home_team_id,
-                   home_team_name, away_team_id, away_team_name
+                   home_team_name, away_team_id, away_team_name,
+                   venue_id, venue_name, venue_city
             FROM public.fixtures
             WHERE league_id = %s
             ORDER BY fixture_id
@@ -312,7 +557,7 @@ def sync_mls() -> dict[str, Any]:
             source_connection, target_connection,
             """
             SELECT DISTINCT ON (s.team_id)
-                   s.team_id, s.team_name, t.logo
+                   s.team_id, s.team_name, t.logo, t.venue_id
             FROM public.standings s
             LEFT JOIN public.teams t ON t.team_id = s.team_id
             WHERE s.league_id = %s
@@ -321,6 +566,11 @@ def sync_mls() -> dict[str, Any]:
             (LEAGUE_ID,), "lambda_teams", "teams", "team_id",
             _team_row, TEAMS_SQL,
         )
+
+        match_stats_report = _sync_match_stats(source_connection, target_connection)
+        venues_report = _sync_venues(source_connection, target_connection)
+        rows_written += match_stats_report.get("source_rows", 0)
+        rows_written += venues_report.get("source_rows", 0)
 
         with source_connection.cursor() as cursor:
             cursor.execute(
@@ -346,7 +596,8 @@ def sync_mls() -> dict[str, Any]:
             )
 
         asa_report = _sync_asa(target_connection)
-        status = "completed" if asa_report["status"] == "available" else "partial"
+        source_reports = (match_stats_report, venues_report, asa_report)
+        status = "completed" if all(item["status"] == "available" for item in source_reports) else "partial"
         with target_connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -362,6 +613,8 @@ def sync_mls() -> dict[str, Any]:
                         "league_id": LEAGUE_ID,
                         "source_match_count": source_match_count,
                         "lambda_match_count": target_match_count,
+                        "match_stats": match_stats_report,
+                        "venues": venues_report,
                         "asa": asa_report,
                     }),
                     sync_id,
@@ -374,6 +627,8 @@ def sync_mls() -> dict[str, Any]:
             "source_matches": source_match_count,
             "lambda_matches": target_match_count,
             "rows_written": rows_written,
+            "match_stats": match_stats_report,
+            "venues": venues_report,
             "asa": asa_report,
             "source_database_access": "SELECT_ONLY",
             "target_database_access": "lambda_sync",
