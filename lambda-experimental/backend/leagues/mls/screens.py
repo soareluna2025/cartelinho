@@ -86,13 +86,15 @@ def _read_history(cursor) -> list[dict[str, Any]]:
 
 
 def _read_logo_map(cursor, season: int) -> dict[str, str | None]:
+    """Read MLS team crests from the canonical teams table, keyed by team_id."""
     cursor.execute(
         """
-        SELECT DISTINCT ON (team_id)
-               team_id::text AS team_id, team_logo
-        FROM public.standings
-        WHERE league_id = %s AND season = %s
-        ORDER BY team_id, rank ASC
+        SELECT DISTINCT ON (t.team_id)
+               t.team_id::text AS team_id, t.logo
+        FROM public.teams AS t
+        INNER JOIN public.standings AS s ON s.team_id = t.team_id
+        WHERE s.league_id = %s AND s.season = %s
+        ORDER BY t.team_id, (NULLIF(BTRIM(t.logo), '') IS NULL), t.logo
         """,
         (MLS_LEAGUE_ID, season),
     )
@@ -118,10 +120,11 @@ def _read_future_fixtures(team_id: int, season: int) -> tuple[list[dict[str, Any
             cursor.execute(
                 """
                 WITH latest_logos AS (
-                    SELECT DISTINCT ON (team_id) team_id, team_logo
-                    FROM public.standings
-                    WHERE league_id = %s AND season = %s
-                    ORDER BY team_id, rank ASC
+                    SELECT DISTINCT ON (t.team_id) t.team_id, t.logo AS team_logo
+                    FROM public.teams AS t
+                    INNER JOIN public.standings AS s ON s.team_id = t.team_id
+                    WHERE s.league_id = %s AND s.season = %s
+                    ORDER BY t.team_id, (NULLIF(BTRIM(t.logo), '') IS NULL), t.logo
                 )
                 SELECT f.fixture_id::text AS fixture_id,
                        f.match_date::text AS match_date,
@@ -222,7 +225,7 @@ def standings(conference: str) -> dict[str, Any]:
             cursor.execute(
                 """
                 WITH latest AS (
-                    SELECT team_id, team_name, team_logo, rank,
+                    SELECT team_id, team_name, rank,
                            ROW_NUMBER() OVER (
                                PARTITION BY team_id
                                ORDER BY rank ASC
@@ -230,7 +233,7 @@ def standings(conference: str) -> dict[str, Any]:
                     FROM public.standings
                     WHERE league_id = %s AND season = %s AND group_name = %s
                 )
-                SELECT team_id, team_name, rank, team_logo
+                SELECT team_id, team_name, rank
                 FROM latest
                 WHERE row_number = 1
                 ORDER BY rank ASC NULLS LAST, team_name ASC
@@ -238,6 +241,7 @@ def standings(conference: str) -> dict[str, Any]:
                 (MLS_LEAGUE_ID, season, group_name),
             )
             teams = _rows(cursor)
+            logos = _read_logo_map(cursor, season)
             history = _read_history(cursor)
         data = []
         for row in teams:
@@ -246,7 +250,7 @@ def standings(conference: str) -> dict[str, Any]:
                 "id": int(row["team_id"]),
                 "name": row["team_name"],
                 "position": row["rank"],
-                "team_logo": row["team_logo"],
+                "team_logo": logos.get(str(row["team_id"])),
                 "lambda": _format_lambda(value),
             })
         return {"data": data, "season": season, "lambda": "—",
