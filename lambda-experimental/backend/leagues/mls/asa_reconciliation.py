@@ -87,38 +87,95 @@ def _match_games(
         except (KeyError, TypeError, ValueError):
             unmatched.append({"asa_game_id": game.get("game_id"), "home": home_asa, "away": away_asa, "reason": "invalid_asa_datetime"})
             continue
-        candidates = [
-            (abs((row_dt - kickoff).total_seconds()), row)
+        all_candidates = [
+            (int(abs((row_dt - kickoff).total_seconds())), row)
             for row_dt, row in indexed.get((_norm(home_pg), _norm(away_pg)), [])
-            if abs((row_dt - kickoff).total_seconds()) <= tolerance_minutes * 60
+            if abs((row_dt - kickoff).total_seconds()) <= 180 * 60
         ]
-        # Duplicate history snapshots of one fixture are collapsed by fixture_id.
+        # Collapse duplicate history snapshots of one fixture, preferring the
+        # closest snapshot and then a final/populated record.
         by_fixture: dict[int, tuple[int, tuple]] = {}
-        for delta, row in candidates:
+        for delta, row in all_candidates:
             fixture_id = int(row[0])
             current = by_fixture.get(fixture_id)
-            row_is_better = (
-                current is None
-                or delta < current[0]
-                or (
-                    delta == current[0]
-                    and (
-                        str(row[4] or "").upper() in {"FT", "AET", "PEN"},
-                        row[5] is not None and row[6] is not None,
-                        str(row[4] or "").upper() not in {"", "NS", "TBD"},
-                    ) > (
-                        str(current[1][4] or "").upper() in {"FT", "AET", "PEN"},
-                        current[1][5] is not None and current[1][6] is not None,
-                        str(current[1][4] or "").upper() not in {"", "NS", "TBD"},
-                    )
-                )
+            row_rank = (
+                str(row[4] or "").upper() in {"FT", "AET", "PEN"},
+                row[5] is not None and row[6] is not None,
+                str(row[4] or "").upper() not in {"", "NS", "TBD"},
             )
-            if row_is_better:
+            current_rank = (
+                str(current[1][4] or "").upper() in {"FT", "AET", "PEN"},
+                current[1][5] is not None and current[1][6] is not None,
+                str(current[1][4] or "").upper() not in {"", "NS", "TBD"},
+            ) if current else (False, False, False)
+            if current is None or delta < current[0] or (delta == current[0] and row_rank > current_rank):
                 by_fixture[fixture_id] = (delta, row)
-        ordered = sorted(by_fixture.values(), key=lambda item: item[0])
-        if not ordered:
-            unmatched.append({"asa_game_id": game.get("game_id"), "home": home_asa, "away": away_asa, "kickoff_utc": kickoff.isoformat(), "reason": "no_team_and_time_match"})
-            continue
+
+        strict = sorted(
+            (item for item in by_fixture.values() if item[0] <= tolerance_minutes * 60),
+            key=lambda item: item[0],
+        )
+        match_method = "kickoff_tolerance"
+        if strict:
+            ordered = strict
+        else:
+            # Wider-time fallback is deliberately score-gated: only a unique
+            # final PostgreSQL record with the exact ASA final score can match.
+            asa_score_for_match = [game.get("home_score"), game.get("away_score")]
+            asa_is_final = str(game.get("status", "")).lower() in {
+                "fulltime", "ft", "finished", "complete", "completed"
+            }
+            exact_score = [
+                item for item in by_fixture.values()
+                if asa_is_final
+                and all(value is not None for value in asa_score_for_match)
+                and str(item[1][4] or "").upper() in {"FT", "AET", "PEN"}
+                and item[1][5] is not None and item[1][6] is not None
+                and [item[1][5], item[1][6]] == asa_score_for_match
+            ]
+            if len(exact_score) == 1:
+                ordered = exact_score
+                match_method = "unique_final_score_match_with_extended_time"
+            elif len(exact_score) > 1:
+                ambiguous.append({
+                    "asa_game_id": game.get("game_id"),
+                    "home": home_asa,
+                    "away": away_asa,
+                    "candidate_fixture_ids": [int(item[1][0]) for item in exact_score],
+                    "reason": "multiple_extended_time_exact_score_matches",
+                })
+                continue
+            else:
+                # A non-final PostgreSQL schedule row may be associated only
+                # within 60 minutes, and remains explicitly classified as lag.
+                lag_candidates = [
+                    item for item in by_fixture.values()
+                    if asa_is_final and item[0] <= 60 * 60
+                    and str(item[1][4] or "").upper() in {"", "NS", "TBD", "PST"}
+                    and item[1][5] is None and item[1][6] is None
+                ]
+                if len(lag_candidates) == 1:
+                    ordered = lag_candidates
+                    match_method = "unique_nearby_nonfinal_schedule_row"
+                elif len(lag_candidates) > 1:
+                    ambiguous.append({
+                        "asa_game_id": game.get("game_id"),
+                        "home": home_asa,
+                        "away": away_asa,
+                        "candidate_fixture_ids": [int(item[1][0]) for item in lag_candidates],
+                        "reason": "multiple_nearby_nonfinal_schedule_matches",
+                    })
+                    continue
+                else:
+                    unmatched.append({
+                        "asa_game_id": game.get("game_id"),
+                        "home": home_asa,
+                        "away": away_asa,
+                        "kickoff_utc": kickoff.isoformat(),
+                        "reason": "no_safe_team_time_score_match",
+                    })
+                    continue
+
         if len(ordered) > 1 and ordered[0][0] == ordered[1][0]:
             ambiguous.append({"asa_game_id": game.get("game_id"), "home": home_asa, "away": away_asa, "candidate_fixture_ids": [int(item[1][0]) for item in ordered if item[0] == ordered[0][0]]})
             continue
@@ -141,6 +198,7 @@ def _match_games(
             "teams": f"{home_asa} vs {away_asa}",
             "kickoff_utc": kickoff.isoformat(),
             "time_delta_seconds": int(delta),
+            "match_method": match_method,
             "asa_status": game.get("status"),
             "postgres_history_status": row[4],
             "asa_score": asa_score,
@@ -226,6 +284,8 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
         "matching_policy": {
             "team_names": "Explicit ASA-to-PostgreSQL mapping; no fuzzy matching",
             "kickoff_tolerance_minutes": tolerance_minutes,
+            "extended_time_fallback_minutes": 180,
+            "extended_time_rule": "Only a unique final PostgreSQL record with the exact ASA score can match outside the primary tolerance; a unique non-final schedule row may match within 60 minutes and is reported as synchronization lag.",
             "historical_validation_table": "public.fixtures_history",
             "current_schedule_table": "public.fixtures",
             "status_lag_policy": "ASA final with PostgreSQL non-final is reported as postgres_record_not_final_yet, not as a score mismatch.",
