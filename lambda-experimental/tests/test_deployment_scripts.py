@@ -56,3 +56,10 @@ def test_rollback_restores_old_service_and_does_not_remove_release():
     assert "systemctl start" in rollback
     assert 'rm -rf "$RELEASE"' not in rollback
     assert "lambda-mls-learning.timer" in rollback
+    assert "LEARNING_BACKUP" in rollback
+    assert "PREV_TIMER_ENABLED" in rollback
+    assert "install -o root -g root -m 0644" in rollback
+    installer = (DEPLOY / "install-lambda.sh").read_text()
+    assert "lambda-mls-previous-units-" in installer
+    assert 'systemctl disable --now "$LEARNING_TIMER"' in installer
+    assert "PREV_SERVICE_ACTIVE" in installer
