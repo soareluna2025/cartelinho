@@ -1,5 +1,3 @@
-"""Contract and SQL-shape tests for read-only MLS screen endpoints."""
-from datetime import datetime, timezone
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
@@ -15,148 +13,137 @@ def test_health():
     assert response.json()["data"]["service"] == "lambda"
 
 
-def test_leagues_lists_only_mls_for_now():
+def test_leagues_returns_only_mls():
     response = client.get("/api/v1/leagues")
     assert response.status_code == 200
     assert response.json()["data"] == [
-        {"id": "mls", "name": "Major League Soccer (MLS)", "country": "USA"}
+        {"id": "mls", "name": "Major League Soccer", "country": "USA"}
     ]
 
 
-def test_overview_has_only_west_and_east(monkeypatch):
+def test_overview_has_total_and_only_west_east(monkeypatch):
     from backend.leagues.mls import screens
-
-    monkeypatch.setattr(screens, "_database_status", lambda: "connected_read_only")
-    response = client.get("/api/v1/mls/overview")
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["data"]["lambda_total"] == "—"
-    assert [item["id"] for item in payload["data"]["sections"]] == ["west", "east"]
-    assert payload["database"] == "connected_read_only"
-
-
-def test_standings_query_uses_latest_row_and_exact_conference(monkeypatch):
-    from backend.leagues.mls import screens
-
     connection = MagicMock()
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.fetchall.return_value = [
-        (101, "West Test FC", 1),
-        (102, "Second West FC", 2),
+    cursor.fetchone.side_effect = [(2025,), (None,)]
+    cursor.fetchall.return_value = []
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+    response = client.get("/api/v1/mls/overview")
+    payload = response.json()
+    assert payload["data"]["lambda_total"] == "—"
+    assert [item["id"] for item in payload["data"]["sections"]] == ["west", "east"]
+    assert payload["data"]["season"] == 2025
+    assert "Cup" not in response.text
+
+
+def test_standings_uses_latest_season_rank_and_team_logo(monkeypatch):
+    from backend.leagues.mls import screens
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = (2025,)
+    cursor.description = [("team_id",), ("team_name",), ("rank",)]
+    cursor.fetchall.side_effect = [
+        [(101, "West Test FC", 1)],
+        [(101, "https://cdn.example/101.png")],
+        [],
     ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
-
     response = client.get("/api/v1/mls/standings/west")
     assert response.status_code == 200
-    payload = response.json()
-    assert payload["data"] == [
-        {"id": 101, "name": "West Test FC", "position": 1},
-        {"id": 102, "name": "Second West FC", "position": 2},
-    ]
-    assert payload["lambda"] == "—"
-    sql = cursor.execute.call_args.args[0]
-    params = cursor.execute.call_args.args[1]
-    assert "ROW_NUMBER() OVER" in sql
-    assert "PARTITION BY team_id" in sql
-    assert "ORDER BY updated_at DESC NULLS LAST" in sql
-    assert "ORDER BY rank ASC" in sql
-    assert "group_name = %s" in sql
-    assert params == (253, 2026, "Western Conference")
+    team = response.json()["data"][0]
+    assert team == {
+        "id": 101, "name": "West Test FC", "position": 1,
+        "team_logo": "https://cdn.example/101.png", "lambda": "—",
+    }
+    sql_calls = [call.args[0] for call in cursor.execute.call_args_list]
+    assert "MAX(season)" in sql_calls[0]
+    assert "FROM public.standings" in sql_calls[1]
+    assert "ORDER BY rank ASC" in sql_calls[1]
+    assert "season = %s" in sql_calls[1]
+    assert cursor.execute.call_args_list[1].args[1] == (253, 2025, "Western Conference")
+    assert "FROM public.teams" in sql_calls[2]
+    assert "t.logo" in sql_calls[2]
+    assert "s.team_id = t.team_id" in sql_calls[2]
+    assert cursor.execute.call_args_list[2].args[1] == (253, 2025)
     connection.rollback.assert_called_once()
     connection.close.assert_called_once()
 
 
 def test_east_standings_uses_eastern_conference(monkeypatch):
     from backend.leagues.mls import screens
-
     connection = MagicMock()
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.fetchall.return_value = [(201, "East Test FC", 1)]
-    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
-
-    response = client.get("/api/v1/mls/standings/east")
-    assert response.json()["data"] == [
-        {"id": 201, "name": "East Test FC", "position": 1}
+    cursor.fetchone.return_value = (2025,)
+    cursor.description = [("team_id",), ("team_name",), ("rank",)]
+    cursor.fetchall.side_effect = [
+        [(201, "East FC", 1)],
+        [(201, "https://cdn.example/east.png")],
+        [],
     ]
-    assert cursor.execute.call_args.args[1] == (253, 2026, "Eastern Conference")
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+    response = client.get("/api/v1/mls/standings/east")
+    assert response.json()["data"][0]["name"] == "East FC"
+    assert cursor.execute.call_args_list[1].args[1] == (253, 2025, "Eastern Conference")
 
 
 def test_unknown_conference_is_explicit():
     response = client.get("/api/v1/mls/standings/north")
-    assert response.status_code == 200
     assert response.json()["error"] == "unknown_conference"
 
 
-def test_standings_database_failure_is_explicit(monkeypatch):
+def test_team_screen_keeps_working_when_fixtures_select_is_denied(monkeypatch):
     from backend.leagues.mls import screens
-
-    monkeypatch.setattr(
-        screens, "connect_read_only", lambda: (_ for _ in ()).throw(RuntimeError("offline"))
-    )
-    response = client.get("/api/v1/mls/standings/west")
-    assert response.json()["data"] == []
-    assert response.json()["database"] == "unavailable"
-
-
-def test_team_endpoint_returns_five_real_match_fields_and_date_format(monkeypatch):
-    from backend.leagues.mls import screens
-
     connection = MagicMock()
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.fetchall.return_value = [
-        (101, datetime(2026, 12, 1, tzinfo=timezone.utc), 7, "Team A", 9, "Team B", 2, 1)
-    ]
-    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
-
-    response = client.get("/api/v1/mls/teams/7")
-    assert response.status_code == 200
-    data = response.json()["data"]
-    assert data["name"] == "Team A"
-    assert data["lambda"] == data["lambda_total"] == "—"
-    assert len(data["last_five"]) == 1
-    match = data["last_five"][0]
-    assert match["date"] == "01.12.2026"
-    assert match["opponent"] == "Team B"
-    assert match["venue"] == "Acasă"
-    assert match["score"] == "2 : 1"
-    assert match["lambda"] == "—"
-    sql = cursor.execute.call_args.args[0]
-    params = cursor.execute.call_args.args[1]
-    assert "FROM public.fixtures_history" in sql
-    assert "league_id = %s" in sql
-    assert "status_short IN ('FT', 'AET', 'PEN')" in sql
-    assert "LIMIT 5" in sql
-    assert params == (253, 7, 7)
-    connection.rollback.assert_called_once()
-    connection.close.assert_called_once()
-
-
-def test_team_database_failure_is_explicit(monkeypatch):
-    from backend.leagues.mls import screens
-
+    cursor.fetchone.side_effect = [(2025,), ("Example FC",)]
+    cursor.fetchall.side_effect = [[], []]
     monkeypatch.setattr(
-        screens, "connect_read_only", lambda: (_ for _ in ()).throw(RuntimeError("offline"))
+        screens, "connect_read_only",
+        MagicMock(side_effect=[connection, RuntimeError("permission denied")]),
     )
-    response = client.get("/api/v1/mls/teams/7")
-    assert response.json()["data"]["last_five"] == []
-    assert response.json()["database"] == "unavailable"
+    response = client.get("/api/v1/mls/teams/101")
+    payload = response.json()
+    assert response.status_code == 200
+    assert payload["data"]["name"] == "Example FC"
+    assert payload["data"]["next_three"] == []
+    assert payload["data"]["schedule_message"] == "Programul nu este disponibil încă"
+    assert payload["fixtures_access"] == "permission_denied"
+    assert payload["database"] == "connected_read_only"
 
 
 def test_invalid_team_id_does_not_query_database():
     response = client.get("/api/v1/mls/teams/not-a-number")
     assert response.status_code == 200
     assert response.json()["data"]["last_five"] == []
-    assert response.json()["data"]["lambda_total"] == "—"
+    assert response.json()["data"]["schedule_message"] == "Programul nu este disponibil încă"
 
 
-def test_dashboard_has_only_two_conference_cards_and_no_cup_markup():
+def test_team_screen_reads_completed_matches_only_and_converts_timezone():
+    from backend.leagues.mls.screens import _read_history
+    cursor = MagicMock()
+    _read_history(cursor)
+    sql = cursor.execute.call_args.args[0]
+    assert "FROM public.fixtures_history" in sql
+    assert "status_short = 'FT'" in sql
+    assert "home_team_id" in sql and "away_team_id" in sql
+    assert "to_char(match_date AT TIME ZONE 'UTC'" in sql
+
+
+def test_frontend_uses_reference_structure_and_real_logo_fields():
     response = client.get("/")
     assert response.status_code == 200
     html = response.text
-    assert "Λ LAMBDA" in html
-    assert "Major League Soccer (MLS)" in html
-    assert "MLS Vest" in html and "MLS Est" in html
-    assert "teamLambdaTotal" in html
+    assert 'id="splash"' in html
+    assert 'class="mark">Λ</span>' in html
+    assert "Major League Soccer" in html
+    assert "Lambda total MLS" in html
+    assert "team_logo" in html
+    assert "Următoarele 3 meciuri" in html
+    assert "Ultimele 5 meciuri" in html
+    assert "CIFRE DE EXEMPLU" not in html
+    assert "Nashville SC" not in html
+    assert "2,95" not in html

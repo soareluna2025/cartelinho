@@ -1,4 +1,4 @@
-"""Operational MLS Lambda routes backed by the existing read-only database role."""
+"""MLS Lambda run/report API. Active W20/P8 is fixed; no candidate auto-promotion."""
 from __future__ import annotations
 
 import json
@@ -11,13 +11,9 @@ from typing import Any
 import psycopg2
 from fastapi import APIRouter, HTTPException
 
-from backend.leagues.mls.engine import (
-    run_chronological_engine,
-    select_active_config,
-    select_candidate,
-)
 from backend.core.read_only_db import connect_read_only
-_connect_read_only = connect_read_only
+from backend.leagues.mls.engine import ACTIVE_CONFIG, run_chronological_engine
+from backend.leagues.mls.snapshots import persist_pre_match_snapshots
 
 router = APIRouter(prefix="/api/v1/engines/mls-usa", tags=["MLS Lambda"])
 DEFAULT_LEAGUE_ID = 253
@@ -30,19 +26,17 @@ def _data_dir() -> Path:
 
 
 def _configured_league_id() -> int:
-    raw_id = os.environ.get("LAMBDA_MLS_POSTGRES_LEAGUE_ID", str(DEFAULT_LEAGUE_ID))
     try:
-        league_id = int(raw_id)
+        value = int(os.environ.get("LAMBDA_MLS_POSTGRES_LEAGUE_ID", str(DEFAULT_LEAGUE_ID)))
     except ValueError as exc:
         raise RuntimeError("LAMBDA_MLS_POSTGRES_LEAGUE_ID must be an integer") from exc
-    if league_id <= 0:
+    if value <= 0:
         raise RuntimeError("LAMBDA_MLS_POSTGRES_LEAGUE_ID must be positive")
-    return league_id
+    return value
 
 
 def _read_mls_history() -> list[dict[str, Any]]:
-    league_id = _configured_league_id()
-    connection = _connect_read_only()
+    connection = connect_read_only()
     try:
         with connection.cursor() as cursor:
             cursor.execute("SET TRANSACTION READ ONLY")
@@ -53,25 +47,62 @@ def _read_mls_history() -> list[dict[str, Any]]:
                 """
                 SELECT fixture_id::text AS fixture_id,
                        match_date::text AS match_date,
-                       home_team_name AS home_team,
-                       away_team_name AS away_team,
-                       home_goals,
-                       away_goals
+                       to_char(match_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS match_day,
+                       home_team_id::text AS home_team_id,
+                       away_team_id::text AS away_team_id,
+                       home_goals, away_goals
                 FROM public.fixtures_history
-                WHERE league_id = %s
-                  AND season BETWEEN 2018 AND 2026
-                  AND status_short = 'FT'
-                  AND home_goals IS NOT NULL
-                  AND away_goals IS NOT NULL
-                  AND home_team_name IS NOT NULL
-                  AND away_team_name IS NOT NULL
+                WHERE league_id = %s AND status_short = 'FT'
                   AND match_date IS NOT NULL
+                  AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
+                  AND home_goals IS NOT NULL AND away_goals IS NOT NULL
                 ORDER BY match_date ASC, fixture_id ASC
                 """,
-                (league_id,),
+                (_configured_league_id(),),
             )
-            columns = [item[0] for item in cursor.description]
-            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+            names = [item[0] for item in cursor.description]
+            return [dict(zip(names, row)) for row in cursor.fetchall()]
+    finally:
+        if not connection.closed:
+            connection.rollback()
+            connection.close()
+
+
+def _read_upcoming_fixtures() -> tuple[list[dict[str, Any]], str]:
+    connection = connect_read_only()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SET TRANSACTION READ ONLY")
+            cursor.execute(
+                """
+                SELECT MAX(season)
+                FROM public.standings
+                WHERE league_id = %s
+                  AND group_name IN ('Western Conference', 'Eastern Conference')
+                """,
+                (_configured_league_id(),),
+            )
+            season_row = cursor.fetchone()
+            season = season_row[0] if season_row else None
+            if season is None:
+                return [], "no_current_season"
+            cursor.execute(
+                """
+                SELECT fixture_id::text AS fixture_id,
+                       match_date::text AS match_date,
+                       to_char(match_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS match_day,
+                       home_team_id::text AS home_team_id,
+                       away_team_id::text AS away_team_id
+                FROM public.fixtures
+                WHERE league_id = %s AND season = %s AND match_date > NOW()
+                ORDER BY match_date ASC, fixture_id ASC
+                """,
+                (_configured_league_id(), season),
+            )
+            names = [item[0] for item in cursor.description]
+            return [dict(zip(names, row)) for row in cursor.fetchall()], "available"
+    except psycopg2.Error:
+        return [], "permission_denied"
     finally:
         if not connection.closed:
             connection.rollback()
@@ -79,9 +110,7 @@ def _read_mls_history() -> list[dict[str, Any]]:
 
 
 def _atomic_json_write(destination: Path, payload: str, prefix: str) -> None:
-    fd, temp_name = tempfile.mkstemp(
-        prefix=prefix, suffix=".tmp", dir=destination.parent
-    )
+    fd, temp_name = tempfile.mkstemp(prefix=prefix, suffix=".tmp", dir=destination.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(payload)
@@ -97,144 +126,87 @@ def _atomic_json_write(destination: Path, payload: str, prefix: str) -> None:
 
 
 def _persist_report(report: dict[str, Any]) -> None:
-    directory = _data_dir()
+    directory = _data_dir() / "historical"
     runs_dir = directory / "runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
-    directory.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    archived_path = runs_dir / (stamp + ".json")
-    latest_path = directory / "latest.json"
-
-    # Keep full history in latest.json, not duplicated in every run archive.
-    history = report.get("lambda_history", [])
     archive = dict(report)
-    archive.pop("lambda_history", None)
+    history = archive.pop("lambda_history", [])
     archive["lambda_points"] = len(history)
-    active = archive.get("active_diagnostic")
-    if isinstance(active, dict):
-        active = dict(active)
-        active.pop("lambda_rows", None)
-        archive["active_diagnostic"] = active
-
-    archive_payload = json.dumps(archive, ensure_ascii=False, indent=2) + "\n"
+    payload = json.dumps(archive, ensure_ascii=False, indent=2) + "\n"
     latest_payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
-    _atomic_json_write(archived_path, archive_payload, ".run-")
-    _atomic_json_write(latest_path, latest_payload, ".latest-")
+    _atomic_json_write(runs_dir / (stamp + ".json"), payload, ".run-")
+    _atomic_json_write(directory / "latest.json", latest_payload, ".latest-")
+
+
+def _run() -> dict[str, Any]:
+    rows = _read_mls_history()
+    if not rows:
+        raise RuntimeError("No completed MLS FT history was returned")
+    active = run_chronological_engine(rows, ACTIVE_CONFIG)
+    fixtures, fixtures_access = _read_upcoming_fixtures()
+    snapshots = persist_pre_match_snapshots(rows, fixtures, _data_dir())
+    report = {
+        "engine_id": "mls-usa",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "run_type": "manual_or_scheduled",
+        "data_source": "PostgreSQL elefant / fixtures_history",
+        "database_access": "SELECT_ONLY_TRANSACTION_READ_ONLY_VERIFIED",
+        "scope": {"league_id": _configured_league_id(), "status": "FT"},
+        "matches_loaded": len(rows),
+        "formula_version": ACTIVE_CONFIG.version,
+        "active_diagnostic": active,
+        "metrics": active.get("metrics"),
+        "fixtures_access": fixtures_access,
+        "scheduled_snapshots": snapshots,
+        "lambda_history": active.get("lambda_rows", []),
+        "promotion_status": "fixed_active_formula_no_automatic_promotion",
+    }
+    _persist_report(report)
+    return report
 
 
 @router.post("/run")
 def run_lambda_learning() -> dict[str, Any]:
-    """Read real MLS history, calculate chronological Lambda, compare candidates."""
     try:
-        rows = _read_mls_history()
-        if not rows:
-            raise RuntimeError("No completed MLS FT history was returned")
-        learning = select_candidate(rows)
-        active = run_chronological_engine(rows, select_active_config(learning))
-        report = {
-            "engine_id": "mls-usa",
-            "generated_at": datetime.now(timezone.utc).isoformat(),
-            "data_source": "PostgreSQL elefant / fixtures_history",
-            "database_access": "SELECT_ONLY_TRANSACTION_READ_ONLY_VERIFIED",
-            "scope": {"league_id": _configured_league_id(), "seasons": [2018, 2026], "status": "FT"},
-            "matches_loaded": len(rows),
-            "active_diagnostic": active,
-            "learning": learning,
-            "lambda_history": active["lambda_rows"],
-        }
-        _persist_report(report)
+        report = _run()
         return {
             "engine_id": report["engine_id"],
             "generated_at": report["generated_at"],
-            "data_source": report["data_source"],
-            "database_access": report["database_access"],
             "matches_loaded": report["matches_loaded"],
-            "formula_version": active["formula_version"],
-            "latest_historical_lambda": active["latest_historical_lambda"],
-            "metrics": (learning.get("best_candidate") or {}).get("metrics"),
-            "learning": learning,
-            "history_points": len(active["lambda_rows"]),
-            "promotion_status": learning["promotion_status"],
+            "formula_version": report["formula_version"],
+            "metrics": report["metrics"],
+            "history_points": len(report["lambda_history"]),
+            "fixtures_access": report["fixtures_access"],
+            "scheduled_snapshots": report["scheduled_snapshots"],
+            "promotion_status": report["promotion_status"],
         }
     except (OSError, ValueError, RuntimeError, psycopg2.Error) as exc:
-        raise HTTPException(
-            status_code=503,
-            detail=f"MLS Lambda run unavailable: {exc}",
-        ) from exc
+        raise HTTPException(status_code=503, detail=f"MLS Lambda run unavailable: {exc}") from exc
 
 
 @router.get("/latest")
 def get_latest_lambda_run() -> dict[str, Any]:
-    path = _data_dir() / "latest.json"
+    path = _data_dir() / "historical" / "latest.json"
     if not path.is_file():
         raise HTTPException(status_code=404, detail="No MLS Lambda run exists yet")
     try:
         report = json.loads(path.read_text(encoding="utf-8"))
-        active = report["active_diagnostic"]
-        return {
-            "engine_id": report["engine_id"],
-            "generated_at": report["generated_at"],
-            "data_source": report["data_source"],
-            "database_access": report["database_access"],
-            "matches_loaded": report["matches_loaded"],
-            "formula_version": active["formula_version"],
-            "latest_historical_lambda": active["latest_historical_lambda"],
-            "metrics": (report["learning"].get("best_candidate") or {}).get("metrics"),
-            "learning": report["learning"],
-            "history_points": len(report.get("lambda_history", [])),
-            "promotion_status": report["learning"]["promotion_status"],
-        }
-    except (OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
-        raise HTTPException(
-            status_code=500, detail="Stored MLS Lambda report is invalid"
-        ) from exc
-
-
-@router.get("/runs")
-def get_learning_runs(limit: int = 30) -> dict[str, Any]:
-    if limit < 1 or limit > 100:
-        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
-    runs_dir = _data_dir() / "runs"
-    if not runs_dir.is_dir():
-        return {"engine_id": "mls-usa", "total_runs": 0, "items": []}
-    items = []
-    for path in sorted(runs_dir.glob("*.json"), reverse=True)[:limit]:
-        try:
-            report = json.loads(path.read_text(encoding="utf-8"))
-            active = report.get("active_diagnostic", {})
-            learning = report.get("learning", {})
-            items.append({
-                "run_id": path.stem,
-                "generated_at": report.get("generated_at"),
-                "run_type": report.get("run_type", "manual"),
-                "matches_loaded": report.get("matches_loaded"),
-                "lambda_points": report.get("lambda_points", len(report.get("lambda_history", []))),
-                "formula_version": active.get("formula_version"),
-                "mae_goals": ((learning.get("best_candidate") or {}).get("metrics") or {}).get("mae_goals"),
-                "learning_status": learning.get("learning_status"),
-                "best_candidate": learning.get("best_candidate"),
-                "promotion_status": learning.get("promotion_status"),
-            })
-        except (OSError, json.JSONDecodeError, TypeError):
-            continue
-    return {"engine_id": "mls-usa", "total_runs": len(items), "items": items}
+        return {key: report.get(key) for key in (
+            "engine_id", "generated_at", "matches_loaded", "formula_version",
+            "metrics", "fixtures_access", "scheduled_snapshots", "promotion_status"
+        )}
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=500, detail="Stored MLS report is invalid") from exc
 
 
 @router.get("/history")
 def get_lambda_history(limit: int = 100) -> dict[str, Any]:
     if limit < 1 or limit > 1000:
         raise HTTPException(status_code=422, detail="limit must be between 1 and 1000")
-    path = _data_dir() / "latest.json"
+    path = _data_dir() / "historical" / "latest.json"
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="No MLS Lambda history exists yet")
-    try:
-        report = json.loads(path.read_text(encoding="utf-8"))
-        points = report.get("lambda_history", [])
-        return {
-            "engine_id": "mls-usa",
-            "generated_at": report.get("generated_at"),
-            "total_points": len(points),
-            "items": points[-limit:],
-        }
-    except (OSError, json.JSONDecodeError) as exc:
-        raise HTTPException(status_code=500, detail="Stored MLS history is invalid") from exc
+        raise HTTPException(status_code=404, detail="No retroactive MLS Lambda history exists")
+    report = json.loads(path.read_text(encoding="utf-8"))
+    points = report.get("lambda_history", [])
+    return {"engine_id": "mls-usa", "total_points": len(points), "items": points[-limit:]}

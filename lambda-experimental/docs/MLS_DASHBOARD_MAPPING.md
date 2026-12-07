@@ -1,22 +1,40 @@
-# MLS screens — API mapping
+# MLS — maparea ecranelor și API
 
-Status: presentation-first implementation. No Lambda formula, calculation or learning output is exposed.
+## Ecrane
 
-| Screen | API | Current behavior |
+| Ecran | Conținut | Sursă |
 |---|---|---|
-| Entry | — | Λ LAMBDA |
-| Competition list | GET /api/v1/leagues | One MLS card |
-| MLS overview | GET /api/v1/mls/overview | Total Lambda is —; only West and East modules |
-| West standings | GET /api/v1/mls/standings/west | 2026 MLS rows for Western Conference, latest row per team, ordered by rank |
-| East standings | GET /api/v1/mls/standings/east | 2026 MLS rows for Eastern Conference, latest row per team, ordered by rank |
-| Team detail | GET /api/v1/mls/teams/{team_id} | Team Lambda, last five completed fixtures and total Lambda placeholder |
+| 1 — Intrare | Sigla Λ și wordmark LAMBDA, pe fundalul machetei | Static |
+| 2 — Campionat | Un singur card MLS, sigla ligii, „Major League Soccer”, „30 echipe” | Static |
+| 3 — MLS | Lambda total MLS, apoi numai MLS Vest și MLS Est | `fixtures_history`, `standings` |
+| 4 — Conferință | Clasament sortat după `rank`, sigla fiecărei echipe și Lambda echipă | `standings`, `teams`, `fixtures_history` |
+| 5 — Echipă | Sigla și Lambda echipei; „Următoarele 3 meciuri”; „Ultimele 5 meciuri” | `teams`, `fixtures`, `fixtures_history`, snapshot Lambda |
 
-The standings query is scoped to league_id=253 and season=2026. It partitions duplicate team rows by team_id, chooses the newest updated_at, and returns team_id, name, and position ordered by rank.
+## API
 
-The team query reads only fixtures_history for league_id=253, includes completed statuses FT/AET/PEN, and returns at most five latest matches. Dates are formatted zz.ll.aaaa; venue is Acasă/Deplasare. Missing scores remain visibly unavailable.
+| Rută | Comportament |
+|---|---|
+| `GET /api/v1/leagues` | Un singur campionat: MLS |
+| `GET /api/v1/mls/overview` | Sezonul cel mai nou din standings și media golurilor gazdelor + media golurilor oaspeților în acel sezon |
+| `GET /api/v1/mls/standings/west` | `group_name = 'Western Conference'`, sezonul cel mai nou, un rând per `team_id`, ordonat după `rank` |
+| `GET /api/v1/mls/standings/east` | `group_name = 'Eastern Conference'`, sezonul cel mai nou, un rând per `team_id`, ordonat după `rank` |
+| `GET /api/v1/mls/teams/{team_id}` | Lambda echipă, următoarele 3 meciuri și ultimele 5 meciuri |
 
-The API uses the shared backend.core.read_only_db.connect_read_only helper, the dedicated cartelinho_reader role and the protected /opt/lambda-experimental/.pgpass file. Every transaction is read-only. League-specific queries and routes live under backend/leagues/mls/. The browser receives only screen-contract fields, never database column metadata.
+## Sigle
 
-No official MLS website, domain, API or previously collected official-source data may be used. No direct API-Football requests are made. AlohaScan is untouched.
+Siglele echipelor provin din `teams.logo`, asociate prin `team_id` cu echipele sezonului MLS din `standings`. `standings.team_logo` nu este folosit, deoarece este gol pentru echipele MLS verificate. Nu se generează URL-uri din nume și nu se folosesc sigle-placeholder. Imaginile sunt afișate libere, fără cerc sau fundal, la dimensiuni uniforme de 32×32 px (44×44 px în cardul mare). Sigla MLS de pe ecranul 2 este `https://media.api-sports.io/football/leagues/253.png`.
 
-The existing MLS engine code may remain in the repository for future work, but its calculations and values are not part of this screen implementation.
+## Date și fusuri orare
+
+- Meciuri programate: `fixtures.match_date` trebuie să fie strict în viitor; sortare crescătoare; maximum 3. Afișare `Europe/Berlin`.
+- Meciuri jucate: numai `fixtures_history` cu `status_short = 'FT'`; afișare `America/New_York`.
+- Sezonul nu este fixat în cod. Este ales `MAX(standings.season)` pentru cele două conferințe.
+- Identitatea echipelor se bazează pe ID, nu pe nume.
+
+## Lambda și lipsa datelor
+
+Formula activă este W20/P8. Lambda pe echipă este media dintre rata netezită de goluri marcate acasă și cea din deplasare. Lambda pe meci folosește formula cronologică documentată în `MLS_LAMBDA_V0_1.md`. Evaluarea este Poisson deviance față de media ligii. Nu există promovare automată.
+
+Snapshot-urile programate sunt actualizate înainte de start și devin imuabile după kickoff, în `data/mls-usa/lambda/scheduled/`. Lambda retroactivă rămâne în directorul `historical/`. Istoricul insuficient afișează `—`. Lipsa accesului sau a programului afișează exact „Programul nu este disponibil încă”.
+
+Nicio valoare demonstrativă din machetă nu este folosită ca dată reală. Nu există secțiune de Cupă, ponturi, cote sau recomandări.
