@@ -65,6 +65,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.screenshot(path=str(artifacts / "01-splash-390x844.png"), full_page=True)
         page.get_by_role("button", name="Intră în Lambda").click()
         expect(page.locator("#home")).to_be_visible()
+        expect(page.locator("#bottomNav")).to_be_hidden()
         expect(page.locator("#usaPanel")).to_be_hidden()
         expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "false")
         expect(page.locator("#usaArrow")).to_have_text("▾")
@@ -100,6 +101,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
 
         page.locator("#openWest").click()
         expect(page.locator("#conference")).to_be_visible()
+        expect(page.locator("#bottomNav")).to_be_visible()
         expect(page.locator("#conferenceTitle")).to_have_text("MLS Vest")
         expect(page.locator("#teams button.team")).to_have_count(15)
         expect(page.locator("#teams button.team img").first).to_have_attribute(

@@ -13,7 +13,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .hdr{position:sticky;top:0;z-index:9;height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0;display:flex;align-items:center;gap:12px;background:rgba(8,13,24,.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--bor)}
 .logo{font-size:18px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}.logo span{color:var(--ac)}
 .back{width:34px;height:34px;border-radius:10px;background:var(--sur2);color:var(--ac);font-size:22px;text-align:center;line-height:30px;flex:none}
-main{max-width:520px;margin:auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:auto;padding:12px 12px calc(92px + env(safe-area-inset-bottom))}
 .card{display:block;width:100%;background:linear-gradient(180deg,#12171f,#0c1016);border:1px solid var(--bor);border-radius:18px;margin-bottom:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.34)}
 .usa-card-toggle:active{background:rgba(0,212,168,.06)}
 .usa-card-toggle{width:100%;display:flex;align-items:center;gap:12px;padding:16px 18px}
@@ -46,6 +46,9 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 .detail{display:block}.detail .row{padding:12px 14px}.detail .meta{font-size:12px;color:var(--mu2);margin-top:3px}
 .empty{padding:16px 14px;color:var(--mu2);font-size:13px;line-height:1.5}
 .source-footer{padding:12px 6px 4px;color:var(--mu);font-size:11px;line-height:1.5;text-align:center}
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;min-height:64px;padding:10px 8px calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-around;gap:4px;background:rgba(8,13,24,.96);backdrop-filter:blur(20px);border-top:1px solid var(--bor)}
+.nav-item{flex:1;display:flex;align-items:center;justify-content:center;white-space:nowrap;color:var(--mu2);font-size:11px;font-weight:800;letter-spacing:.1px}
+.nav-item.active{color:var(--ac)}
 .hidden{display:none!important}
 #teamHeader{display:flex;align-items:center;gap:10px;min-width:0}
 @media(min-width:521px){main{padding-top:18px}}
@@ -90,11 +93,16 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
     <h2>Ultimele 5 meciuri</h2><div id="played"></div>
   </main>
 </section>
+<nav id="bottomNav" class="bottom-nav hidden" aria-label="Navigare principală">
+  <span class="nav-item">⌂ ACASĂ</span>
+  <span class="nav-item active" aria-current="page">◈ CAMPIONATE</span>
+  <span class="nav-item">◉ SELECȚII</span>
+</nav>
 <script>
 const screens=['splash','home','conference','team'];
 let current='splash',lastConference='west',selectedTeamId=null,teamReturn='conference';
 const $=id=>document.getElementById(id);
-function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));current=id;window.scrollTo(0,0)}
+function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));current=id;$('bottomNav').classList.toggle('hidden',id==='splash');window.scrollTo(0,0)}
 async function api(path){try{const r=await fetch('/api/v1'+path);if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}catch(_){return null}}
 function crest(url,alt,size=''){const span=document.createElement('span');span.className='crest '+size;if(url){const img=document.createElement('img');img.src=url;img.alt=alt||'';img.loading='lazy';span.append(img)}return span}
 function text(tag,className,value){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value??'—';return el}

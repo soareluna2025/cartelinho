@@ -8,7 +8,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{--bg:#000;--sur:#0f1729;--sur2:#162035;--ac:#00d4a8;--ac2:rgba(0,212,168,.12);--ac3:rgba(0,212,168,.25);--tx:#f0f4ff;--mu:#5a6a8a;--mu2:#8a9bb8;--bor:rgba(255,255,255,.06)}
-body{min-height:100vh;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,Inter,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums}
+body{min-height:100vh;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,Inter,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:76px}
 .hdr{height:56px;padding:0 16px;display:flex;align-items:center;background:rgba(8,13,24,.92);border-bottom:1px solid var(--bor)}
 .logo{font-size:18px;font-weight:800;letter-spacing:-.5px}.logo span{color:var(--ac)}
 main{max-width:520px;margin:auto;padding:12px}
@@ -24,6 +24,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .lbl{font-size:10px;font-weight:800;color:var(--mu);letter-spacing:1px;text-transform:uppercase}
 .value{font-size:26px;font-weight:900;color:var(--ac);text-align:right}
 .footer{padding:14px 6px 6px;text-align:center;color:var(--mu);font-size:11px;line-height:1.5}
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;min-height:64px;padding:10px 8px calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-around;gap:4px;background:rgba(8,13,24,.96);backdrop-filter:blur(20px);border-top:1px solid var(--bor)}
+.nav-item{flex:1;text-align:center;white-space:nowrap;color:var(--mu2);font-size:11px;font-weight:800}.nav-item.active{color:var(--ac)}
 </style>
 </head>
 <body>
@@ -55,6 +57,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
   </section>
   <footer class="footer">ASA</footer>
 </main>
+<nav class="bottom-nav" aria-label="Navigare principală"><span class="nav-item">⌂ ACASĂ</span><span class="nav-item active">◈ CAMPIONATE</span><span class="nav-item">◉ SELECȚII</span></nav>
 <script>
 const toggle=document.getElementById("usaToggle");
 const panel=document.getElementById("usaPanel");
