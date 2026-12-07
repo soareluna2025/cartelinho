@@ -35,6 +35,6 @@ Siglele echipelor provin din `standings.team_logo`, asociate prin `team_id`. Nu 
 
 Formula activă este W20/P8. Lambda pe echipă este media dintre rata netezită de goluri marcate acasă și cea din deplasare. Lambda pe meci folosește formula cronologică documentată în `MLS_LAMBDA_V0_1.md`. Evaluarea este Poisson deviance față de media ligii. Nu există promovare automată.
 
-Snapshot-urile programate sunt create o singură dată înainte de start și păstrate în `data/mls-usa/lambda/scheduled/`. Lambda retroactivă rămâne în directorul `historical/`. Istoricul insuficient afișează `—`. Lipsa accesului sau a programului afișează exact „Programul nu este disponibil încă”.
+Snapshot-urile programate sunt actualizate înainte de start și devin imuabile după kickoff, în `data/mls-usa/lambda/scheduled/`. Lambda retroactivă rămâne în directorul `historical/`. Istoricul insuficient afișează `—`. Lipsa accesului sau a programului afișează exact „Programul nu este disponibil încă”.
 
 Nicio valoare demonstrativă din machetă nu este folosită ca dată reală. Nu există secțiune de Cupă, ponturi, cote sau recomandări.

@@ -3,7 +3,6 @@ import json
 
 from backend.leagues.mls.engine import (
     ACTIVE_CONFIG,
-    LambdaConfig,
     calculate_fixture_lambda,
     calculate_team_lambda,
     run_chronological_engine,
@@ -90,7 +89,7 @@ def test_insufficient_history_returns_none_not_a_fabricated_lambda():
     assert calculate_team_lambda(make_rows(20), "10", as_of_day="2025-04-20") is None
 
 
-def test_snapshot_is_written_once_and_never_overwritten(tmp_path):
+def test_snapshot_refreshes_before_kickoff_and_freezes_after(tmp_path):
     history = make_rows()
     fixture = {
         "fixture_id": "fixture-immutable",
@@ -98,16 +97,21 @@ def test_snapshot_is_written_once_and_never_overwritten(tmp_path):
         "match_day": "2025-04-20",
         "home_team_id": "10", "away_team_id": "20",
     }
-    now = datetime(2025, 4, 1, tzinfo=timezone.utc)
-    first = persist_pre_match_snapshots(history, [fixture], tmp_path, now=now)
+    before = datetime(2025, 4, 1, tzinfo=timezone.utc)
+    first = persist_pre_match_snapshots(history, [fixture], tmp_path, now=before)
     path = tmp_path / "scheduled" / "fixture-immutable.json"
-    original = path.read_text()
-    second = persist_pre_match_snapshots(
-        history + [dict(history[-1], home_goals=8)], [fixture], tmp_path, now=now
-    )
+    initial = json.loads(path.read_text())
+    changed_history = [dict(row) for row in history]
+    changed_history[-2]["home_goals"] = 8
+    second = persist_pre_match_snapshots(changed_history, [fixture], tmp_path, now=before)
+    refreshed = json.loads(path.read_text())
     assert first["created"] == 1
-    assert second["existing_immutable"] == 1
-    assert path.read_text() == original
-    stored = json.loads(original)
-    assert stored["snapshot_type"] == "frozen_pre_match"
-    assert stored["status"] == "calculated"
+    assert second["refreshed_before_kickoff"] == 1
+    assert refreshed["lambda"] != initial["lambda"]
+
+    after = datetime(2025, 4, 21, tzinfo=timezone.utc)
+    after_kickoff = dict(fixture, match_date="2025-04-20T18:00:00+00:00")
+    third = persist_pre_match_snapshots(changed_history, [after_kickoff], tmp_path, now=after)
+    assert third["skipped"] == 1
+    assert path.read_text() == json.dumps(refreshed, ensure_ascii=False, indent=2) + "\n"
+    assert refreshed["immutable_after_kickoff"] is True

@@ -56,7 +56,7 @@ Evaluarea cronologică pe istoricul disponibil este diagnostic intern, nu valida
 - Programul provine exclusiv din `public.fixtures`, pentru cel mai nou sezon MLS disponibil în `standings`.
 - Se afișează următoarele 3 meciuri cu `match_date > NOW()`, ora convertită în `Europe/Berlin`.
 - Un snapshot este creat înainte de start în directorul Lambda `data/mls-usa/lambda/scheduled/<fixture_id>.json`.
-- Crearea este exclusivă: un fișier existent nu este suprascris. După start, snapshot-ul nu se recalculează și nu se modifică.
+- Snapshot-ul se poate actualiza cât timp meciul este încă în viitor. După start, nu se recalculează și nu se modifică.
 - Calculele retroactive rămân în `data/mls-usa/lambda/historical/`, separat de snapshot-urile programate.
 - Dacă programul nu poate fi citit sau nu există meciuri, UI afișează exact: **Programul nu este disponibil încă**.
 

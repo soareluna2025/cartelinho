@@ -1,4 +1,4 @@
-"""Immutable pre-kickoff Lambda snapshots, separate from retroactive history."""
+"""Pre-match Lambda snapshots, refreshable before kickoff and immutable afterwards."""
 from __future__ import annotations
 
 import json
@@ -27,17 +27,33 @@ def _parse_datetime(value: Any) -> datetime | None:
     return parsed.astimezone(timezone.utc)
 
 
+def _write_atomic(destination: Path, payload: bytes) -> None:
+    fd, temporary = tempfile.mkstemp(prefix=".snapshot-", dir=destination.parent)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, destination)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
 def persist_pre_match_snapshots(
     history_rows: Iterable[dict[str, Any]],
     fixtures: Iterable[dict[str, Any]],
     data_dir: str | Path,
     now: datetime | None = None,
 ) -> dict[str, int]:
-    """Create each future fixture snapshot once; never overwrite a frozen file."""
+    """Refresh snapshots while fixtures are future; never write after kickoff."""
     root = Path(data_dir) / "scheduled"
     root.mkdir(parents=True, exist_ok=True)
     reference = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    created = existing = skipped = 0
+    created = refreshed = skipped = 0
     history = list(history_rows)
     for fixture in fixtures:
         fixture_id = str(fixture.get("fixture_id") or "")
@@ -47,15 +63,14 @@ def persist_pre_match_snapshots(
             continue
         safe_id = re.sub(r"[^A-Za-z0-9_-]", "_", fixture_id)
         destination = root / (safe_id + ".json")
-        if destination.exists():
-            existing += 1
-            continue
+        existed = destination.exists()
         calculated = calculate_fixture_lambda(history, fixture, ACTIVE_CONFIG)
         payload = {
             "fixture_id": fixture_id,
             "match_date": kickoff.isoformat(),
             "created_at": reference.isoformat(),
-            "snapshot_type": "frozen_pre_match",
+            "snapshot_type": "pre_match",
+            "immutable_after_kickoff": True,
             "formula_version": ACTIVE_CONFIG.version,
             "status": "calculated" if calculated else "insufficient_history",
             "lambda": calculated or {
@@ -64,27 +79,16 @@ def persist_pre_match_snapshots(
             },
         }
         encoded = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-        fd, temporary = tempfile.mkstemp(prefix=".snapshot-", dir=root)
-        try:
-            with os.fdopen(fd, "wb") as handle:
-                handle.write(encoded)
-                handle.flush()
-                os.fsync(handle.fileno())
-            try:
-                os.link(temporary, destination)
-                created += 1
-            except FileExistsError:
-                existing += 1
-        finally:
-            try:
-                os.unlink(temporary)
-            except FileNotFoundError:
-                pass
-    return {"created": created, "existing_immutable": existing, "skipped": skipped}
+        _write_atomic(destination, encoded)
+        if existed:
+            refreshed += 1
+        else:
+            created += 1
+    return {"created": created, "refreshed_before_kickoff": refreshed, "skipped": skipped}
 
 
 def read_pre_match_snapshot(data_dir: str | Path, fixture_id: Any) -> dict[str, Any] | None:
-    """Read the immutable scheduled snapshot for a fixture, if it exists."""
+    """Read the pre-match snapshot for a fixture, if it exists."""
     safe_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(fixture_id or ""))
     if not safe_id:
         return None

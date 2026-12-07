@@ -37,7 +37,7 @@ Lambda este un motor matematic independent, nu un sistem de ponturi, cote, predi
 
 ## Snapshot-uri și separarea istoricului
 
-- Lambda pentru meciurile programate este calculată înainte de start și persistată în spațiul de date Lambda, câte un fișier imuabil per fixture.
+- Lambda pentru meciurile programate este calculată și actualizată cât timp meciul este încă în viitor; după kickoff, fișierul per fixture devine imuabil.
 - Snapshot-ul existent nu se suprascrie și nu se recalculează după start.
 - Lambda calculată retroactiv pentru meciurile jucate este stocată separat de snapshot-urile pre-meci.
 - Datele din macheta HTML sunt doar exemplificative; nicio cifră, echipă, dată sau partidă fictivă nu este folosită în aplicație.
