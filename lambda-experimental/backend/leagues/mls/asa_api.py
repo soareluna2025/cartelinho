@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 
-from backend.leagues.mls import asa_source
+from backend.leagues.mls import asa_source, asa_reconciliation
 
 router = APIRouter(prefix="/api/v1/mls/sources/asa", tags=["MLS data source: ASA"])
 
@@ -45,3 +45,11 @@ def get_asa_player_xgoals(season: int = Query(default=2026, ge=2013, le=2100)):
 @router.get("/games/{game_id}/shots")
 def get_asa_game_shots(game_id: str):
     return _call(asa_source.get_game_shots, game_id)
+
+
+@router.get("/reconciliation")
+def get_asa_reconciliation(
+    season: int = Query(default=2026, ge=2013, le=2100),
+    tolerance_minutes: int = Query(default=15, ge=0, le=180),
+):
+    return _call(asa_reconciliation.reconcile_postgres, season, tolerance_minutes)
