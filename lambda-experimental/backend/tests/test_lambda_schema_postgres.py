@@ -7,6 +7,7 @@ import pytest
 
 PROJECT = Path(__file__).resolve().parents[2]
 SCHEMA_SQL = PROJECT / "deploy" / "sql" / "001-lambda-schema.sql"
+CALENDAR_SQL = PROJECT / "deploy" / "sql" / "002-mls-calendar-2027.sql"
 
 
 def _dsn_for_user(dsn: str, user: str) -> str:
@@ -48,9 +49,14 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             cur.execute("ALTER ROLE lambda_sync SET default_transaction_read_only = off")
             cur.execute("SET ROLE lambda_sync")
             cur.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
+            cur.execute(CALENDAR_SQL.read_text(encoding="utf-8"))
             cur.execute("RESET ROLE")
             cur.execute("SELECT has_function_privilege('lambda_web', 'usa_mls.guard_lambda_snapshot_immutability()', 'EXECUTE')")
             assert cur.fetchone()[0] is False
+            cur.execute("SELECT count(*) FROM usa_mls.season_calendar WHERE season_key IN ('2027-sprint', '2027-28')")
+            assert cur.fetchone()[0] == 2
+            cur.execute("SELECT source_url FROM usa_mls.season_calendar WHERE season_key='2027-28'")
+            assert "cbssports.com" in cur.fetchone()[0]
             cur.execute("""
                 INSERT INTO usa_mls.schedule
                     (fixture_id, league_id, season, match_date)
@@ -82,6 +88,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_stats_xg', 'SELECT')")
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.venues', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.season_calendar', 'SELECT')")
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_sync', 'usa_mls.matches', 'INSERT')")
             assert cur.fetchone()[0] is True
