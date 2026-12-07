@@ -1,22 +1,22 @@
 [Unit]
-Description=Lambda Experimental - daily MLS-only learning run
-After=network-online.target
+Description=Lambda Experimental - daily MLS Lambda and pre-match snapshots
+After=network-online.target postgresql.service
 Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=root
-Group=root
-WorkingDirectory=/opt/lambda-experimental/lambda-experimental
-EnvironmentFile=-/opt/lambda-experimental/.env
-Environment=PYTHONUNBUFFERED=1
-Environment=PGHOST=127.0.0.1
-Environment=PGPORT=5432
-Environment=PGPASSFILE=/opt/lambda-experimental/.pgpass
+User=lambda-web
+Group=lambda-web
+WorkingDirectory=@RELEASE@
+Environment=PYTHONPATH=@RELEASE@:@RELEASE@/src
+Environment=LAMBDA_PGPASSFILE=@RELEASE@/.pgpass
+Environment=LAMBDA_MLS_DATA_DIR=@RELEASE@/data
 Environment=LAMBDA_MLS_POSTGRES_LEAGUE_ID=253
-Environment=LAMBDA_MLS_DATA_DIR=/opt/lambda-experimental/lambda-experimental/data
-ExecStartPre=/usr/bin/install -d -m 0700 /opt/lambda-experimental/lambda-experimental/data/mls-usa/lambda
-ExecStart=/opt/lambda-experimental/.venv/bin/python -m backend.leagues.mls.learning_job
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=@VENV@/bin/python -m backend.leagues.mls.learning_job
+CPUQuota=50%
+MemoryMax=384M
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
@@ -28,7 +28,4 @@ ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
-ReadWritePaths=/opt/lambda-experimental/lambda-experimental/data
-
-[Install]
-WantedBy=multi-user.target
+ReadWritePaths=@RELEASE@/data

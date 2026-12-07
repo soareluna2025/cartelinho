@@ -1,0 +1,36 @@
+[Unit]
+Description=Lambda MLS Web API (dedicated non-root service)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lambda-web
+Group=lambda-web
+WorkingDirectory=@RELEASE@
+Environment=PYTHONPATH=@RELEASE@:@RELEASE@/src
+Environment=LAMBDA_PGPASSFILE=@RELEASE@/.pgpass
+Environment=LAMBDA_MLS_DATA_DIR=@RELEASE@/data
+Environment=LAMBDA_MLS_POSTGRES_LEAGUE_ID=253
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=@VENV@/bin/python -m uvicorn backend.platform.api.app:app --host 0.0.0.0 --port 8502 --workers 1
+Restart=on-failure
+RestartSec=5
+CPUQuota=50%
+MemoryMax=384M
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+ReadWritePaths=@RELEASE@/data
+
+[Install]
+WantedBy=multi-user.target

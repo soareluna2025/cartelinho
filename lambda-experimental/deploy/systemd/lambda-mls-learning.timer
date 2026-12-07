@@ -1,5 +1,5 @@
 [Unit]
-Description=Run Lambda Experimental MLS learning every day
+Description=Run Lambda Experimental MLS recalculation daily
 
 [Timer]
 OnCalendar=*-*-* 04:15:00
