@@ -601,7 +601,6 @@ def sync_mls() -> dict[str, Any]:
                    league_id, season, group_name, team_id, team_name, rank
             FROM public.standings
             WHERE league_id = %s
-              AND group_name IN ('Western Conference', 'Eastern Conference')
             ORDER BY season, group_name, team_id, rank ASC
             """,
             (LEAGUE_ID,), "lambda_standings", "standings", "team_id",
