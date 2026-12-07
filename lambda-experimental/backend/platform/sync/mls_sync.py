@@ -382,11 +382,45 @@ def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[st
     }
 
 
+def _venue_source_id_column(source_connection: Any, columns: set[str]) -> str | None:
+    with source_connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT DISTINCT referenced.attname
+            FROM pg_constraint constraint_row
+            JOIN unnest(constraint_row.conkey) WITH ORDINALITY AS source_key(attnum, ord)
+              ON TRUE
+            JOIN unnest(constraint_row.confkey) WITH ORDINALITY AS target_key(attnum, ord)
+              ON target_key.ord = source_key.ord
+            JOIN pg_attribute source_column
+              ON source_column.attrelid = constraint_row.conrelid
+             AND source_column.attnum = source_key.attnum
+            JOIN pg_attribute referenced
+              ON referenced.attrelid = constraint_row.confrelid
+             AND referenced.attnum = target_key.attnum
+            WHERE constraint_row.contype = 'f'
+              AND constraint_row.confrelid = 'public.venues'::regclass
+              AND constraint_row.conrelid IN (
+                  'public.fixtures'::regclass, 'public.teams'::regclass
+              )
+              AND source_column.attname = 'venue_id'
+        """)
+        references = {row[0] for row in cursor.fetchall()}
+    if len(references) == 1:
+        return next(iter(references))
+    if len(references) > 1:
+        return None
+    if "venue_id" in columns and "id" not in columns:
+        return "venue_id"
+    if "id" in columns and "venue_id" not in columns:
+        return "id"
+    return None
+
+
 def _sync_venues(source_connection: Any, target_connection: Any) -> dict[str, Any]:
     columns = _source_columns(source_connection, "venues")
-    id_column = "venue_id" if "venue_id" in columns else ("id" if "id" in columns else None)
+    id_column = _venue_source_id_column(source_connection, columns)
     if id_column is None:
-        return {"status": "unavailable", "reason": "venue_id_or_id_column_missing",
+        return {"status": "unavailable", "reason": "venue_id_reference_not_unambiguous",
                 "source_columns": sorted(columns)}
     retrieved_at = datetime.now(timezone.utc)
     source_rows = venue_rows = coordinate_rows = altitude_rows = 0
