@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from backend.core.read_only_db import connect_read_only
+from backend.platform.db.lambda_database import connect_lambda_read_only as connect_read_only
 from backend.leagues.mls.engine import (
     ACTIVE_CONFIG,
     calculate_team_lambda,

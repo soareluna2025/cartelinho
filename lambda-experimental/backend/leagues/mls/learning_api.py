@@ -11,7 +11,7 @@ from typing import Any
 import psycopg2
 from fastapi import APIRouter, HTTPException
 
-from backend.core.read_only_db import connect_read_only
+from backend.platform.db.lambda_database import connect_lambda_read_only as connect_read_only
 from backend.leagues.mls.engine import ACTIVE_CONFIG, run_chronological_engine
 from backend.leagues.mls.snapshots import persist_pre_match_snapshots
 

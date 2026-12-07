@@ -5,7 +5,7 @@ import unicodedata
 from datetime import datetime, timezone
 from typing import Any
 
-from backend.core.read_only_db import connect_read_only
+from backend.platform.db.lambda_database import connect_lambda_read_only as connect_read_only
 from backend.leagues.mls import asa_source
 
 # Explicit, reviewed ASA display-name -> canonical PostgreSQL display-name mapping.
