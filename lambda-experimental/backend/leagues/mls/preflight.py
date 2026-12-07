@@ -11,6 +11,7 @@ from backend.leagues.mls.learning_api import _configured_league_id, _read_mls_hi
 FIXTURES_COLUMNS = (
     "fixture_id", "league_id", "season", "match_date",
     "home_team_id", "home_team_name", "away_team_id", "away_team_name",
+    "venue_id", "venue_name", "venue_city",
 )
 HISTORY_COLUMNS = (
     "fixture_id", "league_id", "season", "match_date", "status_short",
@@ -19,11 +20,14 @@ HISTORY_COLUMNS = (
 STANDINGS_COLUMNS = (
     "league_id", "season", "group_name", "team_id", "team_name", "rank",
 )
-TEAMS_COLUMNS = ("team_id", "logo")
+TEAMS_COLUMNS = ("team_id", "logo", "venue_id")
+MATCH_STATS_COLUMNS = (
+    "fixture_id", "team_id", "team_name", "expected_goals", "created_at", "goals_prevented",
+)
 
 
 def _column_access(cursor, table: str, required: tuple[str, ...]) -> list[dict[str, Any]]:
-    if table not in {"fixtures", "fixtures_history", "standings", "teams"}:
+    if table not in {"fixtures", "fixtures_history", "standings", "teams", "match_stats"}:
         raise ValueError("Unsupported MLS table")
     relation = f"public.{table}"
     cursor.execute(
@@ -52,7 +56,7 @@ def _column_access(cursor, table: str, required: tuple[str, ...]) -> list[dict[s
 
 
 def _grant_statement(table: str, missing: list[str]) -> str | None:
-    if table not in {"fixtures", "teams"}:
+    if table not in {"fixtures", "teams", "match_stats", "venues"}:
         raise ValueError("Unsupported grant target")
     if not missing:
         return None
@@ -75,6 +79,23 @@ def main() -> int:
             history_access = _column_access(cursor, "fixtures_history", HISTORY_COLUMNS)
             standings = _column_access(cursor, "standings", STANDINGS_COLUMNS)
             teams = _column_access(cursor, "teams", TEAMS_COLUMNS)
+            match_stats = _column_access(cursor, "match_stats", MATCH_STATS_COLUMNS)
+            cursor.execute("SELECT to_regclass('public.venues')")
+            venues_exists = cursor.fetchone()[0] is not None
+            venues = []
+            if venues_exists:
+                cursor.execute("""
+                    SELECT a.attname,
+                           has_column_privilege(current_user, a.attrelid, a.attnum, 'SELECT')
+                    FROM pg_attribute a
+                    WHERE a.attrelid = 'public.venues'::regclass
+                      AND a.attnum > 0 AND NOT a.attisdropped
+                    ORDER BY a.attnum
+                """)
+                venues = [
+                    {"column": name, "exists": True, "select": bool(can_select)}
+                    for name, can_select in cursor.fetchall()
+                ]
             standings_ready = all(item["exists"] and item["select"] for item in standings)
             latest_season = None
             if standings_ready:
@@ -116,6 +137,21 @@ def main() -> int:
                 )
                 future_fixture_count = int(cursor.fetchone()[0])
             logos_ready = all(item["exists"] and item["select"] for item in teams)
+            match_stats_ready = all(item["exists"] and item["select"] for item in match_stats)
+            venues_ready = bool(venues) and all(item["select"] for item in venues)
+            match_stats_rows = None
+            if match_stats_ready and fixtures_ready:
+                cursor.execute("""
+                    SELECT COUNT(*)
+                    FROM public.match_stats ms
+                    JOIN public.fixtures f ON f.fixture_id = ms.fixture_id
+                    WHERE f.league_id = %s AND ms.expected_goals IS NOT NULL
+                """, (league_id,))
+                match_stats_rows = int(cursor.fetchone()[0])
+            venue_rows = None
+            if venues_ready:
+                cursor.execute("SELECT COUNT(*) FROM public.venues")
+                venue_rows = int(cursor.fetchone()[0])
             logo_team_count = None
             teams_with_logo = None
             if logos_ready and standings_ready and latest_season is not None:
@@ -172,6 +208,11 @@ def main() -> int:
         item["column"] for item in teams if item["exists"] and not item["select"]
     ]
     teams_missing_schema = [item["column"] for item in teams if not item["exists"]]
+    match_stats_missing_privilege = [
+        item["column"] for item in match_stats if item["exists"] and not item["select"]
+    ]
+    match_stats_missing_schema = [item["column"] for item in match_stats if not item["exists"]]
+    venues_missing_privilege = [item["column"] for item in venues if not item["select"]]
     report = {
         "database": "elefant",
         "role": "cartelinho_reader",
@@ -192,6 +233,21 @@ def main() -> int:
             "select_ready": standings_ready,
             "required_columns": standings,
         },
+        "match_stats_xg": {
+            "select_ready": match_stats_ready,
+            "required_columns": match_stats,
+            "rows_with_expected_goals": match_stats_rows,
+            "missing_or_denied_columns": match_stats_missing_privilege + match_stats_missing_schema,
+            "minimum_grant_if_columns_exist": _grant_statement("match_stats", match_stats_missing_privilege),
+        },
+        "venues": {
+            "table_exists": venues_exists,
+            "select_ready": venues_ready,
+            "required_columns": venues,
+            "source_rows": venue_rows,
+            "missing_or_denied_columns": venues_missing_privilege,
+            "minimum_grant_if_columns_exist": _grant_statement("venues", venues_missing_privilege),
+        },
         "team_logos": {
             "source": "public.teams.logo",
             "join_key": "team_id",
@@ -207,7 +263,7 @@ def main() -> int:
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
     history_ready = history_report["status"] not in {"unavailable", "permission_or_schema_blocked"}
-    return 0 if read_only and standings_ready and logos_ready and history_ready else 2
+    return 0 if read_only and standings_ready and logos_ready and history_ready and match_stats_ready and venues_ready else 2
 
 
 if __name__ == "__main__":
