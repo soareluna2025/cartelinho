@@ -1,8 +1,10 @@
 """Read-only MLS screens backed by standings, fixtures and fixtures_history."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
+import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -29,16 +31,146 @@ def _rows(cursor) -> list[dict[str, Any]]:
 
 def _latest_season(cursor) -> int | None:
     cursor.execute(
-        """
-        SELECT MAX(season)
-        FROM usa_mls.standings
-        WHERE league_id = %s
-          AND group_name IN ('Western Conference', 'Eastern Conference')
-        """,
+        "SELECT MAX(season) FROM usa_mls.standings WHERE league_id = %s",
         (MLS_LEAGUE_ID,),
     )
     row = cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else None
+
+
+def _available_group_names(cursor, season: int | None) -> list[str]:
+    if season is None:
+        return []
+    cursor.execute(
+        """
+        SELECT DISTINCT group_name
+        FROM usa_mls.standings
+        WHERE league_id = %s AND season = %s AND group_name IS NOT NULL
+        ORDER BY group_name
+        """,
+        (MLS_LEAGUE_ID, season),
+    )
+    return [str(row[0]) for row in cursor.fetchall()]
+
+
+def _calendar_data(cursor) -> dict[str, Any]:
+    cursor.execute("SELECT CURRENT_DATE::text")
+    today = date.fromisoformat(cursor.fetchone()[0])
+    cursor.execute(
+        """
+        SELECT season_key, phase_name, start_date::text AS start_date,
+               end_date::text AS end_date, rules, source_name, source_url,
+               verified_at::text AS verified_at
+        FROM usa_mls.season_calendar
+        WHERE verified_at IS NOT NULL
+        ORDER BY (start_date IS NULL), start_date ASC, season_key ASC
+        """
+    )
+    phases = _rows(cursor)
+    for phase in phases:
+        rules = phase.get("rules")
+        if isinstance(rules, str):
+            try:
+                rules = json.loads(rules)
+            except json.JSONDecodeError:
+                rules = {}
+        phase["rules"] = rules if isinstance(rules, dict) else {}
+    active = [
+        phase for phase in phases
+        if phase.get("start_date") and phase.get("end_date")
+        and date.fromisoformat(phase["start_date"]) <= today <= date.fromisoformat(phase["end_date"])
+    ]
+    upcoming = [
+        phase for phase in phases
+        if phase.get("start_date") and date.fromisoformat(phase["start_date"]) > today
+    ]
+    undated = [phase for phase in phases if not phase.get("start_date")]
+    if active:
+        selected, selection_status = active[0], "active"
+    elif upcoming:
+        selected = min(upcoming, key=lambda phase: phase["start_date"])
+        selection_status = "upcoming"
+    elif undated:
+        selected, selection_status = undated[0], "date_pending"
+    else:
+        selected, selection_status = None, "unconfigured"
+    return {
+        "today": today.isoformat(),
+        "phases": phases,
+        "selected_phase": selected,
+        "selection_status": selection_status,
+    }
+
+
+def _sections_from_phase(phase: dict[str, Any] | None,
+                         available_groups: list[str]) -> list[dict[str, Any]]:
+    if not phase:
+        sections = []
+        for group_name in available_groups:
+            if group_name == CONFERENCES["west"]:
+                sections.append({"id": "west", "name": "MLS Vest", "group_name": group_name, "available": True})
+            elif group_name == CONFERENCES["east"]:
+                sections.append({"id": "east", "name": "MLS Est", "group_name": group_name, "available": True})
+            else:
+                slug = re.sub(r"[^a-z0-9]+", "-", group_name.lower()).strip("-")
+                sections.append({"id": slug, "name": group_name, "group_name": group_name, "available": True})
+        return sections
+
+    rules = phase.get("rules") or {}
+    mode = rules.get("standings_mode")
+    if mode == "conference":
+        configured = rules.get("conference_groups") or [
+            {"id": "west", "name": "MLS Vest", "group_name": CONFERENCES["west"]},
+            {"id": "east", "name": "MLS Est", "group_name": CONFERENCES["east"]},
+        ]
+        return [
+            {
+                "id": item["id"],
+                "name": item["name"],
+                "group_name": item["group_name"],
+                "available": item["group_name"] in available_groups,
+                "kind": "conference",
+            }
+            for item in configured
+        ]
+    if mode == "single_table":
+        overall_group = rules.get("single_table_group_name")
+        sections = [{
+            "id": "overall",
+            "name": "Clasament general",
+            "group_name": overall_group,
+            "available": bool(overall_group and overall_group in available_groups),
+            "kind": "overall",
+        }]
+        for division in rules.get("divisions", []):
+            group_name = division.get("group_name") or division.get("name")
+            sections.append({
+                "id": division["id"],
+                "name": division["name"],
+                "group_name": group_name,
+                "available": group_name in available_groups,
+                "kind": "division",
+            })
+        return sections
+    return _sections_from_phase(None, available_groups)
+
+
+def _resolve_group_name(cursor, group: str, season: int | None) -> str | None:
+    if group in CONFERENCES:
+        return CONFERENCES[group]
+    calendar = _calendar_data(cursor)
+    for phase in calendar["phases"]:
+        rules = phase.get("rules") or {}
+        if group == "overall" and rules.get("standings_mode") == "single_table":
+            return rules.get("single_table_group_name")
+        for division in rules.get("divisions", []):
+            if division.get("id") == group:
+                return division.get("group_name") or division.get("name")
+    for group_name in _available_group_names(cursor, season):
+        slug = re.sub(r"[^a-z0-9]+", "-", group_name.lower()).strip("-")
+        if slug == group:
+            return group_name
+    return None
 
 
 def _read_history(cursor) -> list[dict[str, Any]]:
@@ -167,6 +299,24 @@ def leagues() -> dict[str, Any]:
     return {"data": [LEAGUE]}
 
 
+@router.get("/mls/calendar")
+def calendar() -> dict[str, Any]:
+    connection = None
+    try:
+        connection = connect_read_only()
+        with connection.cursor() as cursor:
+            data = _calendar_data(cursor)
+        return {"data": data, "database": "connected_read_only"}
+    except Exception:
+        return {"data": {"today": None, "phases": [], "selected_phase": None,
+                         "selection_status": "unavailable"},
+                "database": "unavailable"}
+    finally:
+        if connection is not None and not connection.closed:
+            connection.rollback()
+            connection.close()
+
+
 @router.get("/mls/overview")
 def overview() -> dict[str, Any]:
     connection = None
@@ -174,6 +324,8 @@ def overview() -> dict[str, Any]:
         connection = connect_read_only()
         with connection.cursor() as cursor:
             season = _latest_season(cursor)
+            calendar_data = _calendar_data(cursor)
+            available_groups = _available_group_names(cursor, season)
             if season is None:
                 total = None
             else:
@@ -190,23 +342,29 @@ def overview() -> dict[str, Any]:
                 )
                 aggregate = cursor.fetchone()
                 total = float(aggregate[0]) if aggregate and aggregate[0] is not None else None
+            phase = calendar_data["selected_phase"]
+            sections = _sections_from_phase(phase, available_groups)
         return {
             "data": {
                 "league": LEAGUE,
                 "season": season,
                 "lambda_total": _format_lambda(total),
-                "sections": [
-                    {"id": "west", "name": "MLS Vest"},
-                    {"id": "east", "name": "MLS Est"},
-                ],
+                "format": {
+                    "season_key": phase.get("season_key") if phase else None,
+                    "phase_name": phase.get("phase_name") if phase else None,
+                    "format_key": (phase.get("rules") or {}).get("format_key") if phase else None,
+                    "standings_mode": (phase.get("rules") or {}).get("standings_mode") if phase else None,
+                    "selection_status": calendar_data["selection_status"],
+                },
+                "sections": sections,
             },
             "database": "connected_read_only",
         }
     except Exception:
         return {
             "data": {"league": LEAGUE, "season": None, "lambda_total": "—",
-                     "sections": [{"id": "west", "name": "MLS Vest"},
-                                  {"id": "east", "name": "MLS Est"}]},
+                     "format": {"standings_mode": None, "selection_status": "unavailable"},
+                     "sections": []},
             "database": "unavailable",
         }
     finally:
@@ -215,11 +373,8 @@ def overview() -> dict[str, Any]:
             connection.close()
 
 
-@router.get("/mls/standings/{conference}")
-def standings(conference: str) -> dict[str, Any]:
-    group_name = CONFERENCES.get(conference)
-    if group_name is None:
-        return {"data": [], "error": "unknown_conference"}
+@router.get("/mls/standings/{group}")
+def standings(group: str) -> dict[str, Any]:
     connection = None
     try:
         connection = connect_read_only()
@@ -227,6 +382,11 @@ def standings(conference: str) -> dict[str, Any]:
             season = _latest_season(cursor)
             if season is None:
                 return {"data": [], "season": None, "database": "connected_read_only"}
+            group_name = _resolve_group_name(cursor, group, season)
+            if group_name is None:
+                error = "single_table_group_not_configured" if group == "overall" else "unknown_standings_group"
+                return {"data": [], "season": season, "error": error,
+                        "database": "connected_read_only"}
             cursor.execute(
                 """
                 WITH latest AS (
@@ -258,8 +418,8 @@ def standings(conference: str) -> dict[str, Any]:
                 "team_logo": logos.get(str(row["team_id"])),
                 "lambda": _format_lambda(value),
             })
-        return {"data": data, "season": season, "lambda": "—",
-                "database": "connected_read_only"}
+        return {"data": data, "season": season, "group_name": group_name,
+                "lambda": "—", "database": "connected_read_only"}
     except Exception:
         return {"data": [], "lambda": "—", "database": "unavailable"}
     finally:
