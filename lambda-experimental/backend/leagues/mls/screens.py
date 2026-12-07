@@ -1,7 +1,7 @@
 """Read-only MLS screens backed by standings, fixtures and fixtures_history."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 import os
 from pathlib import Path
 from typing import Any
@@ -11,7 +11,6 @@ from fastapi import APIRouter
 from backend.core.read_only_db import connect_read_only
 from backend.leagues.mls.engine import (
     ACTIVE_CONFIG,
-    calculate_fixture_lambda,
     calculate_team_lambda,
     run_chronological_engine,
 )
@@ -26,22 +25,6 @@ CONFERENCES = {"west": "Western Conference", "east": "Eastern Conference"}
 def _rows(cursor) -> list[dict[str, Any]]:
     names = [item[0] for item in cursor.description]
     return [dict(zip(names, row)) for row in cursor.fetchall()]
-
-
-def _database_status() -> str:
-    connection = None
-    try:
-        connection = connect_read_only()
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT 1")
-            cursor.fetchone()
-        return "connected_read_only"
-    except Exception:
-        return "unavailable"
-    finally:
-        if connection is not None and not connection.closed:
-            connection.rollback()
-            connection.close()
 
 
 def _latest_season(cursor) -> int | None:
@@ -329,12 +312,6 @@ def team(team_id: str) -> dict[str, Any]:
             is_home = str(row["home_team_id"]) == str(numeric_team_id)
             opponent_id = str(row["away_team_id"] if is_home else row["home_team_id"])
             item = historical_by_id.get(str(row["fixture_id"]))
-            own_lambda = (item.get("lambda_home_team" if is_home else "lambda_away_team")
-                          if item else None)
-            opp_lambda = (item.get("lambda_away_team" if is_home else "lambda_home_team")
-                          if item else None)
-            match_home = item.get("lambda_home") if item else None
-            match_away = item.get("lambda_away") if item else None
             own_match_lambda, opponent_match_lambda, match_total = _team_oriented_lambdas(item, is_home)
             last_five.append({
                 "fixture_id": str(row["fixture_id"]),
