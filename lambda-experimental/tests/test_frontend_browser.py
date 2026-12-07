@@ -84,7 +84,7 @@ def test_mobile_navigation_team_logos_and_match_sections():
         page.locator("#teamBack").click()
         expect(page.locator("#conference")).to_be_visible()
 
-        page.locator(".back").first.click()
+        page.locator("#conference .back").click()
         expect(page.locator("#mls")).to_be_visible()
         page.locator('[data-conference="east"]').click()
         expect(page.locator("#teams button.team")).to_have_count(15)
