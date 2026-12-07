@@ -1,0 +1,221 @@
+"""Read-only reconciliation of ASA MLS games against central PostgreSQL fixtures."""
+from __future__ import annotations
+
+import unicodedata
+from datetime import datetime, timezone
+from typing import Any
+
+from backend.core.read_only_db import connect_read_only
+from backend.leagues.mls import asa_source
+
+# Explicit, reviewed ASA display-name -> canonical PostgreSQL display-name mapping.
+ASA_TO_POSTGRES_TEAM = {
+    "Atlanta United FC": "Atlanta United FC",
+    "Austin FC": "Austin",
+    "CF Montréal": "CF Montreal",
+    "Charlotte FC": "Charlotte",
+    "Chicago Fire FC": "Chicago Fire",
+    "Colorado Rapids": "Colorado Rapids",
+    "Columbus Crew": "Columbus Crew",
+    "D.C. United": "DC United",
+    "FC Cincinnati": "FC Cincinnati",
+    "FC Dallas": "FC Dallas",
+    "Houston Dynamo FC": "Houston Dynamo",
+    "Inter Miami CF": "Inter Miami",
+    "LA Galaxy": "Los Angeles Galaxy",
+    "Los Angeles FC": "Los Angeles FC",
+    "Minnesota United FC": "Minnesota United FC",
+    "Nashville SC": "Nashville SC",
+    "New England Revolution": "New England Revolution",
+    "New York City FC": "New York City FC",
+    "New York Red Bulls": "New York Red Bulls",
+    "Orlando City SC": "Orlando City SC",
+    "Philadelphia Union": "Philadelphia Union",
+    "Portland Timbers FC": "Portland Timbers",
+    "Real Salt Lake": "Real Salt Lake",
+    "San Diego FC": "San Diego",
+    "San Jose Earthquakes": "San Jose Earthquakes",
+    "Seattle Sounders FC": "Seattle Sounders",
+    "Sporting Kansas City": "Sporting Kansas City",
+    "St. Louis City SC": "St. Louis City",
+    "Toronto FC": "Toronto FC",
+    "Vancouver Whitecaps FC": "Vancouver Whitecaps",
+}
+
+
+def _norm(value: str) -> str:
+    return "".join(
+        char for char in unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode().lower()
+        if char.isalnum()
+    )
+
+
+def _utc(value: Any) -> datetime:
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.replace(" UTC", "+00:00").replace("Z", "+00:00"))
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _index(rows: list[tuple]) -> dict[tuple[str, str], list[tuple[datetime, tuple]]]:
+    indexed: dict[tuple[str, str], list[tuple[datetime, tuple]]] = {}
+    for row in rows:
+        key = (_norm(row[2]), _norm(row[3]))
+        indexed.setdefault(key, []).append((_utc(row[1]), row))
+    return indexed
+
+
+def _match_games(
+    games: list[dict[str, Any]],
+    team_names: dict[str, str],
+    rows: list[tuple],
+    tolerance_minutes: int,
+) -> dict[str, Any]:
+    indexed = _index(rows)
+    matched, unmatched, ambiguous = [], [], []
+    for game in games:
+        home_asa = team_names.get(str(game.get("home_team_id")), "")
+        away_asa = team_names.get(str(game.get("away_team_id")), "")
+        home_pg = ASA_TO_POSTGRES_TEAM.get(home_asa)
+        away_pg = ASA_TO_POSTGRES_TEAM.get(away_asa)
+        if not home_pg or not away_pg:
+            unmatched.append({"asa_game_id": game.get("game_id"), "home": home_asa, "away": away_asa, "reason": "team_mapping_missing"})
+            continue
+        try:
+            kickoff = _utc(game["date_time_utc"])
+        except (KeyError, TypeError, ValueError):
+            unmatched.append({"asa_game_id": game.get("game_id"), "home": home_asa, "away": away_asa, "reason": "invalid_asa_datetime"})
+            continue
+        candidates = [
+            (abs((row_dt - kickoff).total_seconds()), row)
+            for row_dt, row in indexed.get((_norm(home_pg), _norm(away_pg)), [])
+            if abs((row_dt - kickoff).total_seconds()) <= tolerance_minutes * 60
+        ]
+        # Duplicate history snapshots of one fixture are collapsed by fixture_id.
+        by_fixture: dict[int, tuple[int, tuple]] = {}
+        for delta, row in candidates:
+            fixture_id = int(row[0])
+            if fixture_id not in by_fixture or delta < by_fixture[fixture_id][0]:
+                by_fixture[fixture_id] = (delta, row)
+        ordered = sorted(by_fixture.values(), key=lambda item: item[0])
+        if not ordered:
+            unmatched.append({"asa_game_id": game.get("game_id"), "home": home_asa, "away": away_asa, "kickoff_utc": kickoff.isoformat(), "reason": "no_team_and_time_match"})
+            continue
+        if len(ordered) > 1 and ordered[0][0] == ordered[1][0]:
+            ambiguous.append({"asa_game_id": game.get("game_id"), "home": home_asa, "away": away_asa, "candidate_fixture_ids": [int(item[1][0]) for item in ordered if item[0] == ordered[0][0]]})
+            continue
+        delta, row = ordered[0]
+        asa_score = [game.get("home_score"), game.get("away_score")]
+        pg_score = [row[5], row[6]]
+        asa_final = str(game.get("status", "")).lower() in {"fulltime", "ft", "finished", "complete", "completed"}
+        pg_final = str(row[4] or "").upper() in {"FT", "AET", "PEN"}
+        if asa_final and pg_final and all(value is not None for value in pg_score + asa_score):
+            result_check = "score_match" if asa_score == pg_score else "final_score_mismatch"
+        elif asa_final and not pg_final:
+            result_check = "postgres_history_not_final_yet"
+        elif pg_final and not asa_final:
+            result_check = "asa_status_not_final"
+        else:
+            result_check = "not_final_or_score_unavailable"
+        matched.append({
+            "asa_game_id": game.get("game_id"),
+            "fixture_id": int(row[0]),
+            "teams": f"{home_asa} vs {away_asa}",
+            "kickoff_utc": kickoff.isoformat(),
+            "time_delta_seconds": int(delta),
+            "asa_status": game.get("status"),
+            "postgres_history_status": row[4],
+            "asa_score": asa_score,
+            "postgres_history_score": pg_score,
+            "result_check": result_check,
+        })
+    return {
+        "matched_count": len(matched),
+        "unmatched_count": len(unmatched),
+        "ambiguous_count": len(ambiguous),
+        "score_match_count": sum(item["result_check"] == "score_match" for item in matched),
+        "final_score_mismatch_count": sum(item["result_check"] == "final_score_mismatch" for item in matched),
+        "postgres_history_not_final_yet_count": sum(item["result_check"] == "postgres_history_not_final_yet" for item in matched),
+        "matched": matched,
+        "unmatched": unmatched,
+        "ambiguous": ambiguous,
+    }
+
+
+def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, Any]:
+    """Compare ASA games with fixtures and fixtures_history using UTC and explicit team aliases."""
+    if not 0 <= tolerance_minutes <= 180:
+        raise ValueError("tolerance_minutes must be between 0 and 180")
+    teams = asa_source.fetch_asa("teams")["items"]
+    games = asa_source.get_games(season)["items"]
+    xgoals = asa_source.get_game_xgoals(season)["items"]
+    team_names = {str(row.get("team_id")): str(row.get("team_name")) for row in teams if row.get("team_id") is not None}
+    xg_by_game = {str(row.get("game_id")): row for row in xgoals if row.get("game_id") is not None}
+
+    unknown_asa_teams = sorted(set(team_names.values()) - set(ASA_TO_POSTGRES_TEAM))
+    connection = connect_read_only()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT fixture_id, match_date, home_team_name, away_team_name, "
+                "status_short, home_goals, away_goals FROM public.fixtures_history "
+                "WHERE league_id = %s AND season = %s",
+                (253, season),
+            )
+            history_rows = cursor.fetchall()
+            cursor.execute(
+                "SELECT fixture_id, match_date, home_team_name, away_team_name, "
+                "status_short, home_goals, away_goals FROM public.fixtures "
+                "WHERE league_id = %s AND season = %s",
+                (253, season),
+            )
+            fixture_rows = cursor.fetchall()
+        history_report = _match_games(games, team_names, history_rows, tolerance_minutes)
+        fixtures_report = _match_games(games, team_names, fixture_rows, tolerance_minutes)
+    except Exception as exc:
+        connection.rollback()
+        raise asa_source.ASASourceError(f"PostgreSQL reconciliation failed: {type(exc).__name__}") from exc
+    finally:
+        connection.rollback()
+        connection.close()
+
+    for item in history_report["matched"]:
+        xg = xg_by_game.get(str(item["asa_game_id"]), {})
+        item["asa_xg"] = [xg.get("home_team_xgoals"), xg.get("away_team_xgoals")]
+        item["has_complete_xg"] = all(value is not None for value in item["asa_xg"])
+
+    history_report["xg_complete_count"] = sum(item.get("has_complete_xg", False) for item in history_report["matched"])
+    history_report["xg_missing_count"] = history_report["matched_count"] - history_report["xg_complete_count"]
+    return {
+        "source": asa_source.SOURCE_NAME,
+        "season": season,
+        "license": asa_source.SOURCE_LICENSE,
+        "attribution": asa_source.SOURCE_ATTRIBUTION,
+        "timezone_policy": "All ASA and PostgreSQL kickoff timestamps are normalized to UTC before comparison.",
+        "team_mapping": {
+            "asa_team_count": len(team_names),
+            "mapped_team_count": sum(name in ASA_TO_POSTGRES_TEAM for name in team_names.values()),
+            "unknown_asa_teams": unknown_asa_teams,
+            "mapping": ASA_TO_POSTGRES_TEAM,
+        },
+        "matching_policy": {
+            "team_names": "Explicit ASA-to-PostgreSQL mapping; no fuzzy matching",
+            "kickoff_tolerance_minutes": tolerance_minutes,
+            "historical_validation_table": "public.fixtures_history",
+            "current_schedule_table": "public.fixtures",
+            "status_lag_policy": "ASA final with PostgreSQL non-final is reported as postgres_history_not_final_yet, not as a score mismatch.",
+        },
+        "asa_games_count": len(games),
+        "asa_game_xg_rows_count": len(xgoals),
+        "fixtures_history": history_report,
+        "fixtures": {
+            "matched_count": fixtures_report["matched_count"],
+            "unmatched_count": fixtures_report["unmatched_count"],
+            "ambiguous_count": fixtures_report["ambiguous_count"],
+            "status_lag_count": sum(
+                item["result_check"] == "postgres_history_not_final_yet"
+                for item in fixtures_report["matched"]
+            ),
+        },
+    }
