@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily MLS source synchronization
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+RandomizedDelaySec=180
+Unit=lambda-sync.service
+
+[Install]
+WantedBy=timers.target

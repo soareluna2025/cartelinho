@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+ROOT=/opt/lambda-experimental
+BRANCH=feat/lambda-stage2-isolated-db
+VENV=$ROOT/.venv
+PG_VERSION=14
+PG_CLUSTER=lambda
+PG_PORT=5433
+SOURCE_PORT=5432
+CONFIG=/etc/postgresql/14/lambda/postgresql.conf
+WEB_USER=lambda-web
+SYNC_USER=lambda-sync
+WEB_ROLE=lambda_web
+SYNC_ROLE=lambda_sync
+SOURCE_ROLE=cartelinho_reader
+SECRETS=$ROOT/secrets
+BACKUPS=$ROOT/db-setup-backups
+BACKUP_DIR=
+STAGE=
+CONFIG_CHANGED=0
+STARTED_BY_SCRIPT=0
+KEEP_CLUSTER=0
+
+fail() { printf 'Lambda PostgreSQL setup: %s\n' "$1" >&2; exit 1; }
+
+cluster_state() {
+    pg_lsclusters --no-header | awk -v version="$1" -v cluster="$2" '$1 == version && $2 == cluster {print $4; exit}'
+}
+
+on_exit() {
+    local rc=$1
+    if [[ "$rc" -ne 0 && "$CONFIG_CHANGED" -eq 1 && "$KEEP_CLUSTER" -eq 0 ]]; then
+        if [[ "$STARTED_BY_SCRIPT" -eq 1 ]]; then
+            pg_ctlcluster "$PG_VERSION" "$PG_CLUSTER" stop || true
+        fi
+        if [[ -n "$BACKUP_DIR" && -f "$BACKUP_DIR/postgresql.conf" ]]; then
+            cp -a "$BACKUP_DIR/postgresql.conf" "$CONFIG"
+        fi
+        printf 'Lambda PostgreSQL setup: original 14/lambda config restored.\n' >&2
+    fi
+    if [[ -n "$STAGE" && -d "$STAGE" ]]; then rm -rf "$STAGE"; fi
+    exit "$rc"
+}
+trap 'on_exit $?' EXIT
+
+[[ "$EUID" -eq 0 ]] || fail "Run with sudo/root."
+[[ -d "$ROOT/.git" ]] || fail "Git repository not found at $ROOT."
+[[ -x "$VENV/bin/python" ]] || fail "Approved virtualenv missing at $VENV."
+[[ -f "$ROOT/.pgpass" ]] || fail "Existing source passfile $ROOT/.pgpass not found."
+[[ "$(stat -c '%a' "$ROOT/.pgpass")" == 600 ]] || fail "Existing source passfile must have mode 0600."
+id "$WEB_USER" >/dev/null 2>&1 || fail "Existing lambda-web system account not found."
+getent group "$WEB_USER" >/dev/null 2>&1 || fail "Existing lambda-web group not found."
+[[ -f "$CONFIG" ]] || fail "Existing PostgreSQL 14/lambda configuration not found."
+for command_name in pg_lsclusters pg_conftool pg_ctlcluster pg_isready psql pg_dump pg_restore openssl runuser git tar systemctl; do
+    command -v "$command_name" >/dev/null 2>&1 || fail "Required command missing: $command_name."
+done
+
+MAIN_BEFORE=$(cluster_state 14 main)
+[[ "$MAIN_BEFORE" == online ]] || fail "PostgreSQL 14/main is not online; refusing to alter or restart it."
+[[ "$(cluster_state 14 lambda)" != "" ]] || fail "Existing PostgreSQL 14/lambda cluster not found; it will not be recreated."
+pg_isready -h 127.0.0.1 -p "$SOURCE_PORT" -d elefant >/dev/null || fail "Source database elefant on 5432 is not ready."
+sudo -u postgres psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT 1 FROM pg_roles WHERE rolname='$SOURCE_ROLE'" | grep -qx 1 || fail "Source read-only role cartelinho_reader is missing."
+
+for column in fixture_id league_id season match_date home_team_id home_team_name away_team_id away_team_name; do
+    exists=$(sudo -u postgres psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='fixtures' AND column_name='$column')")
+    [[ "$exists" == t ]] || fail "Required source column public.fixtures.$column is missing."
+done
+for column in team_id logo; do
+    exists=$(sudo -u postgres psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='teams' AND column_name='$column')")
+    [[ "$exists" == t ]] || fail "Required source column public.teams.$column is missing."
+done
+
+# The only source-database privilege change: column-level SELECT for the existing reader.
+# No source rows, tables, schemas, or database settings are modified.
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 -p "$SOURCE_PORT" -d elefant <<'SQL'
+GRANT SELECT (fixture_id, league_id, season, match_date, home_team_id, home_team_name,
+              away_team_id, away_team_name)
+ON TABLE public.fixtures TO cartelinho_reader;
+GRANT SELECT (team_id, logo)
+ON TABLE public.teams TO cartelinho_reader;
+SQL
+
+install -d -o root -g root -m 0700 "$BACKUPS"
+BACKUP_DIR=$BACKUPS/$(date -u +%Y%m%dT%H%M%SZ)
+install -d -o root -g root -m 0700 "$BACKUP_DIR"
+cp -a "$CONFIG" "$BACKUP_DIR/postgresql.conf"
+
+LAMBDA_STATE=$(cluster_state "$PG_VERSION" "$PG_CLUSTER")
+if [[ "$LAMBDA_STATE" == online ]]; then
+    CURRENT_LISTEN=$(sudo -u postgres psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW listen_addresses")
+    CURRENT_PORT=$(sudo -u postgres psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW port")
+    CURRENT_BUFFERS=$(sudo -u postgres psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW shared_buffers")
+    CURRENT_CONNECTIONS=$(sudo -u postgres psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW max_connections")
+    [[ "$CURRENT_LISTEN" == 127.0.0.1 && "$CURRENT_PORT" == 5433 && "$CURRENT_BUFFERS" == "64MB" && "$CURRENT_CONNECTIONS" == 20 ]] \
+        || fail "14/lambda is already online with non-approved settings; no restart attempted."
+else
+    CONFIG_CHANGED=1
+    pg_conftool 14 lambda set listen_addresses 127.0.0.1
+    pg_conftool 14 lambda set port 5433
+    pg_conftool 14 lambda set shared_buffers 64MB
+    pg_conftool 14 lambda set max_connections 20
+    pg_ctlcluster 14 lambda start
+    STARTED_BY_SCRIPT=1
+fi
+
+pg_isready -h 127.0.0.1 -p "$PG_PORT" -d postgres >/dev/null || fail "PostgreSQL 14/lambda did not become ready."
+[[ "$(cluster_state 14 lambda)" == online ]] || fail "PostgreSQL 14/lambda is not online."
+[[ "$(cluster_state 14 main)" == "$MAIN_BEFORE" ]] || fail "PostgreSQL 14/main state changed unexpectedly."
+KEEP_CLUSTER=1
+
+if ! id "$SYNC_USER" >/dev/null 2>&1; then
+    useradd --system --no-create-home --gid "$WEB_USER" --shell /usr/sbin/nologin "$SYNC_USER"
+fi
+usermod -a -G "$WEB_USER" "$SYNC_USER"
+install -d -o root -g "$WEB_USER" -m 0750 "$SECRETS"
+install -o "$SYNC_USER" -g "$WEB_USER" -m 0600 "$ROOT/.pgpass" "$SECRETS/source.pgpass"
+
+read_db_password() {
+    local file=$1 role=$2
+    if [[ -f "$file" ]]; then
+        awk -F: -v role="$role" '$1=="127.0.0.1" && $2=="5433" && $3=="lambda" && $4==role {print $5; exit}' "$file"
+    fi
+}
+WEB_PASSWORD=$(read_db_password "$SECRETS/lambda-web.pgpass" "$WEB_ROLE")
+SYNC_PASSWORD=$(read_db_password "$SECRETS/lambda-sync.pgpass" "$SYNC_ROLE")
+[[ -n "$WEB_PASSWORD" ]] || WEB_PASSWORD=$(openssl rand -hex 32)
+[[ -n "$SYNC_PASSWORD" ]] || SYNC_PASSWORD=$(openssl rand -hex 32)
+
+printf '127.0.0.1:5433:lambda:%s:%s\n' "$WEB_ROLE" "$WEB_PASSWORD" > "$BACKUP_DIR/lambda-web.pgpass"
+printf '127.0.0.1:5433:lambda:%s:%s\n' "$SYNC_ROLE" "$SYNC_PASSWORD" > "$BACKUP_DIR/lambda-sync.pgpass"
+install -o "$WEB_USER" -g "$WEB_USER" -m 0600 "$BACKUP_DIR/lambda-web.pgpass" "$SECRETS/lambda-web.pgpass"
+install -o "$SYNC_USER" -g "$WEB_USER" -m 0600 "$BACKUP_DIR/lambda-sync.pgpass" "$SECRETS/lambda-sync.pgpass"
+
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 -p "$PG_PORT" -d postgres \
+    -v sync_password="$SYNC_PASSWORD" -v web_password="$WEB_PASSWORD" <<'SQL'
+SELECT 'CREATE ROLE lambda_sync LOGIN' WHERE NOT EXISTS
+    (SELECT 1 FROM pg_roles WHERE rolname = 'lambda_sync') \gexec
+SELECT 'CREATE ROLE lambda_web LOGIN' WHERE NOT EXISTS
+    (SELECT 1 FROM pg_roles WHERE rolname = 'lambda_web') \gexec
+SELECT format('ALTER ROLE lambda_sync WITH LOGIN PASSWORD %L', :'sync_password') \gexec
+SELECT format('ALTER ROLE lambda_web WITH LOGIN PASSWORD %L', :'web_password') \gexec
+SELECT 'CREATE DATABASE lambda OWNER postgres' WHERE NOT EXISTS
+    (SELECT 1 FROM pg_database WHERE datname = 'lambda') \gexec
+REVOKE ALL ON DATABASE lambda FROM PUBLIC;
+GRANT CONNECT, CREATE ON DATABASE lambda TO lambda_sync;
+GRANT CONNECT ON DATABASE lambda TO lambda_web;
+ALTER ROLE lambda_sync SET default_transaction_read_only = off;
+ALTER ROLE lambda_web SET default_transaction_read_only = on;
+ALTER ROLE lambda_sync CONNECTION LIMIT 5;
+ALTER ROLE lambda_web CONNECTION LIMIT 15;
+SQL
+
+git -C "$ROOT" fetch --no-tags origin "$BRANCH"
+COMMIT=$(git -C "$ROOT" rev-parse FETCH_HEAD)
+STAGE=$(mktemp -d "$ROOT/.lambda-db-stage.XXXXXX")
+git -C "$ROOT" archive "$COMMIT" lambda-experimental | tar -x -C "$STAGE"
+PROJECT=$STAGE/lambda-experimental
+[[ -f "$PROJECT/deploy/sql/001-lambda-schema.sql" ]] || fail "Isolated Lambda schema migration missing from target branch."
+[[ -f "$PROJECT/backend/platform/sync/mls_sync.py" ]] || fail "MLS synchronizer missing from target branch."
+chown -R root:"$WEB_USER" "$STAGE"
+find "$STAGE" -type d -exec chmod 0750 {} +
+find "$STAGE" -type f -exec chmod 0640 {} +
+
+PGPASSFILE="$SECRETS/lambda-sync.pgpass" psql -X -h 127.0.0.1 -p "$PG_PORT" -U "$SYNC_ROLE" -d lambda \
+    -v ON_ERROR_STOP=1 -f "$PROJECT/deploy/sql/001-lambda-schema.sql"
+
+runuser -u "$SYNC_USER" -- env \
+    LAMBDA_SOURCE_PGPASSFILE="$SECRETS/source.pgpass" \
+    PYTHONPATH="$PROJECT:$PROJECT/src" \
+    "$VENV/bin/python" -m backend.leagues.mls.preflight
+
+SYNC_RC=0
+if ! SYNC_OUTPUT=$(runuser -u "$SYNC_USER" -- env \
+    LAMBDA_SOURCE_PGPASSFILE="$SECRETS/source.pgpass" \
+    LAMBDA_SYNC_PGPASSFILE="$SECRETS/lambda-sync.pgpass" \
+    PYTHONPATH="$PROJECT:$PROJECT/src" \
+    "$VENV/bin/python" -m backend.platform.sync.mls_sync 2>&1); then
+    SYNC_RC=$?
+    printf '%s\n' "$SYNC_OUTPUT" >&2
+    [[ "$SYNC_RC" -eq 2 ]] || fail "Initial MLS source synchronization failed."
+fi
+printf '%s\n' "$SYNC_OUTPUT"
+
+SOURCE_COUNT=$(sudo -u postgres psql -X -p "$SOURCE_PORT" -d elefant -Atqc \
+    "SELECT COUNT(*) FROM public.fixtures_history WHERE league_id=253 AND status_short='FT'")
+LAMBDA_COUNT=$(sudo -u postgres psql -X -p "$PG_PORT" -d lambda -Atqc \
+    "SELECT COUNT(*) FROM usa_mls.matches WHERE league_id=253 AND status_short='FT'")
+[[ "$SOURCE_COUNT" == "$LAMBDA_COUNT" ]] || fail "MLS match count mismatch: elefant=$SOURCE_COUNT Lambda=$LAMBDA_COUNT."
+
+runuser -u "$WEB_USER" -- env \
+    LAMBDA_WEB_PGPASSFILE="$SECRETS/lambda-web.pgpass" \
+    PYTHONPATH="$PROJECT:$PROJECT/src" \
+    "$VENV/bin/python" -m backend.platform.db.lambda_preflight
+
+ACTIVE_RELEASE=$(systemctl show lambda-mls-web.service --property=WorkingDirectory --value)
+case "$ACTIVE_RELEASE" in "$ROOT"/releases/*) ;; *) fail "Active Lambda web release is outside releases; refusing to alter it." ;; esac
+ln -sfn "$ACTIVE_RELEASE" "$ROOT/current"
+
+install -d -o root -g root -m 0755 "$ROOT/bin" "$ROOT/backups/lambda-db"
+chown postgres:postgres "$ROOT/backups/lambda-db"
+chmod 0700 "$ROOT/backups/lambda-db"
+install -o root -g postgres -m 0750 "$PROJECT/deploy/backup-lambda-db.sh" "$ROOT/bin/backup-lambda-db.sh"
+install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-db-backup.service" /etc/systemd/system/lambda-db-backup.service
+install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-db-backup.timer" /etc/systemd/system/lambda-db-backup.timer
+install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-sync.service" /etc/systemd/system/lambda-sync.service
+install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-sync.timer" /etc/systemd/system/lambda-sync.timer
+systemctl daemon-reload
+systemctl enable --now lambda-db-backup.timer
+systemctl start lambda-db-backup.service
+systemctl is-active --quiet lambda-db-backup.timer || fail "Daily Lambda database backup timer did not activate."
+[[ "$(cluster_state 14 main)" == "$MAIN_BEFORE" ]] || fail "PostgreSQL 14/main state changed unexpectedly."
+
+printf 'Isolated Lambda PostgreSQL setup completed.\nCluster: 14/lambda on 127.0.0.1:5433\nSettings: shared_buffers=64MB, max_connections=20\nDatabase: lambda\nRoles: lambda_sync (writer), lambda_web (SELECT only)\nSource: elefant read through cartelinho_reader; one column-level GRANT SELECT block only\nMatches copied: %s\nDaily backup: enabled\nDaily sync timer: installed but intentionally disabled until the new web release is activated.\nCommit staged: %s\n' "$LAMBDA_COUNT" "$COMMIT"
+if [[ "$SYNC_RC" -eq 2 ]]; then
+    printf 'WARNING: source sync is partial because ASA data was unavailable for at least one evaluation season; database and match copy remain in place. Rerun after ASA is reachable.\n' >&2
+    exit 2
+fi
