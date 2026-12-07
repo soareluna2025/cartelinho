@@ -1,1 +1,0 @@
-"""Competition-specific modules."""
