@@ -41,6 +41,7 @@ its learning process are validated and the next competition is selected.
 | GET | `/api/v1/mls/sources/asa/teams/xgoals?season=2026` | ASA team-level xG |
 | GET | `/api/v1/mls/sources/asa/players/xgoals?season=2026` | ASA player-level xG |
 | GET | `/api/v1/mls/sources/asa/games/{game_id}/shots` | ASA shot-level records for one ASA game ID |
+| GET | `/api/v1/mls/sources/asa/reconciliation?season=2026&tolerance_minutes=15` | Read-only ASA-to-PostgreSQL match reconciliation; UTC and explicit team aliases |
 | GET | `/api/v1/engines` | List registered engines |
 | GET | `/api/v1/engines/{engine_id}` | Engine metadata |
 | GET | `/api/v1/engines/{engine_id}/status` | Engine and source status |
@@ -135,6 +136,6 @@ ASA payloads remain separate from PostgreSQL fixtures and from Lambda values. Th
 
 **License and attribution:** ASA states that data returned by its API is licensed under CC BY-SA 4.0. Lambda must preserve the ASA attribution and comply with the license's share-alike requirements for adapted material. Source data must not be presented as Lambda's own model output.
 
-The status endpoint compares ASA game IDs with ASA game-xG IDs only. It does not claim that ASA IDs match PostgreSQL fixture IDs. A separate reconciliation stage must normalize team identities and kickoff dates, measure exact/ambiguous matches, and retain source IDs and confidence. No external xG is added to the Lambda engine until that reconciliation is validated.
+The source status endpoint compares ASA game IDs with ASA game-xG IDs only. The separate reconciliation endpoint compares ASA games against `fixtures_history` and `fixtures` using an explicit 30-team name mapping and UTC-normalized kickoff timestamps. It reports matched, unmatched and ambiguous records, score conflicts only when both records are final, and PostgreSQL non-final rows separately as possible cron/synchronization lag. No external xG is added to the Lambda engine until full-season reconciliation is validated.
 
-Current implementation scope: source connectivity, source payload retrieval, attribution and an on-dashboard source status card. PostgreSQL fixture reconciliation, persistent ingestion, and use of ASA xG as a model feature remain pending validation.
+Current implementation scope: source connectivity, source payload retrieval, attribution, an on-dashboard source status card and a read-only PostgreSQL reconciliation report. Persistent ingestion and use of ASA xG as a model feature remain pending validation.
