@@ -6,9 +6,9 @@ Lambda Experimental este separat de AlohaScan. Nu rula din nou **deploy/install-
 
 Rulează o singură comandă pe server:
 
-\`\`\`bash
+```bash
 cd /opt/lambda-experimental && git fetch origin feat/lambda-stage2-isolated-db && git show FETCH_HEAD:lambda-experimental/deploy/setup-isolated-postgres.sh | sudo bash
-\`\`\`
+```
 
 Scriptul:
 - folosește clusterul existent **14/lambda**; nu îl recreează;
@@ -28,9 +28,9 @@ Dacă ASA nu este disponibil, scriptul păstrează clusterul și copia de meciur
 
 După ce etapa 1 a terminat și preflight-ul bazei Lambda este verde, rulează:
 
-\`\`\`bash
+```bash
 cd /opt/lambda-experimental && git fetch origin feat/lambda-stage2-isolated-db && git show FETCH_HEAD:lambda-experimental/deploy/update-existing-install.sh | sudo bash
-\`\`\`
+```
 
 Scriptul:
 - verifică baza izolată și permisiunile SELECT-only ale **lambda_web** înainte de a schimba serviciul activ;
@@ -47,9 +47,9 @@ Dacă o verificare eșuează, încearcă automat să restaureze release-ul, conf
 
 Folosește calea de rollback afișată la finalul actualizării:
 
-\`\`\`bash
+```bash
 sudo bash /opt/lambda-experimental/releases/mls-<commit>/deploy/rollback-existing-install.sh
-\`\`\`
+```
 
 Rollback-ul restaurează configurația web/learning și pointerul de release, readuce timerul de sincronizare la starea anterioară și păstrează baza Lambda, backup-urile și datele persistente.
 
