@@ -87,8 +87,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
                 VALUES (253, 2026, 'Western Conference', 1, 'Home', 1)
             """)
             cur.execute("""
-                INSERT INTO usa_mls.teams (team_id, team_name, logo)
-                VALUES (1, 'Home', 'https://example.test/home.png')
+                INSERT INTO usa_mls.teams (team_id, team_name, logo, venue_id)
+                VALUES (1, 'Home', 'https://example.test/home.png', 123)
             """)
             cur.execute("""
                 INSERT INTO common.sync_journal (source_name, status, details)
@@ -107,6 +107,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
         "match_date": datetime(2026, 1, 1, tzinfo=timezone.utc),
         "status_short": "FT", "home_team_id": 1, "home_team_name": "Home",
         "away_team_id": 2, "away_team_name": "Away", "home_goals": 2, "away_goals": 1,
+        "venue_id": 123, "venue_name": "Stadium", "venue_city": "Denver",
     }
     writer = psycopg2.connect(dsn, user="lambda_sync")
     try:
@@ -181,6 +182,16 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone()[0] == "on"
             cur.execute("SELECT fixture_id FROM usa_mls.matches WHERE fixture_id = 900001")
             assert cur.fetchone() == (900001,)
+            cur.execute("SELECT venue_id FROM usa_mls.matches WHERE fixture_id = 900001")
+            assert cur.fetchone() == (123,)
+            cur.execute("SELECT count(*) FROM usa_mls.match_stats_xg WHERE fixture_id = 900001")
+            assert cur.fetchone()[0] == 1
+            cur.execute("SELECT count(*) FROM usa_mls.venues WHERE venue_id = 123")
+            assert cur.fetchone()[0] == 1
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_stats_xg', 'INSERT')")
+            assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.venues', 'INSERT')")
+            assert cur.fetchone()[0] is False
             cur.execute("SET default_transaction_read_only = off")
             with pytest.raises(psycopg2.errors.InsufficientPrivilege):
                 cur.execute("""

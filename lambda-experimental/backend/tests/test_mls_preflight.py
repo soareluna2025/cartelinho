@@ -24,10 +24,17 @@ def test_minimum_teams_grant_contains_only_logo_and_venue_lookup_columns():
     )
 
 
+def test_minimum_venues_grant_is_column_level_for_detected_source_columns():
+    assert _grant_statement("venues", ["id", "name", "latitude"]) == (
+        "GRANT SELECT (id, name, latitude) ON TABLE public.venues TO cartelinho_reader;"
+    )
+
+
 def test_no_grant_is_suggested_when_columns_are_readable():
     assert _grant_statement("teams", []) is None
     assert _grant_statement("fixtures", []) is None
     assert _grant_statement("match_stats", []) is None
+    assert _grant_statement("venues", []) is None
 
 
 def test_grant_target_is_allowlisted():
