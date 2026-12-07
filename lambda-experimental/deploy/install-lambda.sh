@@ -129,7 +129,6 @@ runuser -u lambda-web -- env \
 install -o root -g root -m 0750 "$RELEASE/deploy/rollback-lambda.sh" "$ROOT/rollback-lambda.sh"
 ROLLBACK_SCRIPT_INSTALLED=1
 
-UNITS_INSTALLED=1
 if [[ -f "/etc/systemd/system/$LEARNING_SERVICE" ]]; then
     PREV_SERVICE_ACTIVE=0
     PREV_TIMER_ENABLED=0
@@ -145,6 +144,7 @@ if [[ -f "/etc/systemd/system/$LEARNING_SERVICE" ]]; then
     systemctl disable --now "$LEARNING_TIMER" >/dev/null 2>&1 || true
     systemctl stop "$LEARNING_SERVICE" >/dev/null 2>&1 || true
 fi
+UNITS_INSTALLED=1
 
 sed -e "s|@RELEASE@|$RELEASE|g" -e "s|@VENV@|$VENV|g" \
     "$RELEASE/deploy/systemd/lambda-mls-web.service" \
