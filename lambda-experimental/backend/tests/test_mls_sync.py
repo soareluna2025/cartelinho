@@ -2,7 +2,8 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from backend.platform.sync.mls_sync import (
-    _history_row, _jsonable, _raw_values, _schedule_row, _standing_row, _team_row,
+    _history_row, _jsonable, _map_match_stats_group, _map_venue_row, _raw_values,
+    _schedule_row, _standing_row, _team_row,
 )
 
 
@@ -12,11 +13,13 @@ def test_history_mapping_preserves_fixture_identity_and_nullable_values():
         "fixture_id": 101, "league_id": 253, "season": 2026,
         "match_date": None, "status_short": "FT", "home_team_id": 1,
         "home_team_name": "Home", "away_team_id": 2, "away_team_name": "Away",
-        "home_goals": 2, "away_goals": 1,
+        "home_goals": 2, "away_goals": 1, "venue_id": 7,
+        "venue_name": "Stadium", "venue_city": "Denver",
     }
     mapped = _history_row(row, retrieved)
     assert mapped[0:5] == (101, 253, 2026, None, "FT")
     assert mapped[5:11] == (1, "Home", 2, "Away", 2, 1)
+    assert mapped[11:14] == (7, "Stadium", "Denver")
     assert mapped[-2:] == ("elefant", retrieved)
 
 
@@ -26,18 +29,20 @@ def test_schedule_standings_and_team_mappings_keep_source_ids():
         "fixture_id": 102, "league_id": 253, "season": 2027,
         "match_date": None, "home_team_id": 1, "home_team_name": "Home",
         "away_team_id": 2, "away_team_name": "Away",
+        "venue_id": 7, "venue_name": "Stadium", "venue_city": "Denver",
     }
     standing = {
         "league_id": 253, "season": 2026, "group_name": "Western Conference",
         "team_id": 1, "team_name": "Home", "rank": 4,
     }
-    team = {"team_id": 1, "team_name": "Home", "logo": "https://example.test/logo.png"}
+    team = {"team_id": 1, "team_name": "Home", "logo": "https://example.test/logo.png", "venue_id": 7}
     assert _schedule_row(fixture, retrieved)[0:3] == (102, 253, 2027)
+    assert _schedule_row(fixture, retrieved)[8:11] == (7, "Stadium", "Denver")
     assert _standing_row(standing, retrieved)[0:6] == (
         253, 2026, "Western Conference", 1, "Home", 4
     )
-    assert _team_row(team, retrieved)[:3] == (
-        1, "Home", "https://example.test/logo.png"
+    assert _team_row(team, retrieved) == (
+        1, "Home", "https://example.test/logo.png", 7, "elefant", retrieved
     )
 
 
@@ -63,3 +68,50 @@ def test_jsonable_handles_nested_dates_decimals_and_sequences():
     assert _jsonable(value) == {
         "date": "2026-12-07", "xg": 1.23, "items": [1, 2]
     }
+
+
+
+def test_match_stats_xg_mapping_uses_fixture_home_and_away_team_ids():
+    retrieved = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    group = [
+        {"fixture_id": 501, "team_id": 10, "team_name": "Home",
+         "expected_goals": Decimal("1.45"), "season": 2025,
+         "home_team_id": 10, "away_team_id": 20},
+        {"fixture_id": 501, "team_id": 20, "team_name": "Away",
+         "expected_goals": Decimal("0.72"), "season": 2025,
+         "home_team_id": 10, "away_team_id": 20},
+    ]
+    canonical, raw, status = _map_match_stats_group(group, retrieved)
+    assert status == "matched"
+    assert canonical[:7] == (
+        501, 2025, 10, 20, Decimal("1.45"), Decimal("0.72"), "matched"
+    )
+    assert len(raw) == 2
+    assert raw[0][2] == "501:10"
+    assert raw[1][2] == "501:20"
+
+
+def test_match_stats_xg_marks_missing_side_as_partial():
+    retrieved = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    group = [{
+        "fixture_id": 502, "team_id": 10, "team_name": "Home",
+        "expected_goals": Decimal("1.1"), "season": 2025,
+        "home_team_id": 10, "away_team_id": 20,
+    }]
+    canonical, _, status = _map_match_stats_group(group, retrieved)
+    assert status == "partial"
+    assert canonical[4] == Decimal("1.1")
+    assert canonical[5] is None
+
+
+def test_venue_mapping_preserves_coordinates_altitude_and_raw_payload():
+    retrieved = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    canonical, raw = _map_venue_row({
+        "id": 7, "name": "Stadium", "city": "Denver", "country": "USA",
+        "latitude": "39.7392", "longitude": "-104.9903", "altitude": "1609",
+    }, "id", retrieved)
+    assert canonical[:7] == (
+        7, "Stadium", "Denver", "USA", Decimal("39.7392"),
+        Decimal("-104.9903"), Decimal("1609"),
+    )
+    assert raw[0][2] == "7"
