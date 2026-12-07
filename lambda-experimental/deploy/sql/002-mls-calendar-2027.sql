@@ -18,9 +18,8 @@ VALUES
       "away_matches": 7,
       "regular_season_start": "2027-02-19",
       "regular_season_end": "2027-05-08",
-      "playoff_qualifiers_per_conference": 8,
-      "playoff_format": "single_elimination",
       "playoff_window": "Memorial Day weekend, May 2027",
+      "playoff_structure_status": "not_verified_by_independent_sources",
       "conference_groups": [
         {"id": "west", "name": "MLS Vest", "group_name": "Western Conference"},
         {"id": "east", "name": "MLS Est", "group_name": "Eastern Conference"}
@@ -56,8 +55,6 @@ VALUES
       "non_division_home_matches": 12,
       "non_division_away_matches": 12,
       "division_series_matchdays": 10,
-      "division_series_matchdays_before_winter_break": 5,
-      "division_series_matchdays_after_winter_break": 5,
       "final_five_regular_season_matchdays_division_only": true,
       "start_window": "mid-to-late July 2027",
       "regular_season_end_window": "April 2028",
