@@ -79,6 +79,10 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'INSERT')")
             assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_stats_xg', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.venues', 'SELECT')")
+            assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_sync', 'usa_mls.matches', 'INSERT')")
             assert cur.fetchone()[0] is True
             cur.execute("""

@@ -22,11 +22,19 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
                     (SELECT count(*) FROM usa_mls.standings WHERE league_id = 253),
                     (SELECT count(*) FROM usa_mls.teams),
                     (SELECT count(*) FROM usa_mls.match_xg),
+                    (SELECT count(*) FROM usa_mls.match_stats_xg),
+                    (SELECT count(*) FROM usa_mls.venues),
+                    (SELECT count(*) FROM usa_mls.venues WHERE latitude IS NOT NULL AND longitude IS NOT NULL),
+                    (SELECT count(*) FROM usa_mls.venues WHERE altitude_m IS NOT NULL),
                     (SELECT count(*) FROM usa_mls.lambda_snapshots)
             """)
-            (report["finished_matches"], report["scheduled_matches"],
-             report["standing_rows"], report["teams"], report["xg_rows"],
-             report["lambda_snapshots"]) = map(int, cursor.fetchone())
+            (
+                report["finished_matches"], report["scheduled_matches"],
+                report["standing_rows"], report["teams"], report["xg_rows"],
+                report["match_stats_xg_rows"], report["venues"],
+                report["venues_with_coordinates"], report["venues_with_altitude"],
+                report["lambda_snapshots"],
+            ) = map(int, cursor.fetchone())
 
             cursor.execute("""
                 SELECT status, details->>'source_match_count',
@@ -50,13 +58,25 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
                     has_table_privilege(current_user, 'usa_mls.matches', 'SELECT'),
                     has_table_privilege(current_user, 'usa_mls.matches', 'INSERT'),
                     has_table_privilege(current_user, 'usa_mls.matches', 'UPDATE'),
-                    has_table_privilege(current_user, 'usa_mls.matches', 'DELETE')
+                    has_table_privilege(current_user, 'usa_mls.matches', 'DELETE'),
+                    has_table_privilege(current_user, 'usa_mls.match_stats_xg', 'SELECT'),
+                    has_table_privilege(current_user, 'usa_mls.match_stats_xg', 'INSERT'),
+                    has_table_privilege(current_user, 'usa_mls.match_stats_xg', 'UPDATE'),
+                    has_table_privilege(current_user, 'usa_mls.match_stats_xg', 'DELETE'),
+                    has_table_privilege(current_user, 'usa_mls.venues', 'SELECT'),
+                    has_table_privilege(current_user, 'usa_mls.venues', 'INSERT'),
+                    has_table_privilege(current_user, 'usa_mls.venues', 'UPDATE'),
+                    has_table_privilege(current_user, 'usa_mls.venues', 'DELETE')
             """)
-            select_ok, insert_ok, update_ok, delete_ok = cursor.fetchone()
+            permissions = tuple(bool(value) for value in cursor.fetchone())
+            operations = ("select", "insert", "update", "delete")
             report["web_permissions"] = {
-                "select": bool(select_ok), "insert": bool(insert_ok),
-                "update": bool(update_ok), "delete": bool(delete_ok),
+                table: dict(zip(operations, permissions[index:index + 4]))
+                for table, index in (
+                    ("matches", 0), ("match_stats_xg", 4), ("venues", 8)
+                )
             }
+
             cursor.execute("""
                 SELECT has_schema_privilege(current_user, 'common', 'USAGE'),
                        has_schema_privilege(current_user, 'usa_mls', 'USAGE'),
@@ -86,8 +106,11 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
             and report["standing_rows"] > 0
             and report["teams"] > 0
             and count_matches
-            and report["web_permissions"]["select"]
-            and not any(report["web_permissions"][key] for key in ("insert", "update", "delete"))
+            and all(report["web_permissions"][table]["select"]
+                    for table in ("matches", "match_stats_xg", "venues"))
+            and all(not report["web_permissions"][table][operation]
+                    for table in ("matches", "match_stats_xg", "venues")
+                    for operation in ("insert", "update", "delete"))
             and report["schema_permissions"]["common_usage"]
             and report["schema_permissions"]["usa_mls_usage"]
             and not report["schema_permissions"]["public_create"]
