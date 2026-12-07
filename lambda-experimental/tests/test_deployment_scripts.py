@@ -47,6 +47,7 @@ def test_updater_preserves_service_user_port_and_systemd_sandbox():
     assert "ReadWritePaths=$PERSISTENT_DATA" in updater
     assert "ln -sfn \"$RELEASE\" \"$CURRENT_LINK\"" in updater
     assert "systemctl enable --now \"$SYNC_TIMER\"" in updater
+    assert 'systemctl restart "$LEARNING_SERVICE"' in updater
     assert "LAMBDA_WEB_PGPASSFILE=$PASSFILE" in updater
 
 

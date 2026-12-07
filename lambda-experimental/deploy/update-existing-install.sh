@@ -216,6 +216,10 @@ systemd-analyze verify "$WEB_SERVICE" "$LEARNING_SERVICE" "$SYNC_SERVICE" "$SYNC
 systemctl daemon-reload
 systemctl restart "$WEB_SERVICE"
 systemctl is-active --quiet "$WEB_SERVICE" || fail "Updated web service did not remain active."
+if [[ "$(cat "$BACKUP_DIR/learning-was-active")" == 1 ]]; then
+    systemctl restart "$LEARNING_SERVICE"
+    systemctl is-active --quiet "$LEARNING_SERVICE" || fail "Previously active learning service did not remain active."
+fi
 [[ "$(systemctl show "$WEB_SERVICE" --property=User --value)" == lambda-web ]] || fail "Updated service user changed unexpectedly."
 HEALTHY=0
 for attempt in $(seq 1 30); do
