@@ -72,7 +72,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
                     SET match_start = now() - interval '1 second'
                     WHERE fixture_id = 900002
                 """)
-                cur.execute("ROLLBACK")
+
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'SELECT')")
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'INSERT')")
