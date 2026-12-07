@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Lambda Experimental MLS recalculation daily
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+Persistent=true
+RandomizedDelaySec=180
+Unit=lambda-mls-learning.service
+
+[Install]
+WantedBy=timers.target

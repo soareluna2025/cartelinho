@@ -1,0 +1,163 @@
+from unittest.mock import MagicMock
+
+from fastapi.testclient import TestClient
+
+from backend.platform.api.app import app
+
+client = TestClient(app)
+
+
+def test_health():
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["data"]["service"] == "lambda"
+
+
+def test_leagues_returns_only_mls():
+    response = client.get("/api/v1/leagues")
+    assert response.status_code == 200
+    assert response.json()["data"] == [
+        {"id": "mls", "name": "Major League Soccer", "country": "USA"}
+    ]
+
+
+def test_overview_has_total_and_only_west_east(monkeypatch):
+    from backend.leagues.mls import screens
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.side_effect = [(2025,), (None,)]
+    cursor.fetchall.return_value = []
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+    response = client.get("/api/v1/mls/overview")
+    payload = response.json()
+    assert payload["data"]["lambda_total"] == "—"
+    assert [item["id"] for item in payload["data"]["sections"]] == ["west", "east"]
+    assert payload["data"]["season"] == 2025
+    assert "Cup" not in response.text
+
+
+def test_standings_uses_latest_season_rank_and_team_logo(monkeypatch):
+    from backend.leagues.mls import screens
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = (2025,)
+    cursor.description = [("team_id",), ("team_name",), ("rank",)]
+    cursor.fetchall.side_effect = [
+        [(101, "West Test FC", 1)],
+        [(101, "https://cdn.example/101.png")],
+        [],
+    ]
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+    response = client.get("/api/v1/mls/standings/west")
+    assert response.status_code == 200
+    team = response.json()["data"][0]
+    assert team == {
+        "id": 101, "name": "West Test FC", "position": 1,
+        "team_logo": "https://cdn.example/101.png", "lambda": "—",
+    }
+    sql_calls = [call.args[0] for call in cursor.execute.call_args_list]
+    assert "MAX(season)" in sql_calls[0]
+    assert "FROM public.standings" in sql_calls[1]
+    assert "ORDER BY rank ASC" in sql_calls[1]
+    assert "season = %s" in sql_calls[1]
+    assert cursor.execute.call_args_list[1].args[1] == (253, 2025, "Western Conference")
+    assert "FROM public.teams" in sql_calls[2]
+    assert "t.logo" in sql_calls[2]
+    assert "s.team_id = t.team_id" in sql_calls[2]
+    assert cursor.execute.call_args_list[2].args[1] == (253, 2025)
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()
+
+
+def test_east_standings_uses_eastern_conference(monkeypatch):
+    from backend.leagues.mls import screens
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = (2025,)
+    cursor.description = [("team_id",), ("team_name",), ("rank",)]
+    cursor.fetchall.side_effect = [
+        [(201, "East FC", 1)],
+        [(201, "https://cdn.example/east.png")],
+        [],
+    ]
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+    response = client.get("/api/v1/mls/standings/east")
+    assert response.json()["data"][0]["name"] == "East FC"
+    assert cursor.execute.call_args_list[1].args[1] == (253, 2025, "Eastern Conference")
+
+
+def test_unknown_conference_is_explicit():
+    response = client.get("/api/v1/mls/standings/north")
+    assert response.json()["error"] == "unknown_conference"
+
+
+def test_team_screen_reports_generic_fixture_error_as_unavailable(monkeypatch):
+    from backend.leagues.mls import screens
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.side_effect = [(2025,), ("Example FC",)]
+    cursor.fetchall.side_effect = [[], []]
+    monkeypatch.setattr(
+        screens, "connect_read_only",
+        MagicMock(side_effect=[connection, RuntimeError("permission denied")]),
+    )
+    response = client.get("/api/v1/mls/teams/101")
+    payload = response.json()
+    assert response.status_code == 200
+    assert payload["data"]["name"] == "Example FC"
+    assert payload["data"]["next_three"] == []
+    assert payload["data"]["schedule_message"] == "Programul nu este disponibil încă"
+    assert payload["fixtures_access"] == "unavailable"
+    assert payload["database"] == "connected_read_only"
+
+
+def test_invalid_team_id_does_not_query_database():
+    response = client.get("/api/v1/mls/teams/not-a-number")
+    assert response.status_code == 200
+    assert response.json()["data"]["last_five"] == []
+    assert response.json()["data"]["schedule_message"] == "Programul nu este disponibil încă"
+
+
+def test_team_screen_reads_completed_matches_only_and_converts_timezone():
+    from backend.leagues.mls.screens import _read_history
+    cursor = MagicMock()
+    _read_history(cursor)
+    sql = cursor.execute.call_args.args[0]
+    assert "FROM public.fixtures_history" in sql
+    assert "status_short = 'FT'" in sql
+    assert "home_team_id" in sql and "away_team_id" in sql
+    assert "to_char(match_date AT TIME ZONE 'UTC'" in sql
+
+
+def test_frontend_uses_reference_structure_and_real_logo_fields():
+    response = client.get("/")
+    assert response.status_code == 200
+    html = response.text
+    assert 'id="splash"' in html
+    assert 'class="mark">Λ</span>' in html
+    assert "Major League Soccer" in html
+    assert "Lambda total MLS" not in html
+    assert 'id="usaCard"' in html
+    assert 'id="usaPanel"' in html
+    assert 'id="openWest"' in html and 'id="openEast"' in html
+    assert "team_logo" in html
+    assert "Următoarele 3 meciuri" in html
+    assert "Ultimele 5 meciuri" in html
+    assert "CIFRE DE EXEMPLU" not in html
+    assert "Nashville SC" not in html
+    assert "2,95" not in html
+
+
+def test_future_fixture_permission_error_is_classified_by_sqlstate(monkeypatch):
+    from backend.leagues.mls import screens
+    error = RuntimeError("permission denied")
+    error.pgcode = "42501"
+    monkeypatch.setattr(screens, "connect_read_only", MagicMock(side_effect=error))
+    fixtures, access = screens._read_future_fixtures(101)
+    assert fixtures == []
+    assert access == "permission_denied"
+

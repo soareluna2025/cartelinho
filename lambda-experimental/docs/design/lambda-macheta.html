@@ -1,0 +1,53 @@
+<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Lambda machetă</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--bg:#000;--sur:#0f1729;--sur2:#162035;--ac:#00d4a8;--ac2:rgba(0,212,168,.12);--ac3:rgba(0,212,168,.25);--tx:#f0f4ff;--mu:#5a6a8a;--mu2:#8a9bb8;--bor:rgba(255,255,255,.06)}
+body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,Inter,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+.hdr{position:sticky;top:0;z-index:9;height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0;display:flex;align-items:center;gap:12px;background:rgba(8,13,24,.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--bor)}
+.logo{font-size:18px;font-weight:800;letter-spacing:-.5px}.logo span{color:var(--ac)}
+.back{width:34px;height:34px;border-radius:10px;background:var(--sur2);color:var(--ac);font-size:22px;text-align:center;line-height:30px}
+.demo{margin-left:auto;font-size:9px;font-weight:800;letter-spacing:.6px;color:var(--ac);background:var(--ac2);border:1px solid var(--ac3);border-radius:20px;padding:4px 9px}
+main{max-width:520px;margin:auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom))}
+.card{display:block;width:100%;background:linear-gradient(180deg,#12171f,#0c1016);border:1px solid var(--bor);border-radius:18px;margin-bottom:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.34)}
+button.card:active{border-color:var(--ac3)}
+.top{display:flex;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--bor);font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;letter-spacing:1px}
+.row{display:flex;align-items:center;gap:12px;padding:16px 18px}.grow{flex:1;min-width:0}
+.title{font-size:17px;font-weight:800}.sub{font-size:12px;color:var(--mu2);margin-top:3px}.chev{color:var(--ac);font-size:22px}
+.hero{text-align:center;padding:22px 16px 18px;border-color:var(--ac3)}
+.lbl{font-size:10px;font-weight:800;color:var(--mu);text-transform:uppercase;letter-spacing:1px}
+.big{font-size:52px;font-weight:900;color:var(--ac);letter-spacing:-2px;line-height:1.15}
+.splash{min-height:100vh;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.mark{width:112px;height:112px;border-radius:30px;display:grid;place-items:center;font-size:64px;font-weight:800;color:var(--ac);background:linear-gradient(180deg,#162035,#0c1016);border:1px solid var(--ac3);box-shadow:0 0 50px rgba(0,212,168,.22);margin-bottom:20px}
+.splash .logo{font-size:30px;letter-spacing:6px}
+.list .row{padding:9px 14px;gap:10px;border-top:1px solid var(--bor);width:100%}.list button:first-of-type{border-top:0}
+.pos{width:20px;font-size:12px;font-weight:800;color:var(--mu2);text-align:center}
+.crest{width:32px;height:32px;display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--mu2);flex:none}
+.crest img{width:32px;height:32px;object-fit:contain}
+.crest.lg,.crest.lg img{width:44px;height:44px}
+.vs{font-size:12px;font-weight:800;color:var(--mu2)}
+.name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{min-width:56px;text-align:center;font-size:14px;font-weight:800;color:var(--ac);background:var(--ac2);border:1px solid var(--ac3);border-radius:9px;padding:5px 8px}
+.score{font-size:22px;font-weight:900}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--bor);text-align:center;padding:8px 0}
+.stats b{display:block;font-size:15px;font-weight:800;margin-top:2px}.stats .t b{color:var(--ac)}
+h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;letter-spacing:1px;margin:18px 6px 10px}
+</style></head><body><div id="app"></div>
+<script>
+const C={
+ east:[[9569,"Nashville SC",1.62],[9568,"Inter Miami",1.88],[1609,"New England Revolution",1.41],[1607,"Chicago Fire",1.57],[18310,"Charlotte",1.44],[1599,"Philadelphia Union",1.39],[1613,"Columbus Crew",1.48],[1598,"Orlando City SC",1.46],[2242,"FC Cincinnati",1.52],[1602,"New York Red Bulls",1.33],[1604,"New York City FC",1.37],[1601,"Toronto FC",1.12],[1608,"Atlanta United FC",1.21],[1615,"DC United",1.05],[1614,"CF Montreal",1.09]],
+ west:["Vancouver Whitecaps","FC Dallas","St. Louis City","San Jose Earthquakes","Houston Dynamo","Los Angeles FC","Portland Timbers","Seattle Sounders","Real Salt Lake","Minnesota United FC","Los Angeles Galaxy","Colorado Rapids","San Diego","Austin","Sporting Kansas City"].map((n,i)=>[0,n,[1.84,1.55,1.31,1.49,1.28,1.63,1.36,1.52,1.27,1.34,1.40,1.22,1.45,1.16,1.08][i]])};
+const f=x=>x.toFixed(2).replace('.',',');
+const crest=(id,n)=>`<span class="crest">${id?`<img src="https://media.api-sports.io/football/teams/${id}.png" alt="" onerror="this.parentNode.textContent='${n.slice(0,2).toUpperCase()}'">`:n.slice(0,2).toUpperCase()}</span>`;
+const hdr=back=>`<header class="hdr"><button class="back" onclick="go('${back}')" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div><span class="demo">CIFRE DE EXEMPLU</span></header>`;
+let st={s:'splash',c:'east',t:0};
+function go(s,o){st={...st,s,...o};draw();scrollTo(0,0)}
+function draw(){const a=document.getElementById('app'),{s,c,t}=st,cn=c==='east'?'MLS Est':'MLS Vest';
+ if(s==='splash')a.innerHTML=`<button class="splash" onclick="go('leagues')"><div class="mark">Λ</div><div class="logo"><span>LAMBDA</span></div></button>`;
+ if(s==='leagues')a.innerHTML=hdr('splash')+`<main><button class="card" onclick="go('mls')"><div class="top"><span>SUA · Canada</span></div><div class="row"><span class="crest lg"><img src="https://media.api-sports.io/football/leagues/253.png" alt="" onerror="this.parentNode.textContent='MLS'"></span><div class="grow"><div class="title">Major League Soccer</div><div class="sub">30 echipe</div></div><span class="chev">›</span></div></button></main>`;
+ if(s==='mls')a.innerHTML=hdr('leagues')+`<main><div class="card hero"><div class="lbl">Lambda total MLS</div><div class="big">2,95</div><div class="sub">goluri așteptate pe meci</div></div>`+[['west','MLS Vest','Western Conference'],['east','MLS Est','Eastern Conference']].map(x=>`<button class="card" onclick="go('list',{c:'${x[0]}'})"><div class="row"><div class="grow"><div class="title">${x[1]}</div><div class="sub">${x[2]} · 15 echipe</div></div><span class="chev">›</span></div></button>`).join('')+`</main>`;
+ if(s==='list')a.innerHTML=hdr('mls')+`<main><div class="card list"><div class="top"><span>${cn}</span><span>Λ echipă</span></div>`+C[c].map((x,i)=>`<button class="row" onclick="go('team',{t:${i}})"><span class="pos">${i+1}</span>${crest(x[0],x[1])}<span class="grow name">${x[1]}</span><span class="pill">${f(x[2])}</span></button>`).join('')+`</div></main>`;
+ if(s==='team'){const x=C[c][t];const m=[1,2,3,4,5].map((k,i)=>{const o=C[c][(t+k*2)%15];return{o,d:['29.11','22.11','08.11','01.11','25.10'][i],h:i%2==0,sc:['2 – 1','1 – 1','0 – 2','3 – 0','1 – 0'][i],a:x[2]+[.08,-.17,.02,.21,-.09][i],b:o[2]-[.12,-.05,.1,.2,0][i]}});
+  a.innerHTML=hdr('list')+`<main><div class="card hero"><div style="display:flex;justify-content:center;margin-bottom:8px">${crest(x[0],x[1])}</div><div class="title">${x[1]}</div><div class="sub">${cn} · locul ${t+1}</div><div class="big">${f(x[2])}</div><div class="lbl">Lambda echipă</div></div><h2>Următoarele 3 meciuri</h2>`+[1,3,5].map((k,i)=>{const o=C[c][(t+k)%15],a=x[2]+[.05,-.11,.09][i],b=o[2]-[.06,.02,-.04][i];return `<div class="card"><div class="row" style="padding:12px 14px">${crest(o[0],o[1])}<div class="grow"><div class="name">${o[1]}</div><div class="sub">Data și ora · ${i%2?'Deplasare':'Acasă'}</div></div><div class="vs">PROGRAMAT</div></div><div class="stats"><div><span class="lbl">Λ echipă</span><b>${f(a)}</b></div><div><span class="lbl">Λ adversar</span><b>${f(b)}</b></div><div class="t"><span class="lbl">Λ total</span><b>${f(a+b)}</b></div></div></div>`}).join('')+`<h2>Ultimele 5 meciuri</h2>`+m.map(g=>`<div class="card"><div class="row" style="padding:12px 14px">${crest(g.o[0],g.o[1])}<div class="grow"><div class="name">${g.o[1]}</div><div class="sub">${g.d} · ${g.h?'Acasă':'Deplasare'}</div></div><div class="score">${g.sc}</div></div><div class="stats"><div><span class="lbl">Λ echipă</span><b>${f(g.a)}</b></div><div><span class="lbl">Λ adversar</span><b>${f(g.b)}</b></div><div class="t"><span class="lbl">Λ total</span><b>${f(g.a+g.b)}</b></div></div></div>`).join('')+`<div class="sub" style="text-align:center">Scorul este scris cu golurile echipei primele.</div></main>`}}
+draw();
+</script></body></html>
