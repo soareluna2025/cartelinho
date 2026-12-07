@@ -18,9 +18,11 @@ def test_lambda_preflight_requires_complete_sync_and_select_only_web_role():
         True, False, False, False,
         True, False, False, False,
         True, False, False, False,
+        True, False, False, False,
+        True, False, False, False,
     )
     connection = _connection(
-        (120, 25, 30, 30, 10, 8, 6, 6, 5, 25),
+        (120, 25, 30, 30, 10, 8, 6, 6, 5, 2, 25),
         ("completed", "120", "120"),
         permissions,
     )
@@ -31,6 +33,8 @@ def test_lambda_preflight_requires_complete_sync_and_select_only_web_role():
     assert report["match_stats_xg_rows"] == 8
     assert report["venues_with_coordinates"] == 6
     assert report["venues_with_altitude"] == 5
+    assert report["calendar_phases"] == 2
+    assert report["web_permissions"]["season_calendar"]["select"] is True
     assert report["latest_sync"]["source_matches"] == 120
     assert report["web_permissions"]["matches"] == {
         "select": True, "insert": False, "update": False, "delete": False

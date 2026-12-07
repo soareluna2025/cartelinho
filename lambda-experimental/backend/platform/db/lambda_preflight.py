@@ -26,6 +26,7 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
                     (SELECT count(*) FROM usa_mls.venues),
                     (SELECT count(*) FROM usa_mls.venues WHERE latitude IS NOT NULL AND longitude IS NOT NULL),
                     (SELECT count(*) FROM usa_mls.venues WHERE altitude_m IS NOT NULL),
+                    (SELECT count(*) FROM usa_mls.season_calendar WHERE verified_at IS NOT NULL),
                     (SELECT count(*) FROM usa_mls.lambda_snapshots)
             """)
             (
@@ -33,7 +34,7 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
                 report["standing_rows"], report["teams"], report["xg_rows"],
                 report["match_stats_xg_rows"], report["venues"],
                 report["venues_with_coordinates"], report["venues_with_altitude"],
-                report["lambda_snapshots"],
+                report["calendar_phases"], report["lambda_snapshots"],
             ) = map(int, cursor.fetchone())
 
             cursor.execute("""
@@ -66,7 +67,11 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
                     has_table_privilege(current_user, 'usa_mls.venues', 'SELECT'),
                     has_table_privilege(current_user, 'usa_mls.venues', 'INSERT'),
                     has_table_privilege(current_user, 'usa_mls.venues', 'UPDATE'),
-                    has_table_privilege(current_user, 'usa_mls.venues', 'DELETE')
+                    has_table_privilege(current_user, 'usa_mls.venues', 'DELETE'),
+                    has_table_privilege(current_user, 'usa_mls.season_calendar', 'SELECT'),
+                    has_table_privilege(current_user, 'usa_mls.season_calendar', 'INSERT'),
+                    has_table_privilege(current_user, 'usa_mls.season_calendar', 'UPDATE'),
+                    has_table_privilege(current_user, 'usa_mls.season_calendar', 'DELETE')
             """)
             permissions = tuple(bool(value) for value in cursor.fetchone())
             operations = ("select", "insert", "update", "delete")
@@ -107,9 +112,9 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
             and report["teams"] > 0
             and count_matches
             and all(report["web_permissions"][table]["select"]
-                    for table in ("matches", "match_stats_xg", "venues"))
+                    for table in ("matches", "match_stats_xg", "venues", "season_calendar"))
             and all(not report["web_permissions"][table][operation]
-                    for table in ("matches", "match_stats_xg", "venues")
+                    for table in ("matches", "match_stats_xg", "venues", "season_calendar")
                     for operation in ("insert", "update", "delete"))
             and report["schema_permissions"]["common_usage"]
             and report["schema_permissions"]["usa_mls_usage"]

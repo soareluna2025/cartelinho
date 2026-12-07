@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from backend.platform.sync.mls_sync import (
-    _history_row, _jsonable, _map_match_stats_group, _map_venue_row, _raw_values,
+    STANDINGS_SQL, _history_row, _jsonable, _map_match_stats_group, _map_venue_row, _raw_values,
     _schedule_row, _standing_row, _team_row,
 )
 
@@ -115,3 +115,9 @@ def test_venue_mapping_preserves_coordinates_altitude_and_raw_payload():
         Decimal("-104.9903"), Decimal("1609"),
     )
     assert raw[0][2] == "7"
+
+
+
+def test_standings_sync_accepts_future_division_group_names():
+    assert "group_name IN ('Western Conference', 'Eastern Conference')" not in STANDINGS_SQL
+    assert "WHERE league_id = %s" in STANDINGS_SQL
