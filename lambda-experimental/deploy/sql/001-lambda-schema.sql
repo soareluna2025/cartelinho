@@ -228,10 +228,12 @@ CREATE TABLE IF NOT EXISTS usa_mls.season_calendar (
     end_date DATE,
     rules JSONB NOT NULL DEFAULT '{}'::jsonb,
     source_name TEXT,
+    source_url TEXT,
     verified_at TIMESTAMPTZ,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     CHECK (start_date IS NULL OR end_date IS NULL OR start_date <= end_date)
 );
+ALTER TABLE usa_mls.season_calendar ADD COLUMN IF NOT EXISTS source_url TEXT;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA common FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA usa_mls FROM PUBLIC;
