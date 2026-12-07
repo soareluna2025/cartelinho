@@ -111,6 +111,16 @@ def _format_lambda(value: float | None) -> str:
     return f"{value:.2f}".replace(".", ",") if isinstance(value, (int, float)) else "—"
 
 
+def _parse_match_datetime(value: Any) -> datetime:
+    """Parse PostgreSQL text timestamps, including offsets rendered as +00."""
+    if isinstance(value, datetime):
+        return value
+    normalized = str(value).strip().replace("Z", "+00:00")
+    if len(normalized) >= 3 and normalized[-3] in "+-" and normalized[-2:].isdigit():
+        normalized += ":00"
+    return datetime.fromisoformat(normalized)
+
+
 def _read_future_fixtures(team_id: int, season: int) -> tuple[list[dict[str, Any]], bool]:
     """Return next three fixtures; second value is True when fixtures SELECT is denied."""
     connection = None
@@ -315,7 +325,7 @@ def team(team_id: str) -> dict[str, Any]:
             match_away = item.get("lambda_away") if item else None
             last_five.append({
                 "fixture_id": str(row["fixture_id"]),
-                "date": datetime.fromisoformat(str(row["match_date"]).replace("Z", "+00:00"))
+                "date": _parse_match_datetime(row["match_date"])
                     .astimezone(__import__("zoneinfo").ZoneInfo("America/New_York")).strftime("%d.%m.%Y"),
                 "opponent": row["away_team_name"] if is_home else row["home_team_name"],
                 "opponent_id": int(opponent_id),
