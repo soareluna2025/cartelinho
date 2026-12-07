@@ -16,7 +16,7 @@ SKIP_PARTS = {".git", ".venv", "node_modules", "__pycache__", "artifacts"}
 
 # Split tokens so the guard does not match its own source.
 PROHIBITED_SOURCE = "mls" + "soccer" + ".com"
-DIRECT_API_HOST = "api-" + "sports.io"
+DIRECT_API_HOSTS = ("v3.football." + "api-sports.io", "api-" + "football.com")
 SECRET_PATTERNS = (
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
@@ -43,8 +43,8 @@ def test_repository_contains_no_prohibited_official_mls_source_or_direct_api_hos
         lowered = content.lower()
         if PROHIBITED_SOURCE in lowered:
             violations.append(f"{path.relative_to(ROOT)}: prohibited MLS source")
-        if DIRECT_API_HOST in lowered:
-            violations.append(f"{path.relative_to(ROOT)}: direct sports API host")
+        if any(host in lowered for host in DIRECT_API_HOSTS):
+            violations.append(f"{path.relative_to(ROOT)}: direct API-Football endpoint")
     assert not violations, "\\n".join(violations)
 
 
@@ -71,6 +71,9 @@ def test_shared_database_helper_rejects_non_select_statements():
 def test_repository_has_no_common_committed_secret_formats():
     violations = []
     for path, content in repository_text_files():
+        # The CI PostgreSQL service uses a documented disposable test password.
+        test_dsn = "postgresql://" + "lambda_test:lambda_test@"
+        content = content.replace(test_dsn, "postgresql://lambda_test@")
         for pattern in SECRET_PATTERNS:
             if pattern.search(content):
                 violations.append(str(path.relative_to(ROOT)))
