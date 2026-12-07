@@ -11,6 +11,9 @@ LEARNING_TIMER=lambda-mls-learning.timer
 STATE=$ROOT/.lambda-mls-deployment-state
 STAGE=
 RELEASE=
+RELEASE_CREATED=0
+UNITS_INSTALLED=0
+ROLLBACK_SCRIPT_INSTALLED=0
 MIGRATION_STARTED=0
 OLD_ACTIVE=0
 OLD_ENABLED=0
@@ -41,6 +44,21 @@ on_exit() {
             systemctl start "$OLD_SERVICE" >/dev/null 2>&1 || true
         fi
         rm -f "$STATE"
+    fi
+    if [[ "$rc" -ne 0 && "$MIGRATION_STARTED" -eq 0 && "$UNITS_INSTALLED" -eq 1 ]]; then
+        rm -f "/etc/systemd/system/$WEB_SERVICE" \
+              "/etc/systemd/system/$LEARNING_SERVICE" \
+              "/etc/systemd/system/$LEARNING_TIMER"
+        systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+    if [[ "$rc" -ne 0 ]]; then
+        rm -f "$STATE" "$STATE.tmp"
+        if [[ "$ROLLBACK_SCRIPT_INSTALLED" -eq 1 ]]; then
+            rm -f "$ROOT/rollback-lambda.sh"
+        fi
+        if [[ "$RELEASE_CREATED" -eq 1 && -n "$RELEASE" && -d "$RELEASE" ]]; then
+            rm -rf "$RELEASE"
+        fi
     fi
     if [[ -n "$STAGE" && -d "$STAGE" ]]; then
         rm -rf "$STAGE"
@@ -79,6 +97,7 @@ STAGE=$(mktemp -d "$ROOT/.lambda-stage.XXXXXX")
 git -C "$ROOT" archive "$COMMIT" lambda-experimental | tar -x -C "$STAGE"
 [[ -f "$STAGE/lambda-experimental/backend/platform/api/app.py" ]] || fail "The staged Lambda source is incomplete."
 mv "$STAGE/lambda-experimental" "$RELEASE"
+RELEASE_CREATED=1
 rm -rf "$STAGE"
 STAGE=
 
@@ -100,8 +119,6 @@ install -o lambda-web -g lambda-web -m 0600 "$ROOT/.pgpass" "$RELEASE/.pgpass"
 mkdir -p "$RELEASE/data"
 chown lambda-web:lambda-web "$RELEASE/data"
 chmod 0700 "$RELEASE/data"
-install -o root -g root -m 0750 "$RELEASE/deploy/rollback-lambda.sh" "$ROOT/rollback-lambda.sh"
-
 "$VENV/bin/python" -c 'import fastapi, uvicorn, psycopg2' || fail "The existing Lambda virtualenv is missing a required package."
 "$VENV/bin/python" -m pip check || fail "The existing Lambda virtualenv has dependency conflicts."
 runuser -u lambda-web -- env \
@@ -111,6 +128,10 @@ runuser -u lambda-web -- env \
     "$VENV/bin/python" -m backend.leagues.mls.preflight \
     || fail "The read-only MLS data preflight failed; the previous API service has not been stopped."
 
+install -o root -g root -m 0750 "$RELEASE/deploy/rollback-lambda.sh" "$ROOT/rollback-lambda.sh"
+ROLLBACK_SCRIPT_INSTALLED=1
+
+UNITS_INSTALLED=1
 sed -e "s|@RELEASE@|$RELEASE|g" -e "s|@VENV@|$VENV|g" \
     "$RELEASE/deploy/systemd/lambda-mls-web.service" \
     > "/etc/systemd/system/$WEB_SERVICE"
