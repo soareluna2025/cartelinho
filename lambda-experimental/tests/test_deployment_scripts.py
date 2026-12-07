@@ -26,7 +26,10 @@ def test_updater_targets_existing_web_service_without_disabling_it():
     assert "systemctl restart" in updater
     assert "lambda-mls-api.service" not in updater
     assert "systemctl disable" not in updater
-    assert "systemctl stop" not in updater or "systemctl stop" in updater
+    assert 'systemctl stop "$OLD_SERVICE"' not in updater
+    assert "systemctl disable" not in updater
+    for forbidden in ("scannerv2", "pm2", "nginx", "iptables", "ufw", "firewall-cmd"):
+        assert forbidden not in updater.lower()
 
 
 def test_updater_preflights_before_switch_and_keeps_releases_for_rollback():

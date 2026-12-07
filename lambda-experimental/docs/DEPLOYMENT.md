@@ -29,3 +29,28 @@ sudo bash /opt/lambda-experimental/rollback-lambda.sh
 ```
 
 Scriptul oprește timerul și serviciile noi, elimină numai unitățile systemd Lambda nou instalate și restaurează starea anterioară a `lambda-mls-api.service`. Release-ul instalat și datele lui sunt păstrate pentru inspecție. Nu execută modificări în PostgreSQL.
+
+## Actualizare instalare existentă
+
+Actualizarea nu rulează instalatorul inițial și nu face checkout/reset/clean în repository-ul serverului. O singură comandă, pe o linie:
+
+```bash
+cd /opt/lambda-experimental && git fetch origin feat/lambda-stage2-isolated-db && git show FETCH_HEAD:lambda-experimental/deploy/update-existing-install.sh | sudo bash
+```
+
+Scriptul:
+- verifică serviciile Lambda existente și păstrează utilizatorul `lambda-web`, portul `8502`, timerul și limitele systemd;
+- pregătește un release nou fără să șteargă release-uri sau date;
+- copiază incremental datele vechi în `/opt/lambda-experimental/data`, în afara directoarelor versionate;
+- păstrează passfile-ul în `/opt/lambda-experimental/secrets`, fără să îl afișeze;
+- rulează preflight-ul read-only înainte de schimbarea configurației serviciilor;
+- folosește drop-in-uri systemd dedicate și verifică `/health`;
+- restaurează automat drop-in-urile anterioare dacă actualizarea eșuează.
+
+Revenire manuală la configurația anterioară, tot pe o singură linie:
+
+```bash
+sudo bash /opt/lambda-experimental/releases/mls-COMMIT/deploy/rollback-existing-install.sh
+```
+
+Rollback-ul folosește ultimul backup din `/opt/lambda-experimental/update-backups/latest`; păstrează release-urile și datele pentru inspecție. Nu atinge AlohaScan, PostgreSQL `14/main`, firewall-ul sau alte servicii.

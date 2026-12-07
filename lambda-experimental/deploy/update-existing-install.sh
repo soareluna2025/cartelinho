@@ -81,6 +81,8 @@ trap 'on_exit $?' EXIT
 [[ -d "$ROOT/.git" ]] || fail "Git repository not found at $ROOT."
 [[ -x "$VENV/bin/python" ]] || fail "Approved virtualenv missing at $VENV."
 systemctl cat "$WEB_SERVICE" >/dev/null 2>&1 || fail "Existing web service $WEB_SERVICE not found."
+systemctl cat "$LEARNING_SERVICE" >/dev/null 2>&1 || fail "Existing learning service $LEARNING_SERVICE not found."
+systemctl cat "$LEARNING_TIMER" >/dev/null 2>&1 || fail "Existing learning timer $LEARNING_TIMER not found."
 [[ "$(systemctl show "$WEB_SERVICE" --property=User --value)" == lambda-web ]] || fail "Existing web service is not running as lambda-web."
 systemctl is-active --quiet "$WEB_SERVICE" || fail "Existing web service is not active; refusing an unverified update."
 command -v git >/dev/null && command -v tar >/dev/null && command -v runuser >/dev/null || fail "git, tar and runuser are required."
