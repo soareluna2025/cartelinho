@@ -130,7 +130,7 @@ def _match_games(
         if asa_final and pg_final and all(value is not None for value in pg_score + asa_score):
             result_check = "score_match" if asa_score == pg_score else "final_score_mismatch"
         elif asa_final and not pg_final:
-            result_check = "postgres_history_not_final_yet"
+            result_check = "postgres_record_not_final_yet"
         elif pg_final and not asa_final:
             result_check = "asa_status_not_final"
         else:
@@ -153,7 +153,7 @@ def _match_games(
         "ambiguous_count": len(ambiguous),
         "score_match_count": sum(item["result_check"] == "score_match" for item in matched),
         "final_score_mismatch_count": sum(item["result_check"] == "final_score_mismatch" for item in matched),
-        "postgres_history_not_final_yet_count": sum(item["result_check"] == "postgres_history_not_final_yet" for item in matched),
+        "postgres_record_not_final_yet_count": sum(item["result_check"] == "postgres_record_not_final_yet" for item in matched),
         "matched": matched,
         "unmatched": unmatched,
         "ambiguous": ambiguous,
@@ -228,7 +228,7 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
             "kickoff_tolerance_minutes": tolerance_minutes,
             "historical_validation_table": "public.fixtures_history",
             "current_schedule_table": "public.fixtures",
-            "status_lag_policy": "ASA final with PostgreSQL non-final is reported as postgres_history_not_final_yet, not as a score mismatch.",
+            "status_lag_policy": "ASA final with PostgreSQL non-final is reported as postgres_record_not_final_yet, not as a score mismatch.",
         },
         "asa_games_count": len(games),
         "asa_game_xg_rows_count": len(xgoals),
@@ -238,7 +238,7 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
             "unmatched_count": fixtures_report["unmatched_count"],
             "ambiguous_count": fixtures_report["ambiguous_count"],
             "status_lag_count": sum(
-                item["result_check"] == "postgres_history_not_final_yet"
+                item["result_check"] == "postgres_record_not_final_yet"
                 for item in fixtures_report["matched"]
             ),
         },
