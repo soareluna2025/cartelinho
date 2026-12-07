@@ -62,7 +62,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
             status=200, content_type="application/json",
             body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
         ))
-        tiny_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WioAAAAASUVORK5CYII=")
+        tiny_png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC")
         page.route("https://media.api-sports.io/football/leagues/253.png",
                    lambda route: route.fulfill(status=200, content_type="image/png", body=tiny_png))
         page.set_content(html, wait_until="domcontentloaded")
@@ -113,7 +113,6 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#conference")).to_be_visible()
         page.locator('[data-back="home"]').click()
         expect(page.locator("#home")).to_be_visible()
-        page.locator("#usaCard").click()
         page.locator("#openEast").click()
         expect(page.locator("#conferenceTitle")).to_have_text("MLS Est")
         expect(page.locator("#teams button.team")).to_have_count(15)
@@ -152,7 +151,7 @@ def test_no_schedule_uses_exact_unavailable_message():
         ))
         page.set_content(html, wait_until="domcontentloaded")
         page.locator("#enterLambda").click()
-        page.locator("#usaCard").click()
+        page.locator("#usaToggle").click()
         page.locator("#openWest").click()
         page.locator("#teams button.team").click()
         expect(page.get_by_text("Programul nu este disponibil încă")).to_be_visible()
