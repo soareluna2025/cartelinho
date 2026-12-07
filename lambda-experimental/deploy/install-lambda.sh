@@ -17,52 +17,49 @@ ROLLBACK_SCRIPT_INSTALLED=0
 MIGRATION_STARTED=0
 OLD_ACTIVE=0
 OLD_ENABLED=0
+LEARNING_BACKUP=
+PREV_TIMER_ENABLED=0
+PREV_TIMER_ACTIVE=0
+PREV_SERVICE_ACTIVE=0
 
 fail() {
     printf 'Lambda installer: %s\n' "$1" >&2
     exit 1
 }
 
+restore_learning_units() {
+    if [[ -n "$LEARNING_BACKUP" && -d "$LEARNING_BACKUP" ]]; then
+        install -o root -g root -m 0644 "$LEARNING_BACKUP/$LEARNING_SERVICE" "/etc/systemd/system/$LEARNING_SERVICE"
+        install -o root -g root -m 0644 "$LEARNING_BACKUP/$LEARNING_TIMER" "/etc/systemd/system/$LEARNING_TIMER"
+        systemctl daemon-reload >/dev/null 2>&1 || true
+        if [[ "$PREV_TIMER_ENABLED" == "1" ]]; then systemctl enable "$LEARNING_TIMER" >/dev/null 2>&1 || true; else systemctl disable "$LEARNING_TIMER" >/dev/null 2>&1 || true; fi
+        if [[ "$PREV_SERVICE_ACTIVE" == "1" ]]; then systemctl start "$LEARNING_SERVICE" >/dev/null 2>&1 || true; else systemctl stop "$LEARNING_SERVICE" >/dev/null 2>&1 || true; fi
+        if [[ "$PREV_TIMER_ACTIVE" == "1" ]]; then systemctl start "$LEARNING_TIMER" >/dev/null 2>&1 || true; else systemctl stop "$LEARNING_TIMER" >/dev/null 2>&1 || true; fi
+    else
+        rm -f "/etc/systemd/system/$LEARNING_SERVICE" "/etc/systemd/system/$LEARNING_TIMER"
+        systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+}
 on_exit() {
     rc=$1
-    if [[ "$rc" -ne 0 && "$MIGRATION_STARTED" -eq 1 ]]; then
-        printf '%s\n' 'Install failed; restoring the previous Lambda API service.'
+    if [[ "$rc" -ne 0 && "$UNITS_INSTALLED" -eq 1 ]]; then
         systemctl disable --now "$LEARNING_TIMER" >/dev/null 2>&1 || true
-        systemctl stop "$LEARNING_SERVICE" >/dev/null 2>&1 || true
-        systemctl stop "$WEB_SERVICE" >/dev/null 2>&1 || true
+        systemctl stop "$LEARNING_SERVICE" "$WEB_SERVICE" >/dev/null 2>&1 || true
         systemctl disable "$WEB_SERVICE" >/dev/null 2>&1 || true
-        rm -f "/etc/systemd/system/$WEB_SERVICE" \
-              "/etc/systemd/system/$LEARNING_SERVICE" \
-              "/etc/systemd/system/$LEARNING_TIMER"
-        systemctl daemon-reload >/dev/null 2>&1 || true
-        if [[ "$OLD_ENABLED" -eq 1 ]]; then
-            systemctl enable "$OLD_SERVICE" >/dev/null 2>&1 || true
-        else
-            systemctl disable "$OLD_SERVICE" >/dev/null 2>&1 || true
-        fi
-        if [[ "$OLD_ACTIVE" -eq 1 ]]; then
-            systemctl start "$OLD_SERVICE" >/dev/null 2>&1 || true
+        rm -f "/etc/systemd/system/$WEB_SERVICE"
+        restore_learning_units
+        if [[ "$MIGRATION_STARTED" -eq 1 ]]; then
+            if [[ "$OLD_ENABLED" -eq 1 ]]; then systemctl enable "$OLD_SERVICE" >/dev/null 2>&1 || true; else systemctl disable "$OLD_SERVICE" >/dev/null 2>&1 || true; fi
+            if [[ "$OLD_ACTIVE" -eq 1 ]]; then systemctl start "$OLD_SERVICE" >/dev/null 2>&1 || true; fi
         fi
         rm -f "$STATE"
     fi
-    if [[ "$rc" -ne 0 && "$MIGRATION_STARTED" -eq 0 && "$UNITS_INSTALLED" -eq 1 ]]; then
-        rm -f "/etc/systemd/system/$WEB_SERVICE" \
-              "/etc/systemd/system/$LEARNING_SERVICE" \
-              "/etc/systemd/system/$LEARNING_TIMER"
-        systemctl daemon-reload >/dev/null 2>&1 || true
-    fi
     if [[ "$rc" -ne 0 ]]; then
         rm -f "$STATE" "$STATE.tmp"
-        if [[ "$ROLLBACK_SCRIPT_INSTALLED" -eq 1 ]]; then
-            rm -f "$ROOT/rollback-lambda.sh"
-        fi
-        if [[ "$RELEASE_CREATED" -eq 1 && -n "$RELEASE" && -d "$RELEASE" ]]; then
-            rm -rf "$RELEASE"
-        fi
+        if [[ "$ROLLBACK_SCRIPT_INSTALLED" -eq 1 ]]; then rm -f "$ROOT/rollback-lambda.sh"; fi
+        if [[ "$RELEASE_CREATED" -eq 1 && -n "$RELEASE" && -d "$RELEASE" ]]; then rm -rf "$RELEASE"; fi
     fi
-    if [[ -n "$STAGE" && -d "$STAGE" ]]; then
-        rm -rf "$STAGE"
-    fi
+    if [[ -n "$STAGE" && -d "$STAGE" ]]; then rm -rf "$STAGE"; fi
     exit "$rc"
 }
 trap 'on_exit $?' EXIT
@@ -79,9 +76,10 @@ command -v runuser >/dev/null || fail "runuser is required."
 command -v curl >/dev/null || fail "curl is required."
 systemctl cat "$OLD_SERVICE" >/dev/null 2>&1 || fail "The existing rollback service $OLD_SERVICE was not found."
 [[ ! -e "$STATE" ]] || fail "A deployment state already exists; use the rollback script before another install."
-for unit in "$WEB_SERVICE" "$LEARNING_SERVICE" "$LEARNING_TIMER"; do
-    [[ ! -e "/etc/systemd/system/$unit" ]] || fail "The Lambda unit $unit already exists; inspect it before reinstalling."
-done
+[[ ! -e "/etc/systemd/system/$WEB_SERVICE" ]] || fail "The Lambda web unit already exists; inspect it before reinstalling."
+if [[ -e "/etc/systemd/system/$LEARNING_SERVICE" || -e "/etc/systemd/system/$LEARNING_TIMER" ]]; then
+    [[ -f "/etc/systemd/system/$LEARNING_SERVICE" && -f "/etc/systemd/system/$LEARNING_TIMER" ]] || fail "The existing learning service and timer must both be regular unit files."
+fi
 
 git -C "$ROOT" fetch --no-tags origin "$BRANCH"
 COMMIT=$(git -C "$ROOT" rev-parse FETCH_HEAD)
@@ -131,6 +129,22 @@ runuser -u lambda-web -- env \
 install -o root -g root -m 0750 "$RELEASE/deploy/rollback-lambda.sh" "$ROOT/rollback-lambda.sh"
 ROLLBACK_SCRIPT_INSTALLED=1
 
+if [[ -f "/etc/systemd/system/$LEARNING_SERVICE" ]]; then
+    PREV_SERVICE_ACTIVE=0
+    PREV_TIMER_ENABLED=0
+    PREV_TIMER_ACTIVE=0
+    systemctl is-active --quiet "$LEARNING_SERVICE" && PREV_SERVICE_ACTIVE=1 || true
+    systemctl is-enabled --quiet "$LEARNING_TIMER" && PREV_TIMER_ENABLED=1 || true
+    systemctl is-active --quiet "$LEARNING_TIMER" && PREV_TIMER_ACTIVE=1 || true
+    LEARNING_BACKUP=$ROOT/.lambda-mls-previous-units-$COMMIT
+    [[ ! -e "$LEARNING_BACKUP" ]] || fail "A previous-unit backup already exists: $LEARNING_BACKUP."
+    install -d -o root -g root -m 0700 "$LEARNING_BACKUP"
+    cp -a "/etc/systemd/system/$LEARNING_SERVICE" "$LEARNING_BACKUP/$LEARNING_SERVICE"
+    cp -a "/etc/systemd/system/$LEARNING_TIMER" "$LEARNING_BACKUP/$LEARNING_TIMER"
+    systemctl disable --now "$LEARNING_TIMER" >/dev/null 2>&1 || true
+    systemctl stop "$LEARNING_SERVICE" >/dev/null 2>&1 || true
+fi
+
 UNITS_INSTALLED=1
 sed -e "s|@RELEASE@|$RELEASE|g" -e "s|@VENV@|$VENV|g" \
     "$RELEASE/deploy/systemd/lambda-mls-web.service" \
@@ -145,7 +159,7 @@ chmod 0644 "/etc/systemd/system/$WEB_SERVICE" "/etc/systemd/system/$LEARNING_SER
 
 if systemctl is-active --quiet "$OLD_SERVICE"; then OLD_ACTIVE=1; fi
 if systemctl is-enabled --quiet "$OLD_SERVICE"; then OLD_ENABLED=1; fi
-printf '%s\n%s\n%s\n' "$RELEASE" "$OLD_ACTIVE" "$OLD_ENABLED" > "$STATE.tmp"
+printf '%s\n' "$RELEASE" "$OLD_ACTIVE" "$OLD_ENABLED" "${LEARNING_BACKUP:--}" "$PREV_TIMER_ENABLED" "$PREV_TIMER_ACTIVE" "$PREV_SERVICE_ACTIVE" > "$STATE.tmp"
 chmod 0600 "$STATE.tmp"
 mv "$STATE.tmp" "$STATE"
 
