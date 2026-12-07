@@ -1,7 +1,6 @@
 """Read-only MLS screen endpoints. No Lambda calculation is exposed here."""
 from __future__ import annotations
 
-from datetime import timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
