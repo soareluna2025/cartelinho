@@ -29,6 +29,7 @@ from backend.platform.benchmarks.mls_chronological import (
     _append_state,
     _iter_day_batches,
     _metrics,
+    evaluate_season,
 )
 from backend.platform.benchmarks.mls_feature_data import (
     add_derived_features,
@@ -46,11 +47,12 @@ FEATURE_CANDIDATES = {
     "away_travel_distance": (-0.05, 0.0, 0.05),
     "rest_days_difference": (-0.05, 0.0, 0.05),
 }
-XG_CONFIG = LambdaConfig(
-    version="mls-xg-experiment",
-    window=ACTIVE_CONFIG.window,
-    prior_matches=ACTIVE_CONFIG.prior_matches,
-)
+def _xg_config(base_config: LambdaConfig) -> LambdaConfig:
+    return LambdaConfig(
+        version=f"{base_config.version}-xg",
+        window=base_config.window,
+        prior_matches=base_config.prior_matches,
+    )
 
 
 def _weighted_rate(history, team: str, venue: str, league_average: float,
@@ -65,21 +67,21 @@ def _weighted_rate(history, team: str, venue: str, league_average: float,
     return (weighted_total + prior * league_average) / (weight_total + prior), count
 
 
-def _calculate_recency_prediction(row, history, league_home, league_away, decay):
+def _calculate_recency_prediction(row, history, league_home, league_away, decay, base_config):
     home, away = _team_id(row, "home"), _team_id(row, "away")
     if not home or not away:
         return None
     home_attack, home_n = _weighted_rate(
-        history, home, "home_scored", league_home, ACTIVE_CONFIG.prior_matches, decay
+        history, home, "home_scored", league_home, base_config.prior_matches, decay
     )
     home_defence, home_d_n = _weighted_rate(
-        history, home, "home_conceded", league_away, ACTIVE_CONFIG.prior_matches, decay
+        history, home, "home_conceded", league_away, base_config.prior_matches, decay
     )
     away_attack, away_n = _weighted_rate(
-        history, away, "away_scored", league_away, ACTIVE_CONFIG.prior_matches, decay
+        history, away, "away_scored", league_away, base_config.prior_matches, decay
     )
     away_defence, away_d_n = _weighted_rate(
-        history, away, "away_conceded", league_home, ACTIVE_CONFIG.prior_matches, decay
+        history, away, "away_conceded", league_home, base_config.prior_matches, decay
     )
     if min(home_n, home_d_n, away_n, away_d_n) < 3:
         return None
@@ -184,12 +186,12 @@ def _append_xg(history, totals: list[float], batch: list[dict[str, Any]],
         totals[2] += 1
 
 
-def _xg_prediction(row, history, totals):
+def _xg_prediction(row, history, totals, xg_config):
     count = int(totals[2])
     if count < 30:
         return None
     return _calculate_from_state(
-        row, history, totals[0] / count, totals[1] / count, XG_CONFIG
+        row, history, totals[0] / count, totals[1] / count, xg_config
     )
 
 
@@ -240,15 +242,17 @@ def _metric_for(stats: dict[str, Any], phase: str) -> dict[str, Any]:
 
 
 def evaluate_feature_season(row_factory: Callable[[int], Any],
-                            test_season: int) -> dict[str, Any]:
+                            test_season: int,
+                            base_config: LambdaConfig = ACTIVE_CONFIG) -> dict[str, Any]:
     """Tune each feature on t-1 only, then test the selected value on t."""
     validation_season = test_season - 1
-    goal_history = defaultdict(lambda: deque(maxlen=ACTIVE_CONFIG.window))
+    goal_history = defaultdict(lambda: deque(maxlen=base_config.window))
     goal_totals = [0.0, 0.0, 0.0]
     xg_histories = {
-        "match_stats": defaultdict(lambda: deque(maxlen=ACTIVE_CONFIG.window)),
-        "asa": defaultdict(lambda: deque(maxlen=ACTIVE_CONFIG.window)),
+        "match_stats": defaultdict(lambda: deque(maxlen=base_config.window)),
+        "asa": defaultdict(lambda: deque(maxlen=base_config.window)),
     }
+    xg_config = _xg_config(base_config)
     xg_totals = {"match_stats": [0.0, 0.0, 0.0], "asa": [0.0, 0.0, 0.0]}
     candidate_stats = {
         feature: {parameter: _new_stats() for parameter in parameters}
@@ -284,21 +288,21 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
             for source_row in batch:
                 row = add_derived_features(source_row)
                 base = _calculate_from_state(
-                    row, goal_history, league_home, league_away, ACTIVE_CONFIG
+                    row, goal_history, league_home, league_away, base_config
                 )
                 if base is None:
                     continue
                 recency_predictions = {
                     decay: _calculate_recency_prediction(
-                        row, goal_history, league_home, league_away, decay
+                        row, goal_history, league_home, league_away, decay, base_config
                     )
                     for decay in FEATURE_CANDIDATES["recency_weighted_goals"]
                 }
                 match_stats_prediction = _xg_prediction(
-                    row, xg_histories["match_stats"], xg_totals["match_stats"]
+                    row, xg_histories["match_stats"], xg_totals["match_stats"], xg_config
                 )
                 asa_prediction = _xg_prediction(
-                    row, xg_histories["asa"], xg_totals["asa"]
+                    row, xg_histories["asa"], xg_totals["asa"], xg_config
                 )
                 for feature, parameters in FEATURE_CANDIDATES.items():
                     for parameter in parameters:
@@ -385,6 +389,11 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
         "evaluation_end": evaluation_end,
         "source_rows_in_validation_season": validation_rows,
         "source_rows_in_test_season": test_rows,
+        "base_parameters": {
+            "formula_version": base_config.version,
+            "window": base_config.window,
+            "prior_matches": base_config.prior_matches,
+        },
         "features": features,
         "opponent_strength": "already_in_active_formula",
         "small_sample_control": "active_prior_and_minimum_three_samples",
@@ -415,8 +424,20 @@ def _parameter_label(value: float) -> str:
 
 def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> dict[str, Any]:
     availability = feature_availability_report(database_feature_rows(max(seasons)))
+    base_parameter_reports = {
+        season: evaluate_season(database_feature_rows, season)
+        for season in seasons
+    }
+    base_configs = {}
+    for season, base_report in base_parameter_reports.items():
+        selected = base_report.get("selected_parameters") or {}
+        base_configs[season] = LambdaConfig(
+            version=selected.get("formula_version", ACTIVE_CONFIG.version),
+            window=int(selected.get("window", ACTIVE_CONFIG.window)),
+            prior_matches=float(selected.get("prior_matches", ACTIVE_CONFIG.prior_matches)),
+        )
     reports = [
-        evaluate_feature_season(database_feature_rows, season)
+        evaluate_feature_season(database_feature_rows, season, base_configs[season])
         for season in seasons
     ]
     feature_names = tuple(FEATURE_CANDIDATES)
@@ -451,8 +472,10 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
                     test_metrics = result["test"]
                     if not test_metrics or not test_metrics["evaluated_matches"]:
                         continue
+                    base_parameters = report["base_parameters"]
                     formula_version = (
                         f"candidate-{feature}-{_parameter_label(result['selected_parameter'])}"
+                        f"-w{base_parameters['window']}-p{_parameter_label(base_parameters['prior_matches'])}"
                     )
                     cursor.execute(
                         """
@@ -495,6 +518,7 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
         "status": "completed" if all(item["status"] == "evaluated" for item in reports) else "partial",
         "test_seasons": list(seasons),
         "feature_availability": availability,
+        "base_parameter_selection": base_parameter_reports,
         "results": reports,
         "eligibility_all_three_seasons": eligibility,
         "eligible_features": [
