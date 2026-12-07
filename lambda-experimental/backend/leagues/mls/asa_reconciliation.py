@@ -96,7 +96,24 @@ def _match_games(
         by_fixture: dict[int, tuple[int, tuple]] = {}
         for delta, row in candidates:
             fixture_id = int(row[0])
-            if fixture_id not in by_fixture or delta < by_fixture[fixture_id][0]:
+            current = by_fixture.get(fixture_id)
+            row_is_better = (
+                current is None
+                or delta < current[0]
+                or (
+                    delta == current[0]
+                    and (
+                        str(row[4] or "").upper() in {"FT", "AET", "PEN"},
+                        row[5] is not None and row[6] is not None,
+                        str(row[4] or "").upper() not in {"", "NS", "TBD"},
+                    ) > (
+                        str(current[1][4] or "").upper() in {"FT", "AET", "PEN"},
+                        current[1][5] is not None and current[1][6] is not None,
+                        str(current[1][4] or "").upper() not in {"", "NS", "TBD"},
+                    )
+                )
+            )
+            if row_is_better:
                 by_fixture[fixture_id] = (delta, row)
         ordered = sorted(by_fixture.values(), key=lambda item: item[0])
         if not ordered:
@@ -153,7 +170,14 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
     team_names = {str(row.get("team_id")): str(row.get("team_name")) for row in teams if row.get("team_id") is not None}
     xg_by_game = {str(row.get("game_id")): row for row in xgoals if row.get("game_id") is not None}
 
-    unknown_asa_teams = sorted(set(team_names.values()) - set(ASA_TO_POSTGRES_TEAM))
+    active_team_ids = {
+        str(game.get(key))
+        for game in games
+        for key in ("home_team_id", "away_team_id")
+        if game.get(key) is not None
+    }
+    active_team_names = {team_names.get(team_id, "") for team_id in active_team_ids}
+    unknown_asa_teams = sorted(name for name in active_team_names if name and name not in ASA_TO_POSTGRES_TEAM)
     connection = connect_read_only()
     try:
         with connection.cursor() as cursor:
@@ -194,8 +218,8 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
         "attribution": asa_source.SOURCE_ATTRIBUTION,
         "timezone_policy": "All ASA and PostgreSQL kickoff timestamps are normalized to UTC before comparison.",
         "team_mapping": {
-            "asa_team_count": len(team_names),
-            "mapped_team_count": sum(name in ASA_TO_POSTGRES_TEAM for name in team_names.values()),
+            "asa_team_count": len(active_team_names),
+            "mapped_team_count": sum(name in ASA_TO_POSTGRES_TEAM for name in active_team_names),
             "unknown_asa_teams": unknown_asa_teams,
             "mapping": ASA_TO_POSTGRES_TEAM,
         },
