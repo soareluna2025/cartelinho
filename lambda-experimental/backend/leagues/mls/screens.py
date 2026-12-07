@@ -1,7 +1,9 @@
 """Read-only MLS screen endpoints. No Lambda calculation is exposed here."""
 from __future__ import annotations
 
+from datetime import timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter
 from backend.core.read_only_db import connect_read_only
@@ -9,7 +11,7 @@ from backend.core.read_only_db import connect_read_only
 router = APIRouter(prefix="/api/v1", tags=["League screens"])
 LEAGUE = {"id": "mls", "name": "Major League Soccer (MLS)", "country": "USA"}
 MLS_LEAGUE_ID = 253
-MLS_SEASON = 2026
+MLS_TIMEZONE = ZoneInfo("America/New_York")
 
 
 def _database_status() -> str:
@@ -65,7 +67,16 @@ def standings(conference: str) -> dict[str, Any]:
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                WITH latest AS (
+                WITH league_rows AS (
+                    SELECT team_id, team_name, rank, updated_at, season, group_name
+                    FROM public.standings
+                    WHERE league_id = %s
+                ),
+                latest_season AS (
+                    SELECT MAX(season) AS season
+                    FROM league_rows
+                ),
+                latest AS (
                     SELECT
                         team_id,
                         team_name,
@@ -74,9 +85,8 @@ def standings(conference: str) -> dict[str, Any]:
                             PARTITION BY team_id
                             ORDER BY updated_at DESC NULLS LAST, rank ASC
                         ) AS row_number
-                    FROM public.standings
-                    WHERE league_id = %s
-                      AND season = %s
+                    FROM league_rows
+                    WHERE season = (SELECT season FROM latest_season)
                       AND group_name = %s
                 )
                 SELECT team_id, team_name, rank
@@ -84,7 +94,7 @@ def standings(conference: str) -> dict[str, Any]:
                 WHERE row_number = 1
                 ORDER BY rank ASC NULLS LAST, team_name ASC
                 """,
-                (MLS_LEAGUE_ID, MLS_SEASON, group_name),
+                (MLS_LEAGUE_ID, group_name),
             )
             rows = cursor.fetchall()
         return {
@@ -161,10 +171,13 @@ def team(team_id: str) -> dict[str, Any]:
         ) in rows:
             is_home = home_id == numeric_team_id
             team_name = (home_name if is_home else away_name) or team_name
+            local_match_date = (
+                match_date.astimezone(MLS_TIMEZONE) if match_date else None
+            )
             matches.append(
                 {
                     "fixture_id": fixture_id,
-                    "date": match_date.strftime("%d.%m.%Y") if match_date else "—",
+                    "date": local_match_date.strftime("%d.%m.%Y") if local_match_date else "—",
                     "opponent": (away_name if is_home else home_name) or "—",
                     "venue": "Acasă" if is_home else "Deplasare",
                     "home_away": "home" if is_home else "away",
