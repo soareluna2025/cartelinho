@@ -16,13 +16,6 @@ class LambdaConfig:
 
 
 ACTIVE_CONFIG = LambdaConfig()
-CANDIDATE_CONFIGS = (
-    LambdaConfig(version="mls-lambda-w10-p8-diagnostic", window=10),
-    ACTIVE_CONFIG,
-    LambdaConfig(version="mls-lambda-w30-p8-diagnostic", window=30),
-)
-
-
 def _team_id(row: dict[str, Any], side: str) -> str | None:
     value = row.get(f"{side}_team_id")
     if value is None:
