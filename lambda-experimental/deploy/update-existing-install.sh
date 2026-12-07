@@ -131,6 +131,8 @@ PASSFILE=$SECRETS/lambda-web.pgpass
 [[ "$(stat -c '%a' "$PASSFILE")" == 600 ]] || fail "lambda_web passfile must have mode 0600."
 [[ "$(stat -c '%U' "$PASSFILE")" == lambda-web ]] || fail "lambda_web passfile must be owned by lambda-web."
 
+command -v psql >/dev/null || fail "psql is required to apply additive Lambda migrations."
+
 git -C "$ROOT" fetch --no-tags origin "$BRANCH"
 COMMIT=$(git -C "$ROOT" rev-parse FETCH_HEAD)
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "Could not resolve update commit."
@@ -158,6 +160,12 @@ STAGE=
 chown -R root:lambda-web "$RELEASE"
 find "$RELEASE" -type d -exec chmod 0750 {} +
 find "$RELEASE" -type f -exec chmod 0640 {} +
+
+for migration in "$RELEASE"/deploy/sql/[0-9][0-9][0-9]-*.sql; do
+    [[ -f "$migration" ]] || continue
+    runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -f "$migration" \
+        || fail "Lambda database migration failed: $(basename "$migration")."
+done
 
 "$VENV/bin/python" -c 'import fastapi, uvicorn, psycopg2' || fail "Required packages are missing from the approved virtualenv."
 "$VENV/bin/python" -m pip check || fail "Virtualenv dependency check failed."
