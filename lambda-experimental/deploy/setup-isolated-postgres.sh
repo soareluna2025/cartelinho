@@ -63,23 +63,50 @@ MAIN_BEFORE=$(cluster_state 14 main)
 pg_isready -h 127.0.0.1 -p "$SOURCE_PORT" -d elefant >/dev/null || fail "Source database elefant on 5432 is not ready."
 runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT 1 FROM pg_roles WHERE rolname='$SOURCE_ROLE'" | grep -qx 1 || fail "Source read-only role cartelinho_reader is missing."
 
-for column in fixture_id league_id season match_date home_team_id home_team_name away_team_id away_team_name; do
+for column in fixture_id league_id season match_date home_team_id home_team_name away_team_id away_team_name venue_id venue_name venue_city; do
     exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='fixtures' AND column_name='$column')")
     [[ "$exists" == t ]] || fail "Required source column public.fixtures.$column is missing."
 done
-for column in team_id logo; do
+for column in team_id logo venue_id; do
     exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='teams' AND column_name='$column')")
     [[ "$exists" == t ]] || fail "Required source column public.teams.$column is missing."
 done
+for table_name in match_stats venues; do
+    exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='$table_name')")
+    [[ "$exists" == t ]] || fail "Required source table public.$table_name is missing."
+done
+for column in fixture_id team_id team_name expected_goals created_at goals_prevented; do
+    exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='match_stats' AND column_name='$column')")
+    [[ "$exists" == t ]] || fail "Required source column public.match_stats.$column is missing."
+done
 
-# The only source-database privilege change: column-level SELECT for the existing reader.
+# The only source-database privilege change: one column-level SELECT grant block.
 # No source rows, tables, schemas, or database settings are modified.
 runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p "$SOURCE_PORT" -d elefant <<'SQL'
 GRANT SELECT (fixture_id, league_id, season, match_date, home_team_id, home_team_name,
-              away_team_id, away_team_name)
+              away_team_id, away_team_name, venue_id, venue_name, venue_city)
 ON TABLE public.fixtures TO cartelinho_reader;
-GRANT SELECT (team_id, logo)
+GRANT SELECT (team_id, logo, venue_id)
 ON TABLE public.teams TO cartelinho_reader;
+GRANT SELECT (fixture_id, team_id, team_name, expected_goals, created_at, goals_prevented)
+ON TABLE public.match_stats TO cartelinho_reader;
+DO $grant$
+DECLARE
+    column_list TEXT;
+BEGIN
+    SELECT string_agg(format('%I', column_name), ', ' ORDER BY ordinal_position)
+    INTO column_list
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'venues';
+    IF column_list IS NULL THEN
+        RAISE EXCEPTION 'public.venues has no columns to grant';
+    END IF;
+    EXECUTE format(
+        'GRANT SELECT (%s) ON TABLE public.venues TO cartelinho_reader',
+        column_list
+    );
+END
+$grant$;
 SQL
 
 install -d -o root -g root -m 0700 "$BACKUPS"

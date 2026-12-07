@@ -31,11 +31,14 @@ def test_isolated_postgres_setup_never_reconfigures_main_cluster():
 def test_elefant_change_is_one_column_level_select_grant_block_only():
     script = (DEPLOY / "setup-isolated-postgres.sh").read_text()
     block = script.split("runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p \"$SOURCE_PORT\" -d elefant <<'SQL'", 1)[1].split("\nSQL", 1)[0]
-    assert block.count("GRANT SELECT") == 2
+    assert block.count("GRANT SELECT") == 4
     assert "INSERT INTO public." not in block
     assert "UPDATE public." not in block
     assert "DELETE FROM public." not in block
     assert "cartelinho_reader" in block
+    assert "public.match_stats" in block
+    assert "public.venues" in block
+    assert "venue_id" in block
 
 
 def test_isolated_postgres_setup_creates_separate_roles_and_database():
