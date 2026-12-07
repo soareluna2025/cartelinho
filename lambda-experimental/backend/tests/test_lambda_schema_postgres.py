@@ -124,6 +124,23 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
                   AND source_id='900001' AND season=2026
             """)
             assert cur.fetchone()[0] == 1
+            benchmark_insert = """
+                INSERT INTO usa_mls.test_results
+                    (season, formula_version, training_cutoff, evaluation_start,
+                     evaluation_end, evaluated_matches, model_poisson_deviance,
+                     baseline_poisson_deviance, improvement_pct, report)
+                VALUES (2026, 'integration-test', '2025-12-31', '2026-01-01',
+                        '2026-01-02', 1, 0.5, 0.6, 16.6667, %s::jsonb)
+                ON CONFLICT (season, formula_version, training_cutoff)
+                DO UPDATE SET report = EXCLUDED.report
+            """
+            cur.execute(benchmark_insert, ('{"run":1}',))
+            cur.execute(benchmark_insert, ('{"run":2}',))
+            cur.execute("""
+                SELECT count(*) FROM usa_mls.test_results
+                WHERE season=2026 AND formula_version='integration-test'
+            """)
+            assert cur.fetchone()[0] == 1
         writer.commit()
     finally:
         writer.close()
