@@ -30,7 +30,7 @@ def test_isolated_postgres_setup_never_reconfigures_main_cluster():
 
 def test_elefant_change_is_one_column_level_select_grant_block_only():
     script = (DEPLOY / "setup-isolated-postgres.sh").read_text()
-    block = script.split("sudo -u postgres psql -X -v ON_ERROR_STOP=1 -p \"$SOURCE_PORT\" -d elefant <<'SQL'", 1)[1].split("\nSQL", 1)[0]
+    block = script.split("runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p \"$SOURCE_PORT\" -d elefant <<'SQL'", 1)[1].split("\nSQL", 1)[0]
     assert block.count("GRANT SELECT") == 2
     assert "INSERT INTO public." not in block
     assert "UPDATE public." not in block
