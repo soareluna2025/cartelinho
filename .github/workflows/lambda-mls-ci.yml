@@ -63,5 +63,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lambda-iphone-screenshots
-          path: artifacts/*.png
+          path: lambda-experimental/artifacts/*.png
           if-no-files-found: warn

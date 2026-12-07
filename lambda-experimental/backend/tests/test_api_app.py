@@ -140,7 +140,10 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert 'id="splash"' in html
     assert 'class="mark">Λ</span>' in html
     assert "Major League Soccer" in html
-    assert "Lambda total MLS" in html
+    assert "Lambda total MLS" not in html
+    assert 'id="usaCard"' in html
+    assert 'id="usaPanel"' in html
+    assert 'id="openWest"' in html and 'id="openEast"' in html
     assert "team_logo" in html
     assert "Următoarele 3 meciuri" in html
     assert "Ultimele 5 meciuri" in html

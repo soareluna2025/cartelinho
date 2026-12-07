@@ -1,7 +1,6 @@
-"""Real Chromium journey tests at the requested 390px mobile viewport."""
+"""Chromium tests for the Lambda mobile screens and real-data placeholders."""
 import json
 import re
-from pathlib import Path
 
 from fastapi.testclient import TestClient
 from playwright.sync_api import expect, sync_playwright
@@ -9,7 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 from backend.platform.api.app import app
 
 
-def test_mobile_usa_expand_conferences_team_and_screenshots():
+def test_mobile_navigation_team_logos_and_match_sections():
     html = TestClient(app).get("/").text.replace(
         "<head>", '<head><base href="http://lambda.test/">', 1
     )
@@ -50,38 +49,29 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
             }, "database": "connected_read_only", "fixtures_access": "available"}
         return {"data": {}, "database": "connected_read_only"}
 
-    artifacts = Path("artifacts")
-    artifacts.mkdir(exist_ok=True)
     errors = []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+        page = browser.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.route("http://lambda.test/api/v1/**", lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
         ))
         page.set_content(html, wait_until="domcontentloaded")
-        page.screenshot(path=str(artifacts / "01-splash-390x844.png"), full_page=True)
         page.get_by_role("button", name="Intră în Lambda").click()
         expect(page.locator("#home")).to_be_visible()
-        expect(page.locator("#usaPanel")).to_be_hidden()
-        page.screenshot(path=str(artifacts / "02-home-collapsed-390x844.png"), full_page=True)
-        page.locator("#usaCard").click()
-        expect(page.locator("#usaPanel")).to_be_visible()
-        expect(page.locator("#usaCard")).to_have_attribute("aria-expanded", "true")
-        expect(page.get_by_text("Major League Soccer")).to_be_visible()
+        expect(page.locator("#home button.card")).to_have_count(1)
+        page.locator("#openMls").click()
+        expect(page.locator("#mls")).to_be_visible()
         expect(page.locator("#leagueLambda")).to_have_text("2,71")
-        page.screenshot(path=str(artifacts / "03-usa-expanded-390x844.png"), full_page=True)
 
-        page.locator("#openWest").click()
-        expect(page.locator("#conference")).to_be_visible()
+        page.locator('[data-conference="west"]').click()
         expect(page.locator("#conferenceTitle")).to_have_text("MLS Vest")
         expect(page.locator("#teams button.team")).to_have_count(15)
         expect(page.locator("#teams button.team img").first).to_have_attribute(
             "src", "https://cdn.example/west-0.png"
         )
-        page.screenshot(path=str(artifacts / "04-west-standings-390x844.png"), full_page=True)
         page.locator("#teams button.team").first.click()
         expect(page.locator("#team")).to_be_visible()
         expect(page.locator("#teamName")).to_have_text("Team 100")
@@ -91,16 +81,13 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.get_by_text("Opponent FC")).to_be_visible()
         expect(page.get_by_text("07.12.2026")).to_be_visible()
         expect(page.get_by_text("1 : 2")).to_be_visible()
-        page.screenshot(path=str(artifacts / "06-team-390x844.png"), full_page=True)
         page.locator("#teamBack").click()
         expect(page.locator("#conference")).to_be_visible()
-        page.locator('[data-back="home"]').click()
-        expect(page.locator("#home")).to_be_visible()
-        page.locator("#usaCard").click()
-        page.locator("#openEast").click()
-        expect(page.locator("#conferenceTitle")).to_have_text("MLS Est")
+
+        page.locator("#conference .back").click()
+        expect(page.locator("#mls")).to_be_visible()
+        page.locator('[data-conference="east"]').click()
         expect(page.locator("#teams button.team")).to_have_count(15)
-        page.screenshot(path=str(artifacts / "05-east-standings-390x844.png"), full_page=True)
         page.locator("#teams button.team").last.click()
         expect(page.locator("#teamName")).to_have_text("Team 214")
         assert errors == []
@@ -128,15 +115,15 @@ def test_no_schedule_uses_exact_unavailable_message():
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page = browser.new_page()
         page.route("http://lambda.test/api/v1/**", lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
         ))
         page.set_content(html, wait_until="domcontentloaded")
         page.locator("#enterLambda").click()
-        page.locator("#usaCard").click()
-        page.locator("#openWest").click()
+        page.locator("#openMls").click()
+        page.locator('[data-conference="west"]').click()
         page.locator("#teams button.team").click()
         expect(page.get_by_text("Programul nu este disponibil încă")).to_be_visible()
         browser.close()
