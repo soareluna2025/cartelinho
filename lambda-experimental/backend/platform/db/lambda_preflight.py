@@ -78,7 +78,8 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
             report["web_permissions"] = {
                 table: dict(zip(operations, permissions[index:index + 4]))
                 for table, index in (
-                    ("matches", 0), ("match_stats_xg", 4), ("venues", 8)
+                    ("matches", 0), ("match_stats_xg", 4), ("venues", 8),
+                    ("season_calendar", 12)
                 )
             }
 

@@ -16,8 +16,7 @@ def _connection(counts, journal, permissions):
 def test_lambda_preflight_requires_complete_sync_and_select_only_web_role():
     permissions = (
         True, False, False, False,
-        True, False, False, False,
-        True, False, False, False,
+        True, True, False, False,
         True, False, False, False,
         True, False, False, False,
     )
@@ -52,7 +51,7 @@ def test_lambda_preflight_rejects_mismatched_sync_counts():
         True, False, False, False,
     )
     connection = _connection(
-        (120, 25, 30, 30, 10, 8, 6, 6, 5, 25),
+        (120, 25, 30, 30, 10, 8, 6, 6, 5, 2, 25),
         ("completed", "121", "120"),
         permissions,
     )
@@ -69,7 +68,7 @@ def test_lambda_preflight_rejects_web_write_permissions_on_any_source_table():
         True, False, False, False,
     )
     connection = _connection(
-        (120, 25, 30, 30, 10, 8, 6, 6, 5, 25),
+        (120, 25, 30, 30, 10, 8, 6, 6, 5, 2, 25),
         ("completed", "120", "120"),
         permissions,
     )
