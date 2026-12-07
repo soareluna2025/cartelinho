@@ -23,7 +23,6 @@ from backend.leagues.mls.engine import (
     _valid_match,
 )
 from backend.platform.db.lambda_database import (
-    connect_lambda_read_only,
     connect_lambda_writer,
 )
 
@@ -301,9 +300,10 @@ def evaluate_season(row_factory: Callable[[int], Iterable[dict[str, Any]]],
 
 
 def _database_rows(max_season: int):
-    connection = connect_lambda_read_only()
+    connection = connect_lambda_writer()
     try:
         with connection.cursor(name=f"lambda_benchmark_{max_season}") as cursor:
+            cursor.execute("SET TRANSACTION READ ONLY")
             cursor.itersize = 2000
             cursor.execute(
                 """
