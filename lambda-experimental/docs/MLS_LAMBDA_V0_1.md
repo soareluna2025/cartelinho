@@ -1,63 +1,65 @@
-# MLS Lambda v0.1 — calculation contract
+# MLS Lambda — contract de calcul
 
-**State:** experimental baseline; not a promoted or final formula.  
-**Competition scope:** MLS only.  
-**Input:** completed `FT` matches from `fixtures_history`, seasons 2018–2026.  
-**Excluded:** xG, other competitions, AlohaScan prediction outputs, upcoming fixtures.
+**Formula activă:** `mls-lambda-w20-p8-v1`  
+**Fereastră:** 20 meciuri relevante pe rol de teren. **Prior:** 8.  
+**Promovare automată:** dezactivată. Formula activă rămâne W20/P8 până la o decizie manuală.
 
-## Match-time calculation
+## Date și identitate
 
-For a historical MLS match at time (t), the engine first builds the league baselines from earlier matches only:
+- Sursa istorică: `public.fixtures_history`, exclusiv `league_id = 253` și `status_short = 'FT'`.
+- Identitatea echipelor este exclusiv `home_team_id` / `away_team_id`; numele sunt doar pentru afișare.
+- Se folosesc golurile regulamentare stocate în `home_goals` și `away_goals`.
+- Nicio competiție externă, sursă oficială MLS sau apel direct API-Football nu este utilizat.
+- Istoricul este citit numai cu `cartelinho_reader`, în tranzacții PostgreSQL read-only.
 
-- `mu_home(t)`: average home goals in MLS matches before (t).
-- `mu_away(t)`: average away goals in MLS matches before (t).
+## Netezire și Lambda
 
-The first 30 historical matches are warm-up only. No guessed baseline is inserted.
+Pentru fiecare echipă și rol de teren, rata netezită este:
 
-For each team, the engine keeps the most recent (W) matches in the relevant venue role. The default candidate has (W=20). Each rate is smoothed toward the relevant league baseline using a prior weight (k=8):
+`R = (G + 8 * mu) / (n + 8)`
 
-[
-R = \frac{G + k\mu}{n+k}
-]
+unde `G` este suma golurilor din ultimele maximum 20 de meciuri relevante, `n` este numărul acelor meciuri, iar `mu` este media MLS corespunzătoare rolului de teren calculată din meciurile anterioare.
 
-where (G) is the goals total in that team's retained sample and (n) is the sample size.
+Lambda echipă:
 
-The values are:
+`Lambda_team = (R_home_scored + R_away_scored) / 2`
 
-[
-Attack_{home} = \frac{HomeGoalsForRate}{\mu_{home}}
-]
+Pentru un meci, se păstrează formula existentă bazată pe atacul echipei și golurile primite de adversar în rolul de teren corespunzător:
 
-[
-Defence_{away} = \frac{AwayGoalsConcededRate}{\mu_{home}}
-]
+`lambda_home = mu_home * (R_home_scored / mu_home) * (R_away_conceded / mu_home)`
 
-[
-\lambda_{home} = \mu_{home} \times Attack_{home} \times Defence_{away}
-]
+`lambda_away = mu_away * (R_away_scored / mu_away) * (R_home_conceded / mu_away)`
 
-[
-\lambda_{away} = \mu_{away} \times Attack_{away} \times Defence_{home}
-]
+`lambda_total = lambda_home + lambda_away`
 
-[
-\lambda_{total} = \lambda_{home} + \lambda_{away}
-]
+Primele 30 de meciuri MLS sunt perioada de încălzire pentru media ligii. Fiecare componentă relevantă trebuie să aibă minimum 3 observații. Dacă istoricul nu este suficient, interfața afișează `—`, nu o valoare estimată artificial.
 
-The engine emits a value only when each of the four team/venue samples contains at least three earlier matches. All matches on the same calendar date are calculated against the same prior-day history because reliable kickoff ordering is not guaranteed. Scores from that date are added only after the entire date batch is calculated. Therefore neither the match's own score, another same-day result, nor any future result can influence its Lambda.
+## Cronologie fără scurgeri de date
 
-## Daily learning experiment
+- Fiecare meci istoric este calculat numai cu meciuri din zile calendaristice UTC strict anterioare.
+- Meciurile din aceeași zi folosesc aceeași stare istorică. Scorurile zilei intră în istoric numai după calcularea întregului grup.
+- Pentru un meci programat se folosesc numai meciurile FT dinaintea zilei UTC a acelui meci.
+- Lambda retroactivă pentru meciurile jucate este păstrată separat de snapshot-urile pre-meci.
 
-Three fixed rolling windows are compared: 10, 20 and 30 matches; the prior weight remains 8 in this first experiment.
+## Evaluare
 
-The latest 20% of unique MLS calendar dates is reserved as a chronological holdout. For each candidate, historical Lambda values are calculated using only earlier dates, then the candidate's MAE and signed bias are measured on the holdout. At least 10 evaluated holdout matches are required before a candidate can be selected.
+Metrică: Poisson deviance medie pe ambele echipe ale fiecărui meci:
 
-The lowest-holdout-MAE candidate is automatically selected for that calculation run and for the next daily recalculation. The choice is recalculated from the full MLS history every day; it is not a permanent formula release or a claim of independent validation. No betting or upcoming-match output is generated.
+`D(y, mu) = 2 * (y * ln(y / mu) - (y - mu))`
 
-## Important limitations
+Pentru `y = 0`, termenul `y * ln(y / mu)` este zero. Valoarea mai mică este mai bună. Rezultatul motorului este comparat cu reperul simplu al mediei golurilor gazdelor și oaspeților MLS, calculat la momentul fiecărui meci. Raportul include ambele valori și diferența procentuală.
 
-- The baseline is intentionally simple and is only the first measurable implementation.
-- No xG, player, injury, lineup, weather or tactical feature is used yet.
-- Exact team-name identity is used; aliases and relocations need a reviewed canonical mapping before they can be merged.
-- The diagnostic MAE is computed over the chronological history used for candidate comparison; it must not be presented as out-of-sample performance.
-- This engine produces historical Lambda calculations only. It does not expose upcoming-match forecasts, tips, odds or selections.
+Evaluarea cronologică pe istoricul disponibil este diagnostic intern, nu validare independentă. Nicio candidată nu schimbă formula activă automat.
+
+## Meciuri programate și snapshot-uri
+
+- Programul provine exclusiv din `public.fixtures`, pentru cel mai nou sezon MLS disponibil în `standings`.
+- Se afișează următoarele 3 meciuri cu `match_date > NOW()`, ora convertită în `Europe/Berlin`.
+- Un snapshot este creat înainte de start în directorul Lambda `data/mls-usa/lambda/scheduled/<fixture_id>.json`.
+- Crearea este exclusivă: un fișier existent nu este suprascris. După start, snapshot-ul nu se recalculează și nu se modifică.
+- Calculele retroactive rămân în `data/mls-usa/lambda/historical/`, separat de snapshot-urile programate.
+- Dacă programul nu poate fi citit sau nu există meciuri, UI afișează exact: **Programul nu este disponibil încă**.
+
+## Limitări și interdicții
+
+Nu se afișează ponturi, cote, predicții de rezultat sau recomandări. Nu se inventează date. Nu se execută scrieri sau DDL în baza `elefant`; singurele scrieri sunt fișierele de date din proiectul Lambda.

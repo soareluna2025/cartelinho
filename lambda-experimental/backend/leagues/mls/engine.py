@@ -1,307 +1,248 @@
-"""Competition-isolated, chronological Lambda engine for MLS.
-
-Lambda v0.1 is an explicitly experimental goal-intensity function. It uses
-only prior MLS scores, never xG or another competition. It emits Lambda values
-for historical matches only; it does not create upcoming-match predictions.
-"""
+"""Chronological MLS Lambda engine using team IDs and a fixed active formula."""
 from __future__ import annotations
 
 from collections import defaultdict, deque
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from math import log
 from typing import Any, Iterable
 
 
 @dataclass(frozen=True)
 class LambdaConfig:
-    version: str = "mls-lambda-0.1.0"
+    version: str = "mls-lambda-w20-p8-v1"
     window: int = 20
     prior_matches: float = 8.0
 
 
+ACTIVE_CONFIG = LambdaConfig()
 CANDIDATE_CONFIGS = (
-    LambdaConfig(window=10, prior_matches=8.0, version="mls-lambda-w10-p8"),
-    LambdaConfig(window=20, prior_matches=8.0, version="mls-lambda-w20-p8"),
-    LambdaConfig(window=30, prior_matches=8.0, version="mls-lambda-w30-p8"),
+    LambdaConfig(version="mls-lambda-w10-p8-diagnostic", window=10),
+    ACTIVE_CONFIG,
+    LambdaConfig(version="mls-lambda-w30-p8-diagnostic", window=30),
 )
+
+
+def _team_id(row: dict[str, Any], side: str) -> str | None:
+    value = row.get(f"{side}_team_id")
+    if value is None:
+        value = row.get(f"{side}_team")
+    return str(value) if value is not None and str(value).strip() else None
+
+
+def _day(row: dict[str, Any]) -> str:
+    value = row.get("match_day") or row.get("match_date")
+    return str(value)[:10] if value else ""
 
 
 def _valid_match(row: dict[str, Any]) -> bool:
     try:
+        home, away = _team_id(row, "home"), _team_id(row, "away")
         hg, ag = row["home_goals"], row["away_goals"]
-        return (
-            bool(row.get("home_team")) and bool(row.get("away_team"))
-            and row["home_team"] != row["away_team"]
-            and isinstance(hg, int) and not isinstance(hg, bool) and hg >= 0
-            and isinstance(ag, int) and not isinstance(ag, bool) and ag >= 0
-            and bool(row.get("match_date"))
-        )
+        return bool(home and away and home != away and _day(row)
+                    and isinstance(hg, int) and not isinstance(hg, bool) and hg >= 0
+                    and isinstance(ag, int) and not isinstance(ag, bool) and ag >= 0)
     except (KeyError, TypeError):
         return False
-
-
-def _team_rates(history: dict[tuple[str, str], deque], team: str, venue: str,
-                league_average: float, prior: float) -> tuple[float, int]:
-    rows = history[(team, venue)]
-    n = len(rows)
-    if n == 0:
-        return league_average, 0
-    goals = sum(rows)
-    return (goals + prior * league_average) / (n + prior), n
 
 
 def _mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
-def calculate_match_lambda(
-    row: dict[str, Any],
-    history: dict[tuple[str, str], deque],
-    league_home_avg: float,
-    league_away_avg: float,
-    config: LambdaConfig,
-) -> dict[str, Any]:
-    """Calculate a match's Lambda using only records already in history."""
-    home, away = str(row["home_team"]), str(row["away_team"])
-    home_attack, home_n = _team_rates(
-        history, home, "home_scored", league_home_avg, config.prior_matches
-    )
-    home_defence, home_d_n = _team_rates(
-        history, home, "home_conceded", league_away_avg, config.prior_matches
-    )
-    away_attack, away_n = _team_rates(
-        history, away, "away_scored", league_away_avg, config.prior_matches
-    )
-    away_defence, away_d_n = _team_rates(
-        history, away, "away_conceded", league_home_avg, config.prior_matches
-    )
-    lambda_home = league_home_avg * (home_attack / max(league_home_avg, 1e-9)) * (
-        away_defence / max(league_home_avg, 1e-9)
-    )
-    lambda_away = league_away_avg * (away_attack / max(league_away_avg, 1e-9)) * (
-        home_defence / max(league_away_avg, 1e-9)
-    )
-    rounded_home = round(lambda_home, 4)
-    rounded_away = round(lambda_away, 4)
+def _rate(history: dict[tuple[str, str], deque], team: str, venue: str,
+          league_average: float, prior: float) -> tuple[float, int]:
+    values = history[(team, venue)]
+    n = len(values)
+    if n == 0:
+        return league_average, 0
+    return (sum(values) + prior * league_average) / (n + prior), n
+
+
+def _poisson_deviance(actual: int, expected: float) -> float:
+    mu = max(float(expected), 1e-9)
+    if actual == 0:
+        return 2.0 * mu
+    return 2.0 * (actual * log(actual / mu) - (actual - mu))
+
+
+def _calculate_from_state(row: dict[str, Any],
+                          history: dict[tuple[str, str], deque],
+                          league_home_avg: float, league_away_avg: float,
+                          config: LambdaConfig) -> dict[str, Any] | None:
+    home, away = _team_id(row, "home"), _team_id(row, "away")
+    if not home or not away:
+        return None
+    home_attack, home_n = _rate(history, home, "home_scored", league_home_avg, config.prior_matches)
+    home_defence, home_d_n = _rate(history, home, "home_conceded", league_away_avg, config.prior_matches)
+    away_attack, away_n = _rate(history, away, "away_scored", league_away_avg, config.prior_matches)
+    away_defence, away_d_n = _rate(history, away, "away_conceded", league_home_avg, config.prior_matches)
+    samples = (home_n, home_d_n, away_n, away_d_n)
+    if min(samples) < 3:
+        return None
+    lambda_home = league_home_avg * (home_attack / max(league_home_avg, 1e-9)) * (away_defence / max(league_home_avg, 1e-9))
+    lambda_away = league_away_avg * (away_attack / max(league_away_avg, 1e-9)) * (home_defence / max(league_away_avg, 1e-9))
+    home_away_rate, home_away_n = _rate(history, home, "away_scored", league_away_avg, config.prior_matches)
+    away_home_rate, away_home_n = _rate(history, away, "home_scored", league_home_avg, config.prior_matches)
+    team_home = round((home_attack + home_away_rate) / 2, 4) if min(home_n, home_away_n) >= 3 else None
+    team_away = round((away_attack + away_home_rate) / 2, 4) if min(away_n, away_home_n) >= 3 else None
+    lh, la = round(lambda_home, 4), round(lambda_away, 4)
     return {
-        "fixture_id": row.get("fixture_id"),
-        "match_date": row.get("match_date"),
-        "home_team": home,
-        "away_team": away,
-        "score": {"home": row["home_goals"], "away": row["away_goals"]},
-        "lambda_home": rounded_home,
-        "lambda_away": rounded_away,
-        "lambda_total": round(rounded_home + rounded_away, 4),
-        "sample": {
-            "home_attack_matches": home_n,
-            "home_defence_matches": home_d_n,
-            "away_attack_matches": away_n,
-            "away_defence_matches": away_d_n,
-        },
+        "fixture_id": str(row.get("fixture_id")) if row.get("fixture_id") is not None else None,
+        "match_date": str(row.get("match_date") or ""),
+        "match_day": _day(row),
+        "home_team_id": home,
+        "away_team_id": away,
+        "lambda_home": lh,
+        "lambda_away": la,
+        "lambda_total": round(lh + la, 4),
+        "lambda_home_team": team_home,
+        "lambda_away_team": team_away,
+        "sample": {"home_attack": home_n, "home_defence": home_d_n,
+                   "away_attack": away_n, "away_defence": away_d_n},
+        "baseline_home": round(league_home_avg, 6),
+        "baseline_away": round(league_away_avg, 6),
         "formula_version": config.version,
-        "calculation_basis": "prior_mls_matches_only",
+        "calculation_basis": "fixtures_history_FT_before_match_day",
     }
 
 
-def run_chronological_engine(
-    rows: Iterable[dict[str, Any]], config: LambdaConfig
-) -> dict[str, Any]:
-    """Run a leakage-safe chronological calculation over completed MLS matches.
+def _append_batch(history: dict[tuple[str, str], deque], batch: list[dict[str, Any]],
+                  totals: list[float]) -> None:
+    for row in batch:
+        home, away = _team_id(row, "home"), _team_id(row, "away")
+        hg, ag = float(row["home_goals"]), float(row["away_goals"])
+        history[(home, "home_scored")].append(hg)
+        history[(home, "home_conceded")].append(ag)
+        history[(away, "away_scored")].append(ag)
+        history[(away, "away_conceded")].append(hg)
+        totals[0] += hg
+        totals[1] += ag
+        totals[2] += 1
 
-    Matches sharing a calendar date are evaluated against the same prior-day
-    history. Their scores enter team and league histories only after the whole
-    date batch is calculated, because kickoff ordering is not guaranteed by
-    the historical source.
-    """
-    matches = [dict(row) for row in rows if _valid_match(dict(row))]
-    matches.sort(key=lambda r: (str(r["match_date"]), str(r.get("fixture_id", ""))))
-    if len(matches) < 2:
-        return {
-            "engine_id": "mls-usa", "formula_version": config.version,
-            "status": "insufficient_data", "matches_loaded": len(matches),
-            "lambda_rows": [], "metrics": None,
-        }
 
-    history: dict[tuple[str, str], deque] = defaultdict(
-        lambda: deque(maxlen=config.window)
-    )
-    calculated: list[dict[str, Any]] = []
-    abs_errors: list[float] = []
-    signed_errors: list[float] = []
-    warmup_excluded = 0
-    prior_home_goals = 0.0
-    prior_away_goals = 0.0
-    prior_match_count = 0
-    latest_league_home_avg: float | None = None
-    latest_league_away_avg: float | None = None
-
-    date_batches: list[list[dict[str, Any]]] = []
-    for row in matches:
-        match_day = str(row["match_date"])[:10]
-        if not date_batches or str(date_batches[-1][0]["match_date"])[:10] != match_day:
-            date_batches.append([row])
+def _group_by_day(rows: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    batches: list[list[dict[str, Any]]] = []
+    for row in rows:
+        day = _day(row)
+        if not batches or _day(batches[-1][0]) != day:
+            batches.append([row])
         else:
-            date_batches[-1].append(row)
+            batches[-1].append(row)
+    return batches
 
-    for batch in date_batches:
-        # All matches on a calendar date use data available before that date.
-        if prior_match_count >= 30:
-            league_home_avg = prior_home_goals / prior_match_count
-            league_away_avg = prior_away_goals / prior_match_count
-            latest_league_home_avg = league_home_avg
-            latest_league_away_avg = league_away_avg
+
+def run_chronological_engine(rows: Iterable[dict[str, Any]],
+                             config: LambdaConfig = ACTIVE_CONFIG) -> dict[str, Any]:
+    """Calculate historical match Lambda without same-day or future leakage."""
+    matches = [dict(row) for row in rows if _valid_match(dict(row))]
+    matches.sort(key=lambda r: (_day(r), str(r.get("fixture_id", ""))))
+    if len(matches) < 2:
+        return {"engine_id": "mls-usa", "formula_version": config.version,
+                "status": "insufficient_data", "matches_loaded": len(matches),
+                "lambda_rows": [], "metrics": None, "league_baseline": None}
+    history: dict[tuple[str, str], deque] = defaultdict(lambda: deque(maxlen=config.window))
+    totals = [0.0, 0.0, 0.0]
+    calculated: list[dict[str, Any]] = []
+    warmup_excluded = 0
+    for batch in _group_by_day(matches):
+        count = int(totals[2])
+        if count >= 30:
+            mu_home, mu_away = totals[0] / count, totals[1] / count
             for row in batch:
-                result = calculate_match_lambda(
-                    row, history, league_home_avg, league_away_avg, config
-                )
-                if min(result["sample"].values()) >= 3:
-                    calculated.append(result)
-                    abs_errors.extend((
-                        abs(result["lambda_home"] - row["home_goals"]),
-                        abs(result["lambda_away"] - row["away_goals"]),
-                    ))
-                    signed_errors.extend((
-                        result["lambda_home"] - row["home_goals"],
-                        result["lambda_away"] - row["away_goals"],
-                    ))
-                else:
+                result = _calculate_from_state(row, history, mu_home, mu_away, config)
+                if result is None:
                     warmup_excluded += 1
+                    continue
+                result["score"] = {"home": row["home_goals"], "away": row["away_goals"]}
+                calculated.append(result)
         else:
             warmup_excluded += len(batch)
+        _append_batch(history, batch, totals)
 
-        # Only after calculating the full date batch may its scores update history.
-        for row in batch:
-            home, away = str(row["home_team"]), str(row["away_team"])
-            history[(home, "home_scored")].append(float(row["home_goals"]))
-            history[(home, "home_conceded")].append(float(row["away_goals"]))
-            history[(away, "away_scored")].append(float(row["away_goals"]))
-            history[(away, "away_conceded")].append(float(row["home_goals"]))
-            prior_home_goals += float(row["home_goals"])
-            prior_away_goals += float(row["away_goals"])
-            prior_match_count += 1
-
-    metrics = None
-    if abs_errors:
-        metrics = {
-            "evaluated_sides": len(abs_errors),
-            "mae_goals": round(_mean(abs_errors), 5),
-            "mean_bias_goals": round(_mean(signed_errors), 5),
-            "evaluation": "chronological_in_sample_diagnostic_not_release_validation",
-        }
-    latest = calculated[-1] if calculated else None
+    deviance_model: list[float] = []
+    deviance_baseline: list[float] = []
+    for item in calculated:
+        score = item["score"]
+        deviance_model.append(
+            _poisson_deviance(score["home"], item["lambda_home"]) +
+            _poisson_deviance(score["away"], item["lambda_away"])
+        )
+        deviance_baseline.append(
+            _poisson_deviance(score["home"], item["baseline_home"]) +
+            _poisson_deviance(score["away"], item["baseline_away"])
+        )
+    model = _mean(deviance_model) if deviance_model else None
+    baseline = _mean(deviance_baseline) if deviance_baseline else None
+    improvement = ((baseline - model) / baseline * 100.0
+                   if model is not None and baseline and baseline > 0 else None)
+    latest_baseline = None
+    if totals[2] >= 1:
+        latest_baseline = {"home_goals_per_match": round(totals[0] / totals[2], 5),
+                           "away_goals_per_match": round(totals[1] / totals[2], 5)}
     return {
-        "engine_id": "mls-usa",
-        "formula_version": config.version,
+        "engine_id": "mls-usa", "formula_version": config.version,
         "status": "calculated" if calculated else "insufficient_history",
-        "matches_loaded": len(matches),
-        "matches_calculated": len(calculated),
-        "warmup_excluded": warmup_excluded,
-        "window": config.window,
-        "prior_matches": config.prior_matches,
-        "league_baseline": (
-            {
-                "home_goals_per_match": round(latest_league_home_avg, 5),
-                "away_goals_per_match": round(latest_league_away_avg, 5),
-            }
-            if latest_league_home_avg is not None and latest_league_away_avg is not None
-            else None
-        ),
-        "latest_historical_lambda": latest,
+        "matches_loaded": len(matches), "matches_calculated": len(calculated),
+        "warmup_excluded": warmup_excluded, "window": config.window,
+        "prior_matches": config.prior_matches, "league_baseline": latest_baseline,
+        "latest_historical_lambda": calculated[-1] if calculated else None,
         "lambda_rows": calculated,
-        "metrics": metrics,
-    }
-
-def select_candidate(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    """Select the strongest window on a chronological 20% holdout.
-
-    Each match Lambda is calculated only from earlier calendar dates. The
-    latest holdout is used to compare candidate errors, and at least ten
-    evaluated holdout matches are required before selecting a candidate.
-    """
-    source = [dict(row) for row in rows if _valid_match(dict(row))]
-    source.sort(key=lambda r: (str(r["match_date"]), str(r.get("fixture_id", ""))))
-    unique_days = sorted({str(row["match_date"])[:10] for row in source})
-    split_index = max(1, int(len(unique_days) * 0.8)) if unique_days else 0
-    validation_start = unique_days[split_index] if split_index < len(unique_days) else None
-
-    results = [run_chronological_engine(source, cfg) for cfg in CANDIDATE_CONFIGS]
-    candidate_results: list[dict[str, Any]] = []
-    eligible: list[dict[str, Any]] = []
-    for result in results:
-        validation_rows = [
-            row for row in result.get("lambda_rows", [])
-            if validation_start is not None
-            and str(row.get("match_date", ""))[:10] >= validation_start
-        ]
-        errors: list[float] = []
-        signed: list[float] = []
-        for row in validation_rows:
-            errors.extend((
-                abs(float(row["lambda_home"]) - float(row["score"]["home"])),
-                abs(float(row["lambda_away"]) - float(row["score"]["away"])),
-            ))
-            signed.extend((
-                float(row["lambda_home"]) - float(row["score"]["home"]),
-                float(row["lambda_away"]) - float(row["score"]["away"]),
-            ))
-        metrics = None
-        if len(validation_rows) >= 10:
-            metrics = {
-                "validation_matches": len(validation_rows),
-                "evaluated_sides": len(errors),
-                "mae_goals": round(_mean(errors), 5),
-                "mean_bias_goals": round(_mean(signed), 5),
-                "evaluation": "chronological_last_20_percent_holdout",
-            }
-        candidate = {
-            "formula_version": result["formula_version"],
-            "window": result.get("window"),
-            "prior_matches": result.get("prior_matches"),
-            "matches_loaded": result.get("matches_loaded"),
-            "matches_calculated": result.get("matches_calculated"),
-            "validation_matches": len(validation_rows),
-            "metrics": metrics,
-        }
-        candidate_results.append(candidate)
-        if metrics is not None:
-            eligible.append(candidate)
-
-    eligible.sort(key=lambda item: item["metrics"]["mae_goals"])
-    best = eligible[0] if eligible else None
-    return {
-        "engine_id": "mls-usa",
-        "learning_status": (
-            "chronological_holdout_selection_complete"
-            if best else "insufficient_validation_history"
-        ),
-        "promotion_status": (
-            "auto_selected_for_active_calculation"
-            if best else "no_candidate_selected_insufficient_validation"
-        ),
-        "selection_rule": "lowest_MAE_on_latest_20_percent_of_calendar_dates_minimum_10_matches",
-        "validation_start_date": validation_start,
-        "candidate_results": candidate_results,
-        "best_candidate": (
-            {
-                "formula_version": best["formula_version"],
-                "window": best["window"],
-                "prior_matches": best["prior_matches"],
-                "validation_matches": best["validation_matches"],
-                "metrics": best["metrics"],
-            } if best else None
-        ),
-        "note": (
-            "Candidate selection uses the latest chronological holdout. "
-            "This is internal historical validation, not an external "
-            "independent release test or a forecast."
-        ),
+        "metrics": {
+            "evaluated_matches": len(calculated),
+            "poisson_deviance_per_match": round(model, 6) if model is not None else None,
+            "league_mean_baseline_deviance_per_match": round(baseline, 6) if baseline is not None else None,
+            "improvement_vs_league_mean_pct": round(improvement, 3) if improvement is not None else None,
+            "metric": "mean_two_sided_poisson_deviance_lower_is_better",
+        },
     }
 
 
-def select_active_config(learning: dict[str, Any]) -> LambdaConfig:
-    """Return the automatically selected candidate, or the safe W20 fallback."""
-    selected = (learning.get("best_candidate") or {}).get("formula_version")
-    return next(
-        (config for config in CANDIDATE_CONFIGS if config.version == selected),
-        CANDIDATE_CONFIGS[1],
-    )
+def calculate_fixture_lambda(history_rows: Iterable[dict[str, Any]],
+                              fixture: dict[str, Any],
+                              config: LambdaConfig = ACTIVE_CONFIG) -> dict[str, Any] | None:
+    """Calculate a scheduled fixture using only FT matches before its UTC day."""
+    if not _day(fixture):
+        return None
+    prior = [dict(row) for row in history_rows
+             if _valid_match(dict(row)) and _day(dict(row)) < _day(fixture)]
+    prior.sort(key=lambda r: (_day(r), str(r.get("fixture_id", ""))))
+    if len(prior) < 30:
+        return None
+    history: dict[tuple[str, str], deque] = defaultdict(lambda: deque(maxlen=config.window))
+    totals = [0.0, 0.0, 0.0]
+    for batch in _group_by_day(prior):
+        _append_batch(history, batch, totals)
+    count = int(totals[2])
+    if count < 30:
+        return None
+    return _calculate_from_state(fixture, history, totals[0] / count, totals[1] / count, config)
 
+
+def calculate_team_lambda(history_rows: Iterable[dict[str, Any]], team_id: Any,
+                          as_of_day: str | None = None,
+                          config: LambdaConfig = ACTIVE_CONFIG) -> float | None:
+    """Team Lambda is the mean of smoothed home-scored and away-scored rates."""
+    cutoff = as_of_day or datetime.now(timezone.utc).date().isoformat()
+    rows = [dict(row) for row in history_rows
+            if _valid_match(dict(row)) and _day(dict(row)) < cutoff]
+    rows.sort(key=lambda r: (_day(r), str(r.get("fixture_id", ""))))
+    if len(rows) < 30:
+        return None
+    history: dict[tuple[str, str], deque] = defaultdict(lambda: deque(maxlen=config.window))
+    totals = [0.0, 0.0, 0.0]
+    for batch in _group_by_day(rows):
+        _append_batch(history, batch, totals)
+    count = int(totals[2])
+    mu_home, mu_away = totals[0] / count, totals[1] / count
+    team = str(team_id)
+    home_rate, home_n = _rate(history, team, "home_scored", mu_home, config.prior_matches)
+    away_rate, away_n = _rate(history, team, "away_scored", mu_away, config.prior_matches)
+    if min(home_n, away_n) < 3:
+        return None
+    return round((home_rate + away_rate) / 2, 4)
+
+
+def select_active_config(_learning: dict[str, Any] | None = None) -> LambdaConfig:
+    """Active formula is deliberately fixed; experiments cannot auto-promote."""
+    return ACTIVE_CONFIG
