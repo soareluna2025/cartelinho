@@ -53,16 +53,20 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 </section>
 <section id="home" class="hidden">
   <header class="hdr"><button class="back" data-back="splash" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
-  <main><button class="card" id="openMls"><div class="top"><span>SUA · Canada</span></div><div class="row"><span class="crest lg"><img src="https://media.api-sports.io/football/leagues/253.png" alt="MLS"></span><span class="grow"><span class="title">Major League Soccer</span><span class="sub" style="display:block">30 echipe</span></span><span class="chev">›</span></div></button></main>
-</section>
-<section id="mls" class="hidden">
-  <header class="hdr"><button class="back" data-back="home" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
-  <main><div class="card hero"><div class="lbl">Lambda total MLS</div><div class="big" id="leagueLambda">—</div><div class="sub">goluri pe meci</div></div>
-    <button class="card" data-conference="west"><div class="row"><span class="grow"><span class="title">MLS Vest</span><span class="sub" style="display:block">Western Conference</span></span><span class="chev">›</span></div></button>
-    <button class="card" data-conference="east"><div class="row"><span class="grow"><span class="title">MLS Est</span><span class="sub" style="display:block">Eastern Conference</span></span><span class="chev">›</span></div></button>
-    <footer class="source-footer">Sursă xG: American Soccer Analysis (ASA) · CC BY-SA 4.0</footer>
+  <main>
+    <button class="card" id="usaCard" aria-expanded="false"><div class="row"><span style="font-size:27px" aria-label="SUA">🇺🇸</span><span class="grow title">SUA</span><span class="chev" id="usaArrow">›</span></div></button>
+    <div class="card hidden" id="usaPanel" style="padding:10px 12px">
+      <div class="row" style="border-bottom:1px solid var(--bor)">
+        <span class="crest lg" style="font-size:18px;font-weight:900;color:#fff">MLS</span>
+        <span class="grow"><span class="title">Major League Soccer</span><span class="sub" style="display:block">30 echipe</span></span>
+        <span style="text-align:right"><span class="lbl">Λ total</span><span class="big" id="leagueLambda" style="display:block;font-size:26px">—</span></span>
+      </div>
+      <button class="row" id="openWest" style="width:100%"><span class="crest lg" style="font-size:18px;font-weight:900;color:#fff">MLS</span><span class="grow"><span class="title">MLS Vest</span><span class="sub" style="display:block">Western Conference</span></span><span class="chev">›</span></button>
+      <button class="row" id="openEast" style="width:100%;border-top:1px solid var(--bor)"><span class="crest lg" style="font-size:18px;font-weight:900;color:#fff">MLS</span><span class="grow"><span class="title">MLS Est</span><span class="sub" style="display:block">Eastern Conference</span></span><span class="chev">›</span></button>
+    </div>
   </main>
 </section>
+
 <section id="conference" class="hidden">
   <header class="hdr"><button class="back" data-back="mls" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
   <main><h1 id="conferenceTitle" class="title" style="margin:8px 6px 14px"></h1><div class="card list" id="teams"></div></main>
@@ -76,7 +80,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
   </main>
 </section>
 <script>
-const screens=['splash','home','mls','conference','team'];
+const screens=['splash','home','conference','team'];
 let current='splash',lastConference='west',selectedTeamId=null,teamReturn='conference';
 const $=id=>document.getElementById(id);
 function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));current=id;window.scrollTo(0,0)}
@@ -86,7 +90,7 @@ function text(tag,className,value){const el=document.createElement(tag);if(class
 function lambdaText(v){return v??'—'}
 function statBlock(a,b,c){const wrap=document.createElement('div');wrap.className='stats';[['Λ echipă',a],['Λ adversar',b],['Λ total',c]].forEach((x,i)=>{const cell=document.createElement('div');if(i===2)cell.className='t';cell.append(text('span','lbl',x[0]),text('b','',lambdaText(x[1])));wrap.append(cell)});return wrap}
 function empty(target,message){target.replaceChildren(text('div','empty',message))}
-async function loadOverview(){const r=await api('/mls/overview');$('leagueLambda').textContent=r?.data?.lambda_total??'—';show('mls')}
+async function loadOverview(){const r=await api('/mls/overview');$('leagueLambda').textContent=r?.data?.lambda_total??'—'}
 function teamCard(t){const b=document.createElement('button');b.className='row team';b.type='button';b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));const name=text('span','grow name',t.name);b.append(name,text('span','pill',t.lambda??'—'));b.addEventListener('click',()=>loadTeam(t.id,t.name));return b}
 async function loadConference(which){lastConference=which;$('conferenceTitle').textContent=which==='west'?'MLS Vest':'MLS Est';const box=$('teams');box.replaceChildren();const r=await api('/mls/standings/'+which);const rows=r?.data??[];if(r?.database==='unavailable'||!rows.length){empty(box,'Clasamentul nu este disponibil momentan.')}else rows.forEach(t=>box.append(teamCard(t)));show('conference')}
 function matchCard(m,upcoming){const card=document.createElement('div');card.className='card detail';const row=document.createElement('div');row.className='row';row.append(crest(m.opponent_logo,m.opponent));const body=document.createElement('div');body.className='grow';body.append(text('div','name',m.opponent));body.append(text('div','meta',(m.date??'—')+' · '+(m.venue??'—')));row.append(body);if(upcoming)row.append(text('span','vs','PROGRAMAT'));else row.append(text('span','score',m.score??'—'));card.append(row);card.append(statBlock(m.lambda_team,m.lambda_opponent,m.lambda_total));return card}
@@ -96,9 +100,9 @@ async function loadTeam(id,name){selectedTeamId=id;teamReturn='conference';$('te
  const played=$('played');played.replaceChildren();if(!d.last_five?.length){empty(played,'Meciurile nu sunt disponibile momentan.')}else d.last_five.forEach(m=>played.append(matchCard(m,false)));
 }
 $('enterLambda').addEventListener('click',()=>show('home'));
-$('openMls').addEventListener('click',loadOverview);
+$('usaCard').addEventListener('click',async()=>{const open=$('usaCard').getAttribute('aria-expanded')!=='true';$('usaCard').setAttribute('aria-expanded',String(open));$('usaPanel').classList.toggle('hidden',!open);$('usaCard').classList.toggle('expanded',open);if(open)await loadOverview()});$('openWest').addEventListener('click',()=>loadConference('west'));$('openEast').addEventListener('click',()=>loadConference('east'));
 document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.back)));
-document.querySelectorAll('[data-conference]').forEach(b=>b.addEventListener('click',()=>loadConference(b.dataset.conference)));
+
 </script>
 </body>
 </html>
