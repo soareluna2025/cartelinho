@@ -107,7 +107,7 @@ git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-ml
 mkdir -p "$ROOT/releases" "$PERSISTENT_DATA" "$SECRETS" "$UPDATE_BACKUPS"
 chown lambda-web:lambda-web "$PERSISTENT_DATA"
 chmod 0750 "$PERSISTENT_DATA"
-install -d -o root -g root -m 0750 "$SECRETS"
+install -d -o root -g lambda-web -m 0750 "$SECRETS"
 PASSFILE=$SECRETS/lambda-web-source.pgpass
 install -o lambda-web -g lambda-web -m 0600 "$OLD_PASSFILE" "$PASSFILE"
 
@@ -148,6 +148,7 @@ systemctl is-active --quiet "$LEARNING_SERVICE" && echo 1 > "$BACKUP_DIR/learnin
 systemctl is-active --quiet "$LEARNING_TIMER" && echo 1 > "$BACKUP_DIR/timer-was-active" || echo 0 > "$BACKUP_DIR/timer-was-active"
 ln -sfn "$BACKUP_DIR" "$UPDATE_BACKUPS/latest"
 
+SWITCH_STARTED=1
 install -d -o root -g root -m 0755 "$WEB_DROPIN_DIR" "$LEARNING_DROPIN_DIR"
 cat > "$WEB_DROPIN" <<EOF
 [Service]
@@ -177,7 +178,6 @@ chown root:root "$WEB_DROPIN" "$LEARNING_DROPIN"
 chmod 0644 "$WEB_DROPIN" "$LEARNING_DROPIN"
 systemd-analyze verify "$WEB_SERVICE" "$LEARNING_SERVICE" || fail "systemd unit verification failed."
 
-SWITCH_STARTED=1
 systemctl daemon-reload
 systemctl restart "$WEB_SERVICE"
 systemctl is-active --quiet "$WEB_SERVICE" || fail "Updated web service did not remain active."
