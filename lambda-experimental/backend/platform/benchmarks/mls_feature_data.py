@@ -54,9 +54,14 @@ FROM usa_mls.matches m
 LEFT JOIN usa_mls.match_stats_xg stats
        ON stats.fixture_id = m.fixture_id
       AND stats.reconciliation_status = 'matched'
-LEFT JOIN usa_mls.match_xg asa
-       ON asa.fixture_id = m.fixture_id
-      AND asa.reconciliation_status = 'matched'
+LEFT JOIN LATERAL (
+    SELECT matched.home_xg, matched.away_xg
+    FROM usa_mls.match_xg matched
+    WHERE matched.fixture_id = m.fixture_id
+      AND matched.reconciliation_status = 'matched'
+    ORDER BY matched.retrieved_at DESC, matched.asa_game_id
+    LIMIT 1
+) asa ON TRUE
 LEFT JOIN usa_mls.venues match_venue
        ON match_venue.venue_id = m.venue_id
 LEFT JOIN usa_mls.teams away_team
