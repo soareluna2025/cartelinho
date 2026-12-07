@@ -57,6 +57,17 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
                 "select": bool(select_ok), "insert": bool(insert_ok),
                 "update": bool(update_ok), "delete": bool(delete_ok),
             }
+            cursor.execute("""
+                SELECT has_schema_privilege(current_user, 'common', 'USAGE'),
+                       has_schema_privilege(current_user, 'usa_mls', 'USAGE'),
+                       has_schema_privilege(current_user, 'public', 'CREATE')
+            """)
+            common_usage, mls_usage, public_create = cursor.fetchone()
+            report["schema_permissions"] = {
+                "common_usage": bool(common_usage),
+                "usa_mls_usage": bool(mls_usage),
+                "public_create": bool(public_create),
+            }
 
         latest = report["latest_sync"]
         count_matches = (
@@ -74,6 +85,9 @@ def run_lambda_preflight(connection_factory: Callable[[], Any] = connect_lambda_
             and count_matches
             and report["web_permissions"]["select"]
             and not any(report["web_permissions"][key] for key in ("insert", "update", "delete"))
+            and report["schema_permissions"]["common_usage"]
+            and report["schema_permissions"]["usa_mls_usage"]
+            and not report["schema_permissions"]["public_create"]
         )
         return report
     finally:

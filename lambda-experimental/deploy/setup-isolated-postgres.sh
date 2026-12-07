@@ -151,6 +151,11 @@ ALTER ROLE lambda_web SET default_transaction_read_only = on;
 ALTER ROLE lambda_sync CONNECTION LIMIT 5;
 ALTER ROLE lambda_web CONNECTION LIMIT 15;
 SQL
+runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p "$PG_PORT" -d lambda <<'SQL'
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+REVOKE ALL ON SCHEMA public FROM lambda_sync;
+REVOKE ALL ON SCHEMA public FROM lambda_web;
+SQL
 
 git -C "$ROOT" fetch --no-tags origin "$BRANCH"
 COMMIT=$(git -C "$ROOT" rev-parse FETCH_HEAD)
