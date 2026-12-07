@@ -1,0 +1,38 @@
+[Unit]
+Description=Lambda MLS Read-Only Web Application
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lambda-web
+Group=lambda-web
+WorkingDirectory=/opt/lambda-experimental/.lambda-mls-runtime-20261207
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=/opt/lambda-experimental/.lambda-mls-runtime-20261207
+Environment=LAMBDA_PGPASSFILE=/opt/lambda-experimental/.lambda-mls-runtime-20261207/.pgpass
+ExecStart=/opt/lambda-experimental/.venv/bin/python -m uvicorn backend.platform.api.app:app --host 0.0.0.0 --port 8502
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+UMask=0077
+MemoryMax=384M
+CPUQuota=50%
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
