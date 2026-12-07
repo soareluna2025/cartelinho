@@ -5,8 +5,10 @@ ROOT=/opt/lambda-experimental
 WEB_SERVICE=lambda-mls-web.service
 LEARNING_SERVICE=lambda-mls-learning.service
 LEARNING_TIMER=lambda-mls-learning.timer
+SYNC_TIMER=lambda-sync.timer
 UPDATE_BACKUPS=$ROOT/update-backups
 BACKUP_DIR=$UPDATE_BACKUPS/latest
+CURRENT_LINK=$ROOT/current
 WEB_DROPIN_DIR=/etc/systemd/system/$WEB_SERVICE.d
 LEARNING_DROPIN_DIR=/etc/systemd/system/$LEARNING_SERVICE.d
 WEB_DROPIN=$WEB_DROPIN_DIR/zz-lambda-update.conf
@@ -31,8 +33,19 @@ restore() {
 restore "$WEB_DROPIN" "$BACKUP_DIR/web-dropin.conf" "$BACKUP_DIR/web-dropin.absent"
 mkdir -p "$LEARNING_DROPIN_DIR"
 restore "$LEARNING_DROPIN" "$BACKUP_DIR/learning-dropin.conf" "$BACKUP_DIR/learning-dropin.absent"
+if [[ -f "$BACKUP_DIR/current-target" ]]; then
+    target=$(cat "$BACKUP_DIR/current-target")
+    case "$target" in "$ROOT"/releases/*) ;; *) fail "Saved current symlink target is outside Lambda releases." ;; esac
+    ln -sfn "$target" "$CURRENT_LINK"
+elif [[ -f "$BACKUP_DIR/current-absent" ]]; then
+    rm -f "$CURRENT_LINK"
+else
+    fail "Saved current symlink state is missing."
+fi
 systemctl daemon-reload
 if [[ "$(cat "$BACKUP_DIR/web-was-active")" == 1 ]]; then systemctl restart "$WEB_SERVICE"; else systemctl stop "$WEB_SERVICE" || true; fi
 if [[ "$(cat "$BACKUP_DIR/learning-was-active")" == 1 ]]; then systemctl restart "$LEARNING_SERVICE"; fi
-if [[ "$(cat "$BACKUP_DIR/timer-was-active")" == 1 ]]; then systemctl start "$LEARNING_TIMER"; else systemctl stop "$LEARNING_TIMER" || true; fi
-printf 'Lambda rollback completed.\nPrevious service configuration restored.\nRelease and persistent data retained.\n'
+if [[ "$(cat "$BACKUP_DIR/learning-timer-was-active")" == 1 ]]; then systemctl start "$LEARNING_TIMER"; else systemctl stop "$LEARNING_TIMER" || true; fi
+if [[ "$(cat "$BACKUP_DIR/sync-timer-was-enabled")" == 1 ]]; then systemctl enable "$SYNC_TIMER"; else systemctl disable "$SYNC_TIMER" || true; fi
+if [[ "$(cat "$BACKUP_DIR/sync-timer-was-active")" == 1 ]]; then systemctl start "$SYNC_TIMER"; else systemctl stop "$SYNC_TIMER" || true; fi
+printf 'Lambda rollback completed.\nPrevious web/learning configuration and current release pointer restored.\nRelease, database and persistent data retained.\n'

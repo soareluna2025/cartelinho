@@ -7,9 +7,12 @@ VENV=$ROOT/.venv
 WEB_SERVICE=lambda-mls-web.service
 LEARNING_SERVICE=lambda-mls-learning.service
 LEARNING_TIMER=lambda-mls-learning.timer
+SYNC_SERVICE=lambda-sync.service
+SYNC_TIMER=lambda-sync.timer
 PERSISTENT_DATA=$ROOT/data
 SECRETS=$ROOT/secrets
 UPDATE_BACKUPS=$ROOT/update-backups
+CURRENT_LINK=$ROOT/current
 WEB_DROPIN_DIR=/etc/systemd/system/$WEB_SERVICE.d
 LEARNING_DROPIN_DIR=/etc/systemd/system/$LEARNING_SERVICE.d
 WEB_DROPIN=$WEB_DROPIN_DIR/zz-lambda-update.conf
@@ -38,6 +41,32 @@ restore_dropin() {
     fi
 }
 
+restore_current() {
+    if [[ -f "$BACKUP_DIR/current-target" ]]; then
+        local target
+        target=$(cat "$BACKUP_DIR/current-target")
+        case "$target" in "$ROOT"/releases/*) ;; *) return 1 ;; esac
+        ln -sfn "$target" "$CURRENT_LINK"
+    elif [[ -f "$BACKUP_DIR/current-absent" ]]; then
+        rm -f "$CURRENT_LINK"
+    else
+        return 1
+    fi
+}
+
+restore_sync_timer_state() {
+    if [[ "$(cat "$BACKUP_DIR/sync-timer-was-enabled")" == 1 ]]; then
+        systemctl enable "$SYNC_TIMER"
+    else
+        systemctl disable "$SYNC_TIMER" || true
+    fi
+    if [[ "$(cat "$BACKUP_DIR/sync-timer-was-active")" == 1 ]]; then
+        systemctl start "$SYNC_TIMER"
+    else
+        systemctl stop "$SYNC_TIMER" || true
+    fi
+}
+
 rollback_now() {
     [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]] || return 1
     restore_dropin "$WEB_DROPIN" "$BACKUP_DIR/web-dropin.conf" "$BACKUP_DIR/web-dropin.absent" || return 1
@@ -45,22 +74,22 @@ rollback_now() {
         mkdir -p "$LEARNING_DROPIN_DIR"
         restore_dropin "$LEARNING_DROPIN" "$BACKUP_DIR/learning-dropin.conf" "$BACKUP_DIR/learning-dropin.absent" || return 1
     fi
+    restore_current || return 1
     systemctl daemon-reload
     if [[ "$(cat "$BACKUP_DIR/web-was-active")" == 1 ]]; then
         systemctl restart "$WEB_SERVICE"
     else
         systemctl stop "$WEB_SERVICE" || true
     fi
-    if [[ -f "$BACKUP_DIR/learning-was-active" && "$(cat "$BACKUP_DIR/learning-was-active")" == 1 ]]; then
+    if [[ "$(cat "$BACKUP_DIR/learning-was-active")" == 1 ]]; then
         systemctl restart "$LEARNING_SERVICE"
     fi
-    if [[ -f "$BACKUP_DIR/timer-was-active" ]]; then
-        if [[ "$(cat "$BACKUP_DIR/timer-was-active")" == 1 ]]; then
-            systemctl start "$LEARNING_TIMER"
-        else
-            systemctl stop "$LEARNING_TIMER" || true
-        fi
+    if [[ "$(cat "$BACKUP_DIR/learning-timer-was-active")" == 1 ]]; then
+        systemctl start "$LEARNING_TIMER"
+    else
+        systemctl stop "$LEARNING_TIMER" || true
     fi
+    restore_sync_timer_state
 }
 
 on_exit() {
@@ -80,39 +109,38 @@ trap 'on_exit $?' EXIT
 [[ "$EUID" -eq 0 ]] || fail "Run with sudo/root."
 [[ -d "$ROOT/.git" ]] || fail "Git repository not found at $ROOT."
 [[ -x "$VENV/bin/python" ]] || fail "Approved virtualenv missing at $VENV."
-systemctl cat "$WEB_SERVICE" >/dev/null 2>&1 || fail "Existing web service $WEB_SERVICE not found."
-systemctl cat "$LEARNING_SERVICE" >/dev/null 2>&1 || fail "Existing learning service $LEARNING_SERVICE not found."
-systemctl cat "$LEARNING_TIMER" >/dev/null 2>&1 || fail "Existing learning timer $LEARNING_TIMER not found."
+for unit in "$WEB_SERVICE" "$LEARNING_SERVICE" "$LEARNING_TIMER" "$SYNC_SERVICE" "$SYNC_TIMER"; do
+    systemctl cat "$unit" >/dev/null 2>&1 || fail "Required existing Lambda unit $unit not found."
+done
 [[ "$(systemctl show "$WEB_SERVICE" --property=User --value)" == lambda-web ]] || fail "Existing web service is not running as lambda-web."
 systemctl is-active --quiet "$WEB_SERVICE" || fail "Existing web service is not active; refusing an unverified update."
+systemctl is-active --quiet postgresql@14-lambda.service || fail "Isolated PostgreSQL 14/lambda cluster is not active."
+pg_isready -h 127.0.0.1 -p 5433 -d lambda >/dev/null || fail "Isolated Lambda database on port 5433 is not ready."
 command -v git >/dev/null && command -v tar >/dev/null && command -v runuser >/dev/null || fail "git, tar and runuser are required."
-command -v systemctl >/dev/null && command -v curl >/dev/null || fail "systemctl and curl are required."
+command -v systemctl >/dev/null && command -v curl >/dev/null && command -v pg_isready >/dev/null || fail "systemctl, curl and pg_isready are required."
 id lambda-web >/dev/null 2>&1 || fail "lambda-web service account is missing."
 
 OLD_DATA_DIR=$(unit_env LAMBDA_MLS_DATA_DIR)
-OLD_PASSFILE=$(unit_env LAMBDA_PGPASSFILE)
 OLD_WORKDIR=$(systemctl show "$WEB_SERVICE" --property=WorkingDirectory --value)
 [[ -n "$OLD_DATA_DIR" ]] || OLD_DATA_DIR=$OLD_WORKDIR/data
-[[ -n "$OLD_PASSFILE" ]] || OLD_PASSFILE=$OLD_WORKDIR/.pgpass
 case "$OLD_DATA_DIR" in "$ROOT"/*) ;; *) fail "Existing Lambda data path is outside $ROOT; refusing to copy it." ;; esac
-case "$OLD_PASSFILE" in "$ROOT"/*) ;; *) fail "Existing Lambda passfile is outside $ROOT; refusing to copy it." ;; esac
 [[ -d "$OLD_DATA_DIR" ]] || fail "Existing Lambda data directory not found: $OLD_DATA_DIR."
-[[ -f "$OLD_PASSFILE" ]] || fail "Existing Lambda passfile not found."
-[[ "$(stat -c '%a' "$OLD_PASSFILE")" == 600 ]] || fail "Existing Lambda passfile must have mode 0600."
+
+PASSFILE=$SECRETS/lambda-web.pgpass
+[[ -f "$PASSFILE" ]] || fail "Dedicated lambda_web passfile not found; run isolated PostgreSQL setup first."
+[[ "$(stat -c '%a' "$PASSFILE")" == 600 ]] || fail "lambda_web passfile must have mode 0600."
+[[ "$(stat -c '%U' "$PASSFILE")" == lambda-web ]] || fail "lambda_web passfile must be owned by lambda-web."
 
 git -C "$ROOT" fetch --no-tags origin "$BRANCH"
 COMMIT=$(git -C "$ROOT" rev-parse FETCH_HEAD)
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "Could not resolve update commit."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/api/app.py" || fail "Update commit has no Lambda API."
-git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-web.service" || fail "Update commit has no web unit."
+git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/db/lambda_preflight.py" || fail "Update commit has no isolated database preflight."
+git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/sync/mls_sync.py" || fail "Update commit has no MLS synchronizer."
 
-mkdir -p "$ROOT/releases" "$PERSISTENT_DATA" "$SECRETS" "$UPDATE_BACKUPS"
+mkdir -p "$ROOT/releases" "$PERSISTENT_DATA" "$UPDATE_BACKUPS"
 chown lambda-web:lambda-web "$PERSISTENT_DATA"
 chmod 0750 "$PERSISTENT_DATA"
-install -d -o root -g lambda-web -m 0750 "$SECRETS"
-PASSFILE=$SECRETS/lambda-web-source.pgpass
-install -o lambda-web -g lambda-web -m 0600 "$OLD_PASSFILE" "$PASSFILE"
-
 if [[ "$OLD_DATA_DIR" != "$PERSISTENT_DATA" ]]; then
     cp -an "$OLD_DATA_DIR/." "$PERSISTENT_DATA/"
 fi
@@ -134,29 +162,34 @@ find "$RELEASE" -type f -exec chmod 0640 {} +
 "$VENV/bin/python" -c 'import fastapi, uvicorn, psycopg2' || fail "Required packages are missing from the approved virtualenv."
 "$VENV/bin/python" -m pip check || fail "Virtualenv dependency check failed."
 runuser -u lambda-web -- env \
-    LAMBDA_PGPASSFILE="$PASSFILE" \
+    LAMBDA_WEB_PGPASSFILE="$PASSFILE" \
     LAMBDA_MLS_DATA_DIR="$PERSISTENT_DATA" \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH="$RELEASE:$RELEASE/src" \
-    "$VENV/bin/python" -m backend.leagues.mls.preflight \
-    || fail "Read-only MLS preflight failed; active service has not been restarted."
+    "$VENV/bin/python" -m backend.platform.db.lambda_preflight \
+    || fail "Isolated Lambda database preflight failed; active service has not been restarted."
 
 BACKUP_DIR=$UPDATE_BACKUPS/$COMMIT
 [[ ! -e "$BACKUP_DIR" ]] || fail "Update backup already exists: $BACKUP_DIR."
 install -d -o root -g root -m 0700 "$BACKUP_DIR"
 if [[ -f "$WEB_DROPIN" ]]; then cp -a "$WEB_DROPIN" "$BACKUP_DIR/web-dropin.conf"; else : > "$BACKUP_DIR/web-dropin.absent"; fi
 if [[ -f "$LEARNING_DROPIN" ]]; then cp -a "$LEARNING_DROPIN" "$BACKUP_DIR/learning-dropin.conf"; else : > "$BACKUP_DIR/learning-dropin.absent"; fi
+if [[ -L "$CURRENT_LINK" ]]; then readlink -f "$CURRENT_LINK" > "$BACKUP_DIR/current-target"; else : > "$BACKUP_DIR/current-absent"; fi
 systemctl is-active --quiet "$WEB_SERVICE" && echo 1 > "$BACKUP_DIR/web-was-active" || echo 0 > "$BACKUP_DIR/web-was-active"
 systemctl is-active --quiet "$LEARNING_SERVICE" && echo 1 > "$BACKUP_DIR/learning-was-active" || echo 0 > "$BACKUP_DIR/learning-was-active"
-systemctl is-active --quiet "$LEARNING_TIMER" && echo 1 > "$BACKUP_DIR/timer-was-active" || echo 0 > "$BACKUP_DIR/timer-was-active"
+systemctl is-active --quiet "$LEARNING_TIMER" && echo 1 > "$BACKUP_DIR/learning-timer-was-active" || echo 0 > "$BACKUP_DIR/learning-timer-was-active"
+systemctl is-active --quiet "$SYNC_TIMER" && echo 1 > "$BACKUP_DIR/sync-timer-was-active" || echo 0 > "$BACKUP_DIR/sync-timer-was-active"
+systemctl is-enabled --quiet "$SYNC_TIMER" && echo 1 > "$BACKUP_DIR/sync-timer-was-enabled" || echo 0 > "$BACKUP_DIR/sync-timer-was-enabled"
 ln -sfn "$BACKUP_DIR" "$UPDATE_BACKUPS/latest"
 
 SWITCH_STARTED=1
+ln -sfn "$RELEASE" "$CURRENT_LINK"
 install -d -o root -g root -m 0755 "$WEB_DROPIN_DIR" "$LEARNING_DROPIN_DIR"
 cat > "$WEB_DROPIN" <<EOF
 [Service]
 WorkingDirectory=$RELEASE
 Environment=PYTHONPATH=$RELEASE:$RELEASE/src
-Environment=LAMBDA_PGPASSFILE=$PASSFILE
+Environment=LAMBDA_WEB_PGPASSFILE=$PASSFILE
 Environment=LAMBDA_MLS_DATA_DIR=$PERSISTENT_DATA
 Environment=LAMBDA_MLS_POSTGRES_LEAGUE_ID=253
 ExecStart=
@@ -168,7 +201,7 @@ cat > "$LEARNING_DROPIN" <<EOF
 [Service]
 WorkingDirectory=$RELEASE
 Environment=PYTHONPATH=$RELEASE:$RELEASE/src
-Environment=LAMBDA_PGPASSFILE=$PASSFILE
+Environment=LAMBDA_WEB_PGPASSFILE=$PASSFILE
 Environment=LAMBDA_MLS_DATA_DIR=$PERSISTENT_DATA
 Environment=LAMBDA_MLS_POSTGRES_LEAGUE_ID=253
 ExecStart=
@@ -178,7 +211,7 @@ ReadWritePaths=$PERSISTENT_DATA
 EOF
 chown root:root "$WEB_DROPIN" "$LEARNING_DROPIN"
 chmod 0644 "$WEB_DROPIN" "$LEARNING_DROPIN"
-systemd-analyze verify "$WEB_SERVICE" "$LEARNING_SERVICE" || fail "systemd unit verification failed."
+systemd-analyze verify "$WEB_SERVICE" "$LEARNING_SERVICE" "$SYNC_SERVICE" "$SYNC_TIMER" || fail "systemd unit verification failed."
 
 systemctl daemon-reload
 systemctl restart "$WEB_SERVICE"
@@ -190,10 +223,13 @@ for attempt in $(seq 1 30); do
     sleep 1
 done
 [[ "$HEALTHY" -eq 1 ]] || fail "Updated API did not pass /health on port 8502."
-if [[ "$(cat "$BACKUP_DIR/timer-was-active")" == 1 ]]; then
-    systemctl is-active --quiet "$LEARNING_TIMER" || fail "Previously active daily timer is no longer active."
+if [[ "$(cat "$BACKUP_DIR/learning-timer-was-active")" == 1 ]]; then
+    systemctl is-active --quiet "$LEARNING_TIMER" || fail "Previously active learning timer is no longer active."
 fi
+systemctl enable --now "$SYNC_TIMER"
+systemctl is-active --quiet "$SYNC_TIMER" || fail "Daily MLS sync timer did not activate."
+
 SUCCESS=1
 SWITCH_STARTED=0
-printf 'Lambda update successful.\nCommit: %s\nRelease: %s\nPersistent data: %s\nService: %s (port 8502)\nRollback backup: %s\nManual rollback: sudo bash %s/deploy/rollback-existing-install.sh\n' \
+printf 'Lambda update successful.\nCommit: %s\nRelease: %s\nPersistent data: %s\nService: %s (port 8502)\nDaily sync timer: enabled\nDaily backup timer: enabled\nRollback backup: %s\nManual rollback: sudo bash %s/deploy/rollback-existing-install.sh\n' \
     "$COMMIT" "$RELEASE" "$PERSISTENT_DATA" "$WEB_SERVICE" "$BACKUP_DIR" "$RELEASE"
