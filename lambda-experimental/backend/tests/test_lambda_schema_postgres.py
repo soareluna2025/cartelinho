@@ -87,6 +87,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
         admin.close()
 
     web = psycopg2.connect(_dsn_for_user(dsn, "lambda_web"))
+    web.autocommit = True
     try:
         with web.cursor() as cur:
             cur.execute("SHOW transaction_read_only")
@@ -100,6 +101,5 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
                         (fixture_id, league_id, status_short)
                     VALUES (900003, 253, 'FT')
                 """)
-        web.rollback()
     finally:
         web.close()
