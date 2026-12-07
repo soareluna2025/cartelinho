@@ -61,20 +61,20 @@ MAIN_BEFORE=$(cluster_state 14 main)
 [[ "$MAIN_BEFORE" == online ]] || fail "PostgreSQL 14/main is not online; refusing to alter or restart it."
 [[ "$(cluster_state 14 lambda)" != "" ]] || fail "Existing PostgreSQL 14/lambda cluster not found; it will not be recreated."
 pg_isready -h 127.0.0.1 -p "$SOURCE_PORT" -d elefant >/dev/null || fail "Source database elefant on 5432 is not ready."
-sudo -u postgres psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT 1 FROM pg_roles WHERE rolname='$SOURCE_ROLE'" | grep -qx 1 || fail "Source read-only role cartelinho_reader is missing."
+runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT 1 FROM pg_roles WHERE rolname='$SOURCE_ROLE'" | grep -qx 1 || fail "Source read-only role cartelinho_reader is missing."
 
 for column in fixture_id league_id season match_date home_team_id home_team_name away_team_id away_team_name; do
-    exists=$(sudo -u postgres psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='fixtures' AND column_name='$column')")
+    exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='fixtures' AND column_name='$column')")
     [[ "$exists" == t ]] || fail "Required source column public.fixtures.$column is missing."
 done
 for column in team_id logo; do
-    exists=$(sudo -u postgres psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='teams' AND column_name='$column')")
+    exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='teams' AND column_name='$column')")
     [[ "$exists" == t ]] || fail "Required source column public.teams.$column is missing."
 done
 
 # The only source-database privilege change: column-level SELECT for the existing reader.
 # No source rows, tables, schemas, or database settings are modified.
-sudo -u postgres psql -X -v ON_ERROR_STOP=1 -p "$SOURCE_PORT" -d elefant <<'SQL'
+runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p "$SOURCE_PORT" -d elefant <<'SQL'
 GRANT SELECT (fixture_id, league_id, season, match_date, home_team_id, home_team_name,
               away_team_id, away_team_name)
 ON TABLE public.fixtures TO cartelinho_reader;
@@ -89,10 +89,10 @@ cp -a "$CONFIG" "$BACKUP_DIR/postgresql.conf"
 
 LAMBDA_STATE=$(cluster_state "$PG_VERSION" "$PG_CLUSTER")
 if [[ "$LAMBDA_STATE" == online ]]; then
-    CURRENT_LISTEN=$(sudo -u postgres psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW listen_addresses")
-    CURRENT_PORT=$(sudo -u postgres psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW port")
-    CURRENT_BUFFERS=$(sudo -u postgres psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW shared_buffers")
-    CURRENT_CONNECTIONS=$(sudo -u postgres psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW max_connections")
+    CURRENT_LISTEN=$(runuser -u postgres -- psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW listen_addresses")
+    CURRENT_PORT=$(runuser -u postgres -- psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW port")
+    CURRENT_BUFFERS=$(runuser -u postgres -- psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW shared_buffers")
+    CURRENT_CONNECTIONS=$(runuser -u postgres -- psql -X -p "$PG_PORT" -d postgres -Atqc "SHOW max_connections")
     [[ "$CURRENT_LISTEN" == 127.0.0.1 && "$CURRENT_PORT" == 5433 && "$CURRENT_BUFFERS" == "64MB" && "$CURRENT_CONNECTIONS" == 20 ]] \
         || fail "14/lambda is already online with non-approved settings; no restart attempted."
 else
@@ -133,7 +133,7 @@ printf '127.0.0.1:5433:lambda:%s:%s\n' "$SYNC_ROLE" "$SYNC_PASSWORD" > "$BACKUP_
 install -o "$WEB_USER" -g "$WEB_USER" -m 0600 "$BACKUP_DIR/lambda-web.pgpass" "$SECRETS/lambda-web.pgpass"
 install -o "$SYNC_USER" -g "$WEB_USER" -m 0600 "$BACKUP_DIR/lambda-sync.pgpass" "$SECRETS/lambda-sync.pgpass"
 
-sudo -u postgres psql -X -v ON_ERROR_STOP=1 -p "$PG_PORT" -d postgres \
+runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p "$PG_PORT" -d postgres \
     -v sync_password="$SYNC_PASSWORD" -v web_password="$WEB_PASSWORD" <<'SQL'
 SELECT 'CREATE ROLE lambda_sync LOGIN' WHERE NOT EXISTS
     (SELECT 1 FROM pg_roles WHERE rolname = 'lambda_sync') \gexec
@@ -168,6 +168,7 @@ PGPASSFILE="$SECRETS/lambda-sync.pgpass" psql -X -h 127.0.0.1 -p "$PG_PORT" -U "
 
 runuser -u "$SYNC_USER" -- env \
     LAMBDA_SOURCE_PGPASSFILE="$SECRETS/source.pgpass" \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH="$PROJECT:$PROJECT/src" \
     "$VENV/bin/python" -m backend.leagues.mls.preflight
 
@@ -175,6 +176,7 @@ SYNC_RC=0
 if SYNC_OUTPUT=$(runuser -u "$SYNC_USER" -- env \
     LAMBDA_SOURCE_PGPASSFILE="$SECRETS/source.pgpass" \
     LAMBDA_SYNC_PGPASSFILE="$SECRETS/lambda-sync.pgpass" \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH="$PROJECT:$PROJECT/src" \
     "$VENV/bin/python" -m backend.platform.sync.mls_sync 2>&1); then
     SYNC_RC=0
@@ -185,14 +187,15 @@ else
 fi
 printf '%s\n' "$SYNC_OUTPUT"
 
-SOURCE_COUNT=$(sudo -u postgres psql -X -p "$SOURCE_PORT" -d elefant -Atqc \
+SOURCE_COUNT=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc \
     "SELECT COUNT(*) FROM public.fixtures_history WHERE league_id=253 AND status_short='FT'")
-LAMBDA_COUNT=$(sudo -u postgres psql -X -p "$PG_PORT" -d lambda -Atqc \
+LAMBDA_COUNT=$(runuser -u postgres -- psql -X -p "$PG_PORT" -d lambda -Atqc \
     "SELECT COUNT(*) FROM usa_mls.matches WHERE league_id=253 AND status_short='FT'")
 [[ "$SOURCE_COUNT" == "$LAMBDA_COUNT" ]] || fail "MLS match count mismatch: elefant=$SOURCE_COUNT Lambda=$LAMBDA_COUNT."
 
 runuser -u "$WEB_USER" -- env \
     LAMBDA_WEB_PGPASSFILE="$SECRETS/lambda-web.pgpass" \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH="$PROJECT:$PROJECT/src" \
     "$VENV/bin/python" -m backend.platform.db.lambda_preflight
 
