@@ -36,7 +36,7 @@ def test_reconciliation_normalizes_utc_and_classifies_cron_lag():
     report = reconciliation._match_games(games, teams, rows, 15)
 
     assert report["matched_count"] == 1
-    assert report["postgres_history_not_final_yet_count"] == 1
+    assert report["postgres_record_not_final_yet_count"] == 1
     assert report["final_score_mismatch_count"] == 0
     assert report["matched"][0]["time_delta_seconds"] == 0
 
@@ -65,7 +65,7 @@ def test_reconciliation_flags_only_actual_final_score_conflicts():
     report = reconciliation._match_games(games, teams, rows, 15)
 
     assert report["final_score_mismatch_count"] == 1
-    assert report["postgres_history_not_final_yet_count"] == 0
+    assert report["postgres_record_not_final_yet_count"] == 0
 
 
 def test_duplicate_history_snapshots_prefer_final_record():
