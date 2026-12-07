@@ -15,9 +15,11 @@ Scriptul:
 - configurează numai **14/lambda**: **127.0.0.1:5433**, **shared_buffers=64MB**, **max_connections=20**;
 - verifică înainte și după că **14/main** rămâne online și nu îl modifică sau repornește;
 - creează baza izolată **lambda**, rolul de scriere **lambda_sync** și rolul web **lambda_web**, cu privilegii doar SELECT;
-- creează schemele **common** și **usa_mls**, inclusiv istoricul brut al surselor, meciuri, program, clasamente, xG ASA, snapshot-uri Lambda imutabile după startul meciului, rezultate de test și jurnalul sincronizărilor;
+- creează schemele **common** și **usa_mls**, inclusiv istoricul brut al surselor, meciuri, program, clasamente, xG separat din **match_stats** și **ASA**, metadate de stadioane, snapshot-uri Lambda imutabile după startul meciului, rezultate de test și jurnalul sincronizărilor;
 - aplică în **elefant** un singur bloc de permisiuni **GRANT SELECT** la nivel de coloane pentru **cartelinho_reader**; nu scrie și nu modifică date în elefant;
 - copiază idempotent istoricul MLS și programul în baza Lambda, verificând egalitatea numărului de meciuri FT;
+- sincronizează separat xG din **match_stats.expected_goals** prin identificarea echipei gazdă/oaspete după ID-urile fixture-ului; păstrează și rândurile brute;
+- sincronizează **venues** și leagă cheia de stadion prin relațiile FK din sursă; mapează coordonatele și altitudinea numai când coloanele există;
 - sincronizează datele ASA pentru sezoanele de evaluare 2024–2026;
 - instalează backup-ul zilnic la 05:30 și verifică prima arhivă;
 - instalează serviciul și timerul de sincronizare zilnică la 03:00, dar lasă timerul dezactivat până când aplicația web este trecută pe baza izolată.
@@ -61,3 +63,22 @@ Rollback-ul restaurează configurația web/learning și pointerul de release, re
 - Backup-ul zilnic este păstrat 14 zile.
 - Niciun pas nu modifică AlohaScan, clusterul **14/main**, porturile sau serviciile sale.
 - Verificările GitHub Actions validează codul și un PostgreSQL de test. Starea reală a serverului rămâne neverificată până la executarea comenzilor de mai sus și inspectarea rezultatului.
+
+
+## Etapa 3 — test bench cronologic 2024, 2025 și 2026
+
+După activarea release-ului și sincronizarea datelor, rulează o singură comandă:
+
+```bash
+sudo -u lambda-sync env LAMBDA_SYNC_PGPASSFILE=/opt/lambda-experimental/secrets/lambda-sync.pgpass PYTHONPATH=/opt/lambda-experimental/current:/opt/lambda-experimental/current/src PYTHONDONTWRITEBYTECODE=1 /opt/lambda-experimental/.venv/bin/python -m backend.platform.benchmarks.mls_chronological
+```
+
+Test bench-ul:
+- evaluează separat sezoanele 2024, 2025 și 2026;
+- selectează fereastra și priorul numai pe sezonul calendaristic anterior celui testat;
+- calculează Poisson deviance și îl compară cu media ligii din ultimele 12 luni;
+- procesează meciurile în ordine cronologică și nu folosește meciurile din aceeași zi înainte de calcul;
+- salvează rezultatele idempotent în **usa_mls.test_results**;
+- nu modifică formula activă și nu promovează parametri fără aprobarea explicită.
+
+Rezultatele pot fi **completed** sau **partial**; un sezon fără suficiente date istorice este raportat ca insuficient, nu este completat prin presupuneri.
