@@ -17,13 +17,13 @@ HISTORY_COLUMNS = (
     "home_team_id", "away_team_id", "home_goals", "away_goals",
 )
 STANDINGS_COLUMNS = (
-    "league_id", "season", "group_name", "team_id", "team_name",
-    "team_logo", "rank",
+    "league_id", "season", "group_name", "team_id", "team_name", "rank",
 )
+TEAMS_COLUMNS = ("team_id", "logo")
 
 
 def _column_access(cursor, table: str, required: tuple[str, ...]) -> list[dict[str, Any]]:
-    if table not in {"fixtures", "fixtures_history", "standings"}:
+    if table not in {"fixtures", "fixtures_history", "standings", "teams"}:
         raise ValueError("Unsupported MLS table")
     relation = f"public.{table}"
     cursor.execute(
@@ -51,13 +51,15 @@ def _column_access(cursor, table: str, required: tuple[str, ...]) -> list[dict[s
     ]
 
 
-def _grant_statement(missing: list[str]) -> str | None:
+def _grant_statement(table: str, missing: list[str]) -> str | None:
+    if table not in {"fixtures", "teams"}:
+        raise ValueError("Unsupported grant target")
     if not missing:
         return None
     columns = ", ".join(missing)
     return (
-        "GRANT SELECT (" + columns +
-        ") ON TABLE public.fixtures TO cartelinho_reader;"
+        f"GRANT SELECT ({columns}) ON TABLE public.{table} "
+        "TO cartelinho_reader;"
     )
 
 
@@ -72,6 +74,7 @@ def main() -> int:
             fixtures = _column_access(cursor, "fixtures", FIXTURES_COLUMNS)
             history_access = _column_access(cursor, "fixtures_history", HISTORY_COLUMNS)
             standings = _column_access(cursor, "standings", STANDINGS_COLUMNS)
+            teams = _column_access(cursor, "teams", TEAMS_COLUMNS)
             standings_ready = all(item["exists"] and item["select"] for item in standings)
             latest_season = None
             if standings_ready:
@@ -112,6 +115,26 @@ def main() -> int:
                     (league_id, latest_season),
                 )
                 future_fixture_count = int(cursor.fetchone()[0])
+            logos_ready = all(item["exists"] and item["select"] for item in teams)
+            logo_team_count = None
+            teams_with_logo = None
+            if logos_ready and standings_ready and latest_season is not None:
+                cursor.execute(
+                    """
+                    SELECT COUNT(DISTINCT s.team_id),
+                           COUNT(DISTINCT s.team_id) FILTER (
+                               WHERE NULLIF(BTRIM(t.logo), '') IS NOT NULL
+                           )
+                    FROM public.standings s
+                    LEFT JOIN public.teams t ON t.team_id = s.team_id
+                    WHERE s.league_id = %s AND s.season = %s
+                      AND s.group_name IN ('Western Conference', 'Eastern Conference')
+                    """,
+                    (league_id, latest_season),
+                )
+                logo_team_count, teams_with_logo = cursor.fetchone()
+                logo_team_count = int(logo_team_count or 0)
+                teams_with_logo = int(teams_with_logo or 0)
         connection.rollback()
     finally:
         if not connection.closed:
@@ -144,9 +167,11 @@ def main() -> int:
     fixtures_missing_privilege = [
         item["column"] for item in fixtures if item["exists"] and not item["select"]
     ]
-    fixtures_missing_schema = [
-        item["column"] for item in fixtures if not item["exists"]
+    fixtures_missing_schema = [item["column"] for item in fixtures if not item["exists"]]
+    teams_missing_privilege = [
+        item["column"] for item in teams if item["exists"] and not item["select"]
     ]
+    teams_missing_schema = [item["column"] for item in teams if not item["exists"]]
     report = {
         "database": "elefant",
         "role": "cartelinho_reader",
@@ -161,18 +186,28 @@ def main() -> int:
             "future_fixture_count": future_fixture_count,
             "missing_or_denied_columns": fixtures_missing_privilege + fixtures_missing_schema,
             "schema_missing_columns": fixtures_missing_schema,
-            "minimum_grant_if_columns_exist": _grant_statement(fixtures_missing_privilege),
+            "minimum_grant_if_columns_exist": _grant_statement("fixtures", fixtures_missing_privilege),
         },
         "standings": {
             "select_ready": standings_ready,
             "required_columns": standings,
+        },
+        "team_logos": {
+            "source": "public.teams.logo",
+            "join_key": "team_id",
+            "select_ready": logos_ready,
+            "required_columns": teams,
+            "teams_in_current_mls_standings": logo_team_count,
+            "teams_with_logo": teams_with_logo,
+            "missing_or_denied_columns": teams_missing_privilege + teams_missing_schema,
+            "minimum_grant_if_columns_exist": _grant_statement("teams", teams_missing_privilege),
         },
         "writes_performed": False,
         "grant_executed": False,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
     history_ready = history_report["status"] not in {"unavailable", "permission_or_schema_blocked"}
-    return 0 if read_only and standings_ready and history_ready else 2
+    return 0 if read_only and standings_ready and logos_ready and history_ready else 2
 
 
 if __name__ == "__main__":
