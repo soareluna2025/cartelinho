@@ -7,7 +7,7 @@ VALUES
     '2027-sprint',
     'MLS Sprint Season 2027',
     DATE '2027-02-19',
-    DATE '2027-05-08',
+    DATE '2027-05-31',
     $json$
     {
       "format_key": "conference_sprint",
@@ -18,6 +18,7 @@ VALUES
       "away_matches": 7,
       "regular_season_start": "2027-02-19",
       "regular_season_end": "2027-05-08",
+      "phase_end_window": "Memorial Day weekend, May 2027",
       "playoff_window": "Memorial Day weekend, May 2027",
       "playoff_structure_status": "not_verified_by_independent_sources",
       "conference_groups": [
