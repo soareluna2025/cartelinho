@@ -66,6 +66,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.get_by_role("button", name="Intră în Lambda").click()
         expect(page.locator("#home")).to_be_visible()
         expect(page.locator("#usaPanel")).to_be_hidden()
+        expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "false")
+        expect(page.locator("#usaArrow")).to_have_text("▾")
         expect(page.locator("#home .card")).to_have_count(1)
         expect(page.locator("#countryFooter")).to_have_text("ASA")
         expect(page.locator("#home")).not_to_contain_text("30 echipe")
@@ -75,6 +77,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "true")
         expect(page.locator("#usaArrow")).to_have_text("▴")
         expect(page.locator("#usaPanel")).to_be_visible()
+        assert page.locator("#usaPanel").evaluate("(panel) => panel.parentElement.id") == "usaCard"
         expect(page.get_by_text("Major League Soccer")).to_be_visible()
         logo_url = "https://media.api-sports.io/football/leagues/253.png"
         for selector in ("#usaPanel img[alt='Sigla Major League Soccer']",
@@ -82,10 +85,18 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
                          "#openEast img[alt='Sigla MLS Est']"):
             logo = page.locator(selector)
             expect(logo).to_have_count(1)
+            expect(logo).to_be_visible()
             expect(logo).to_have_attribute("src", logo_url)
             assert logo.evaluate("(img) => img.tagName.toLowerCase() === 'img'")
+            box = logo.bounding_box()
+            assert box is not None and box["width"] == 44 and box["height"] == 44
         expect(page.locator("#leagueLambda")).to_have_text("2,71")
         page.screenshot(path=str(artifacts / "03-usa-expanded-390x844.png"), full_page=True)
+        page.locator("#usaToggle").click()
+        expect(page.locator("#usaPanel")).to_be_hidden()
+        expect(page.locator("#usaArrow")).to_have_text("▾")
+        page.locator("#usaToggle").click()
+        expect(page.locator("#usaPanel")).to_be_visible()
 
         page.locator("#openWest").click()
         expect(page.locator("#conference")).to_be_visible()
