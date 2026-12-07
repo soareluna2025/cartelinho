@@ -44,3 +44,10 @@ jobs:
         run: python -m pytest -q lambda-experimental/backend/tests/test_postgres_service.py
       - name: Run Lambda tests
         run: python -m pytest -q lambda-experimental/backend/tests lambda-experimental/tests
+      - name: Upload iPhone-width screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-iphone-screenshot
+          path: artifacts/lambda-iphone-390x844.png
+          if-no-files-found: warn
