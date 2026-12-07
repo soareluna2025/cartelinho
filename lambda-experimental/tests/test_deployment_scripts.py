@@ -25,7 +25,7 @@ def test_updater_targets_existing_web_service_without_disabling_it():
     assert "LAMBDA_MLS_DATA_DIR=$PERSISTENT_DATA" in updater
     assert "systemctl restart" in updater
     assert "lambda-mls-api.service" not in updater
-    assert "systemctl disable" not in updater
+    assert 'systemctl disable "$WEB_SERVICE"' not in updater
     assert 'systemctl stop "$OLD_SERVICE"' not in updater
     assert "systemctl disable" not in updater
     for forbidden in ("scannerv2", "pm2", "nginx", "iptables", "ufw", "firewall-cmd"):
@@ -34,7 +34,7 @@ def test_updater_targets_existing_web_service_without_disabling_it():
 
 def test_updater_preflights_before_switch_and_keeps_releases_for_rollback():
     updater = (DEPLOY / "update-existing-install.sh").read_text()
-    assert updater.index("-m backend.leagues.mls.preflight") < updater.index("SWITCH_STARTED=1")
+    assert updater.index("-m backend.platform.db.lambda_preflight") < updater.index("SWITCH_STARTED=1")
     assert "automatic rollback" in updater
     assert "rm -rf \"$RELEASE\"" in updater
     assert "rm -rf \"$PERSISTENT_DATA\"" not in updater
@@ -46,7 +46,9 @@ def test_updater_preserves_service_user_port_and_systemd_sandbox():
     assert "User=lambda-web" in updater or "property=User" in updater
     assert "--port 8502" in updater
     assert "ReadWritePaths=$PERSISTENT_DATA" in updater
-    assert "LAMBDA_PGPASSFILE=$PASSFILE" in updater
+    assert "ln -sfn \"$RELEASE\" \"$CURRENT_LINK\"" in updater
+    assert "systemctl enable --now \"$SYNC_TIMER\"" in updater
+    assert "LAMBDA_WEB_PGPASSFILE=$PASSFILE" in updater
 
 
 def test_manual_rollback_restores_dropins_without_deleting_data_or_release():
@@ -56,3 +58,5 @@ def test_manual_rollback_restores_dropins_without_deleting_data_or_release():
     assert "systemctl restart" in rollback
     assert "rm -rf" not in rollback
     assert "PERSISTENT_DATA" not in rollback
+    assert "current-target" in rollback
+    assert "sync-timer-was-enabled" in rollback
