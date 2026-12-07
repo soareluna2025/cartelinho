@@ -26,7 +26,9 @@ The API requires no key in the published documentation. Data returned by the API
 
 ## Reconciliation rules
 - ASA team names are linked to PostgreSQL team names through an explicit 30-team mapping; fuzzy matching is not used.
-- ASA and PostgreSQL kickoff values are normalized to UTC before applying the configurable time tolerance.
+- ASA and PostgreSQL kickoff values are normalized to UTC before applying the configurable primary time tolerance.
+- If the primary tolerance does not match, a secondary window of up to 180 minutes is considered only when exactly one final PostgreSQL record has the identical ASA score; multiple exact-score candidates are marked ambiguous.
+- A unique non-final schedule row can be associated within 60 minutes only as a synchronization-lag record; it is never counted as a confirmed score match.
 - `fixtures_history` is the primary historical validation source; `fixtures` is reported separately as the current schedule/result view.
 - If ASA reports a final match while a PostgreSQL row is still non-final, it is classified as a synchronization/cron lag, not a score mismatch.
 - Score conflicts are counted only when both sources report a final status and both scores are present.
