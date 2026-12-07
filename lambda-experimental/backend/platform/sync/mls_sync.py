@@ -245,6 +245,70 @@ ON CONFLICT (venue_id) DO UPDATE SET
 """
 
 
+def _map_match_stats_group(group: list[dict[str, Any]], retrieved_at: datetime):
+    if not group:
+        return None, [], "unmatched"
+    fixture_id = _as_int(group[0].get("fixture_id"))
+    if fixture_id is None:
+        return None, [], "unmatched"
+    home_id = _as_int(group[0].get("home_team_id"))
+    away_id = _as_int(group[0].get("away_team_id"))
+    home_xg = away_xg = None
+    raw_group = []
+    payload = []
+    for item in group:
+        team_id = _as_int(item.get("team_id"))
+        source_id = f"{item.get('fixture_id')}:{item.get('team_id')}"
+        raw_item = {
+            "source_id": source_id,
+            "season": item.get("season"),
+            "fixture_id": item.get("fixture_id"),
+            "team_id": item.get("team_id"),
+            "team_name": item.get("team_name"),
+            "expected_goals": item.get("expected_goals"),
+            "created_at": item.get("created_at"),
+            "goals_prevented": item.get("goals_prevented"),
+        }
+        raw_group.append(raw_item)
+        payload.append(_jsonable(raw_item))
+        if team_id == home_id:
+            home_xg = item.get("expected_goals")
+        elif team_id == away_id:
+            away_xg = item.get("expected_goals")
+    status = "matched" if home_xg is not None and away_xg is not None else (
+        "partial" if home_xg is not None or away_xg is not None else "unmatched"
+    )
+    canonical = (
+        fixture_id, group[0].get("season"), home_id, away_id,
+        home_xg, away_xg, status, "match_stats", retrieved_at, Json(payload),
+    )
+    raw_values = _raw_values("elefant", "match_stats", raw_group, retrieved_at, "source_id")
+    return canonical, raw_values, status
+
+
+def _map_venue_row(row: dict[str, Any], id_column: str, retrieved_at: datetime):
+    raw_id = row.get(id_column)
+    raw_item = dict(row, source_id=raw_id, season=0)
+    raw_values = _raw_values("elefant", "venues", [raw_item], retrieved_at, "source_id")
+    venue_id = _as_int(raw_id)
+    if venue_id is None:
+        return None, raw_values
+    latitude_key = next((key for key in ("latitude", "lat") if row.get(key) is not None), None)
+    longitude_key = next((key for key in ("longitude", "lon", "lng") if row.get(key) is not None), None)
+    altitude_key = next((key for key in ("altitude_m", "altitude", "elevation_m", "elevation") if row.get(key) is not None), None)
+    canonical = (
+        venue_id,
+        _first(row, "venue_name", "name"),
+        _first(row, "venue_city", "city"),
+        _first(row, "country", "country_name"),
+        _as_decimal(row.get(latitude_key)) if latitude_key else None,
+        _as_decimal(row.get(longitude_key)) if longitude_key else None,
+        _as_decimal(row.get(altitude_key)) if altitude_key else None,
+        "elefant", retrieved_at, Json(_jsonable(row)),
+    )
+    return canonical, raw_values
+
+
 def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[str, Any]:
     columns = _source_columns(source_connection, "match_stats")
     required = {"fixture_id", "team_id", "expected_goals"}
@@ -276,43 +340,11 @@ def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[st
 
     def flush_group(group: list[dict[str, Any]]) -> None:
         nonlocal fixture_rows, matched, partial, source_rows
-        if not group:
+        canonical, raw_values, status = _map_match_stats_group(group, retrieved_at)
+        if canonical is None:
             return
-        fixture_id = _as_int(group[0].get("fixture_id"))
-        home_id = _as_int(group[0].get("home_team_id"))
-        away_id = _as_int(group[0].get("away_team_id"))
-        home_xg = away_xg = None
-        raw_group = []
-        payload = []
-        for item in group:
-            team_id = _as_int(item.get("team_id"))
-            source_id = f"{item.get('fixture_id')}:{item.get('team_id')}"
-            raw_item = {
-                "source_id": source_id,
-                "season": item.get("season"),
-                "fixture_id": item.get("fixture_id"),
-                "team_id": item.get("team_id"),
-                "team_name": item.get("team_name"),
-                "expected_goals": item.get("expected_goals"),
-                "created_at": item.get("created_at"),
-                "goals_prevented": item.get("goals_prevented"),
-            }
-            raw_group.append(raw_item)
-            payload.append(_jsonable(raw_item))
-            if team_id == home_id:
-                home_xg = item.get("expected_goals")
-            elif team_id == away_id:
-                away_xg = item.get("expected_goals")
-        if fixture_id is None:
-            return
-        status = "matched" if home_xg is not None and away_xg is not None else (
-            "partial" if home_xg is not None or away_xg is not None else "unmatched"
-        )
-        canonical_batch.append((
-            fixture_id, group[0].get("season"), home_id, away_id,
-            home_xg, away_xg, status, "match_stats", retrieved_at, Json(payload),
-        ))
-        raw_batch.extend(_raw_values("elefant", "match_stats", raw_group, retrieved_at, "source_id"))
+        canonical_batch.append(canonical)
+        raw_batch.extend(raw_values)
         fixture_rows += 1
         source_rows += len(group)
         if status == "matched":
@@ -372,29 +404,17 @@ def _sync_venues(source_connection: Any, target_connection: Any) -> dict[str, An
     query = f"SELECT * FROM public.venues ORDER BY {id_column}"
     for batch in _stream_rows(source_connection, query, (), "lambda_venues"):
         for row in batch:
-            raw_id = row.get(id_column)
-            venue_id = _as_int(raw_id)
-            raw_item = dict(row, source_id=raw_id, season=0)
-            raw_batch.extend(_raw_values("elefant", "venues", [raw_item], retrieved_at, "source_id"))
+            canonical, raw_values = _map_venue_row(row, id_column, retrieved_at)
+            raw_batch.extend(raw_values)
             source_rows += 1
-            if venue_id is None:
-                continue
-            latitude = _as_decimal(row.get(mapping["latitude"])) if mapping["latitude"] else None
-            longitude = _as_decimal(row.get(mapping["longitude"])) if mapping["longitude"] else None
-            altitude = _as_decimal(row.get(mapping["altitude_m"])) if mapping["altitude_m"] else None
-            canonical_batch.append((
-                venue_id,
-                row.get(mapping["name"]) if mapping["name"] else None,
-                row.get(mapping["city"]) if mapping["city"] else None,
-                row.get(mapping["country"]) if mapping["country"] else None,
-                latitude, longitude, altitude, "elefant", retrieved_at, Json(_jsonable(row)),
-            ))
-            venue_rows += 1
-            if latitude is not None and longitude is not None:
-                coordinate_rows += 1
-            if altitude is not None:
-                altitude_rows += 1
-            if len(canonical_batch) >= WRITE_BATCH_SIZE:
+            if canonical is not None:
+                canonical_batch.append(canonical)
+                venue_rows += 1
+                if canonical[4] is not None and canonical[5] is not None:
+                    coordinate_rows += 1
+                if canonical[6] is not None:
+                    altitude_rows += 1
+            if len(canonical_batch) >= WRITE_BATCH_SIZE or len(raw_batch) >= WRITE_BATCH_SIZE:
                 _write_batch(target_connection, VENUES_SQL, canonical_batch, raw_batch)
                 canonical_batch.clear()
                 raw_batch.clear()
@@ -596,6 +616,7 @@ def sync_mls() -> dict[str, Any]:
             )
 
         asa_report = _sync_asa(target_connection)
+        rows_written += asa_report.get("games_raw_rows", 0) + asa_report.get("game_xg_rows", 0)
         source_reports = (match_stats_report, venues_report, asa_report)
         status = "completed" if all(item["status"] == "available" for item in source_reports) else "partial"
         with target_connection.cursor() as cursor:
