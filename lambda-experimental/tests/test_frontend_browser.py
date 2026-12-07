@@ -22,7 +22,10 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
 
     def payload(path):
         if path == "/api/v1/mls/overview":
-            return {"data": {"lambda_total": "2,71"}, "database": "connected_read_only"}
+            return {"data": {"lambda_total": "2,71", "sections": [
+                {"id": "west", "name": "MLS Vest", "group_name": "Western Conference", "available": True},
+                {"id": "east", "name": "MLS Est", "group_name": "Eastern Conference", "available": True},
+            ]}, "database": "connected_read_only"}
         if path == "/api/v1/mls/standings/west":
             return {"data": west, "database": "connected_read_only"}
         if path == "/api/v1/mls/standings/east":
@@ -143,7 +146,10 @@ def test_no_schedule_uses_exact_unavailable_message():
 
     def payload(path):
         if path == "/api/v1/mls/overview":
-            return {"data": {"lambda_total": "—"}, "database": "connected_read_only"}
+            return {"data": {"lambda_total": "—", "sections": [
+                {"id": "west", "name": "MLS Vest", "group_name": "Western Conference", "available": True},
+                {"id": "east", "name": "MLS Est", "group_name": "Eastern Conference", "available": True},
+            ]}, "database": "connected_read_only"}
         if path == "/api/v1/mls/standings/west":
             return {"data": [{"id": 1, "name": "No Schedule FC", "position": 1,
                               "team_logo": None, "lambda": "—"}],
@@ -168,4 +174,50 @@ def test_no_schedule_uses_exact_unavailable_message():
         page.locator("#openWest").click()
         page.locator("#teams button.team").click()
         expect(page.get_by_text("Programul nu este disponibil încă")).to_be_visible()
+        browser.close()
+
+
+
+def test_2027_28_divisions_are_rendered_from_calendar_configuration():
+    html = TestClient(app).get("/").text.replace(
+        "<head>", '<head><base href="http://lambda.test/">', 1
+    )
+    divisions = [
+        {"id": "northeast", "name": "Northeast Division", "group_name": "Northeast Division", "available": True},
+        {"id": "southeast", "name": "Southeast Division", "group_name": "Southeast Division", "available": True},
+        {"id": "northwest", "name": "Northwest Division", "group_name": "Northwest Division", "available": True},
+        {"id": "southwest", "name": "Southwest Division", "group_name": "Southwest Division", "available": True},
+        {"id": "central", "name": "Central Division", "group_name": "Central Division", "available": True},
+    ]
+
+    def payload(path):
+        if path == "/api/v1/mls/overview":
+            return {"data": {"lambda_total": "2,70", "sections": [
+                {"id": "overall", "name": "Clasament general", "group_name": "Overall", "available": True},
+                *divisions,
+            ]}, "database": "connected_read_only"}
+        if path == "/api/v1/mls/standings/northeast":
+            return {"data": [{"id": 10, "name": "Northeast FC", "position": 1,
+                              "team_logo": "https://cdn.example/northeast.png", "lambda": "1,4"}],
+                    "database": "connected_read_only"}
+        return {"data": [], "database": "connected_read_only"}
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.route("http://lambda.test/api/v1/**", lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
+        ))
+        page.set_content(html, wait_until="domcontentloaded")
+        page.locator("#enterLambda").click()
+        page.locator("#usaToggle").click()
+        expect(page.locator("#openOverall")).to_be_visible()
+        for section_id in ("Northeast", "Southeast", "Northwest", "Southwest", "Central"):
+            logo = page.locator(f"#open{section_id} img")
+            expect(logo).to_have_count(1)
+            expect(logo).to_have_attribute("src", "https://media.api-sports.io/football/leagues/253.png")
+        page.locator("#openNortheast").click()
+        expect(page.locator("#conferenceTitle")).to_have_text("Northeast Division")
+        expect(page.locator("#teams button.team")).to_have_count(1)
         browser.close()
