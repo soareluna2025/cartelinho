@@ -13,12 +13,12 @@ FIXTURES_COLUMNS = (
     "home_team_id", "home_team_name", "away_team_id", "away_team_name",
 )
 HISTORY_COLUMNS = (
-    "fixture_id", "league_id", "match_date", "status_short",
+    "fixture_id", "league_id", "season", "match_date", "status_short",
     "home_team_id", "away_team_id", "home_goals", "away_goals",
 )
 STANDINGS_COLUMNS = (
     "league_id", "season", "group_name", "team_id", "team_name",
-    "team_logo", "rank", "updated_at",
+    "team_logo", "rank",
 )
 
 
@@ -86,6 +86,20 @@ def main() -> int:
                 )
                 season_row = cursor.fetchone()
                 latest_season = season_row[0] if season_row else None
+            history_ready_for_total = all(item["exists"] and item["select"] for item in history_access)
+            lambda_total_mls = None
+            if history_ready_for_total and latest_season is not None:
+                cursor.execute(
+                    """
+                    SELECT AVG(home_goals) + AVG(away_goals)
+                    FROM public.fixtures_history
+                    WHERE league_id = %s AND season = %s AND status_short = 'FT'
+                      AND home_goals IS NOT NULL AND away_goals IS NOT NULL
+                    """,
+                    (league_id, latest_season),
+                )
+                total_row = cursor.fetchone()
+                lambda_total_mls = float(total_row[0]) if total_row and total_row[0] is not None else None
             fixtures_ready = all(item["exists"] and item["select"] for item in fixtures)
             future_fixture_count = None
             if fixtures_ready and latest_season is not None:
@@ -139,6 +153,7 @@ def main() -> int:
         "transaction_read_only": read_only,
         "league_id": league_id,
         "latest_standings_season": latest_season,
+        "lambda_total_mls": lambda_total_mls,
         "history": history_report,
         "fixtures": {
             "required_columns": fixtures,

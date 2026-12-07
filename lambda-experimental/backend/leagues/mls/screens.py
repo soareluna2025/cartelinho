@@ -92,7 +92,7 @@ def _read_logo_map(cursor, season: int) -> dict[str, str | None]:
                team_id::text AS team_id, team_logo
         FROM public.standings
         WHERE league_id = %s AND season = %s
-        ORDER BY team_id, updated_at DESC NULLS LAST, rank ASC
+        ORDER BY team_id, rank ASC
         """,
         (MLS_LEAGUE_ID, season),
     )
@@ -121,7 +121,7 @@ def _read_future_fixtures(team_id: int, season: int) -> tuple[list[dict[str, Any
                     SELECT DISTINCT ON (team_id) team_id, team_logo
                     FROM public.standings
                     WHERE league_id = %s AND season = %s
-                    ORDER BY team_id, updated_at DESC NULLS LAST, rank ASC
+                    ORDER BY team_id, rank ASC
                 )
                 SELECT f.fixture_id::text AS fixture_id,
                        f.match_date::text AS match_date,
@@ -225,7 +225,7 @@ def standings(conference: str) -> dict[str, Any]:
                     SELECT team_id, team_name, team_logo, rank,
                            ROW_NUMBER() OVER (
                                PARTITION BY team_id
-                               ORDER BY updated_at DESC NULLS LAST, rank ASC
+                               ORDER BY rank ASC
                            ) AS row_number
                     FROM public.standings
                     WHERE league_id = %s AND season = %s AND group_name = %s
@@ -284,7 +284,7 @@ def team(team_id: str) -> dict[str, Any]:
                 SELECT team_name
                 FROM public.standings
                 WHERE league_id = %s AND season = %s AND team_id = %s
-                ORDER BY updated_at DESC NULLS LAST, rank ASC
+                ORDER BY rank ASC
                 LIMIT 1
                 """,
                 (MLS_LEAGUE_ID, season, numeric_team_id),
