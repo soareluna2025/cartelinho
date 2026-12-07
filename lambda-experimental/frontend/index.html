@@ -73,8 +73,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
           <span class="grow"><span class="title">Major League Soccer</span></span>
           <span style="text-align:right"><span class="lbl">Λ total</span><span class="big" id="leagueLambda" style="display:block;font-size:26px">—</span></span>
         </div>
-        <button class="row" id="openWest" style="width:100%"><img class="mls-logo" src="https://media.api-sports.io/football/leagues/253.png" alt="Sigla MLS Vest"><span class="grow"><span class="title">MLS Vest</span><span class="sub" style="display:block">Western Conference</span></span><span class="chev">›</span></button>
-        <button class="row" id="openEast" style="width:100%;border-top:1px solid var(--bor)"><img class="mls-logo" src="https://media.api-sports.io/football/leagues/253.png" alt="Sigla MLS Est"><span class="grow"><span class="title">MLS Est</span><span class="sub" style="display:block">Eastern Conference</span></span><span class="chev">›</span></button>
+        <div id="standingsSections" aria-label="Clasamente și divizii"></div>
       </div>
     </section>
     <footer class="country-footer" id="countryFooter">ASA</footer>
@@ -100,7 +99,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 </nav>
 <script>
 const screens=['splash','home','conference','team'];
-let current='splash',lastConference='west',selectedTeamId=null,teamReturn='conference';
+let current='splash',lastConference='west',lastGroupName='MLS Vest',selectedTeamId=null,teamReturn='conference';
 const $=id=>document.getElementById(id);
 function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));current=id;$('bottomNav').classList.toggle('hidden',id==='splash');window.scrollTo(0,0)}
 async function api(path){try{const r=await fetch('/api/v1'+path);if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}catch(_){return null}}
@@ -109,17 +108,37 @@ function text(tag,className,value){const el=document.createElement(tag);if(class
 function lambdaText(v){return v??'—'}
 function statBlock(a,b,c){const wrap=document.createElement('div');wrap.className='stats';[['Λ echipă',a],['Λ adversar',b],['Λ total',c]].forEach((x,i)=>{const cell=document.createElement('div');if(i===2)cell.className='t';cell.append(text('span','lbl',x[0]),text('b','',lambdaText(x[1])));wrap.append(cell)});return wrap}
 function empty(target,message){target.replaceChildren(text('div','empty',message))}
-async function loadOverview(){const r=await api('/mls/overview');$('leagueLambda').textContent=r?.data?.lambda_total??'—'}
+const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png';
+function renderSections(sections){
+ const container=$('standingsSections');container.replaceChildren();
+ (sections??[]).forEach((section,index)=>{
+  const button=document.createElement('button');button.className='row';button.type='button';
+  button.id=section.id==='west'?'openWest':section.id==='east'?'openEast':'open'+section.id.split(/[-_]/).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join('');
+  button.dataset.group=section.id;button.style.width='100%';
+  if(index)button.style.borderTop='1px solid var(--bor)';
+  if(section.available===false)button.disabled=true;
+  const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Sigla '+section.name;
+  const body=document.createElement('span');body.className='grow';
+  body.append(text('span','title',section.name));
+  if(section.group_name){const sub=text('span','sub',section.group_name);sub.style.display='block';body.append(sub)}
+  if(section.available===false){const sub=text('span','sub','Datele nu sunt disponibile încă');sub.style.display='block';body.append(sub)}
+  const arrow=text('span','chev','›');
+  button.append(logo,body,arrow);
+  button.addEventListener('click',()=>loadStandings(section.id,section.name,section.available!==false));
+  container.append(button);
+ });
+}
+async function loadOverview(){const r=await api('/mls/overview');$('leagueLambda').textContent=r?.data?.lambda_total??'—';renderSections(r?.data?.sections??[])}
 function teamCard(t){const b=document.createElement('button');b.className='row team';b.type='button';b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));const name=text('span','grow name',t.name);b.append(name,text('span','pill',t.lambda??'—'));b.addEventListener('click',()=>loadTeam(t.id,t.name));return b}
-async function loadConference(which){lastConference=which;$('conferenceTitle').textContent=which==='west'?'MLS Vest':'MLS Est';const box=$('teams');box.replaceChildren();const r=await api('/mls/standings/'+which);const rows=r?.data??[];if(r?.database==='unavailable'||!rows.length){empty(box,'Clasamentul nu este disponibil momentan.')}else rows.forEach(t=>box.append(teamCard(t)));show('conference')}
+async function loadStandings(which,displayName,available=true){lastConference=which;lastGroupName=displayName;$('conferenceTitle').textContent=displayName;const box=$('teams');box.replaceChildren();if(!available){empty(box,'Clasamentul nu este disponibil încă pentru acest format.');show('conference');return}const r=await api('/mls/standings/'+encodeURIComponent(which));const rows=r?.data??[];if(r?.database==='unavailable'||!rows.length){empty(box,r?.error==='single_table_group_not_configured'?'Clasamentul general nu este încă mapat la sursa de date.':'Clasamentul nu este disponibil momentan.')}else rows.forEach(t=>box.append(teamCard(t)));show('conference')}
 function matchCard(m,upcoming){const card=document.createElement('div');card.className='card detail';const row=document.createElement('div');row.className='row';row.append(crest(m.opponent_logo,m.opponent));const body=document.createElement('div');body.className='grow';body.append(text('div','name',m.opponent));body.append(text('div','meta',(m.date??'—')+' · '+(m.venue??'—')));row.append(body);if(upcoming)row.append(text('span','vs','PROGRAMAT'));else row.append(text('span','score',m.score??'—'));card.append(row);card.append(statBlock(m.lambda_team,m.lambda_opponent,m.lambda_total));return card}
-async function loadTeam(id,name){selectedTeamId=id;teamReturn='conference';$('teamBack').onclick=()=>show(teamReturn);$('teamName').textContent=name??'—';$('teamConference').textContent=lastConference==='west'?'MLS Vest':'MLS Est';empty($('upcoming'),'Se încarcă…');empty($('played'),'Se încarcă…');show('team');const r=await api('/mls/teams/'+encodeURIComponent(id));const d=r?.data;if(!d){empty($('upcoming'),'Programul nu este disponibil încă');empty($('played'),'Meciurile nu sunt disponibile momentan.');return}
+async function loadTeam(id,name){selectedTeamId=id;teamReturn='conference';$('teamBack').onclick=()=>show(teamReturn);$('teamName').textContent=name??'—';$('teamConference').textContent=lastGroupName;empty($('upcoming'),'Se încarcă…');empty($('played'),'Se încarcă…');show('team');const r=await api('/mls/teams/'+encodeURIComponent(id));const d=r?.data;if(!d){empty($('upcoming'),'Programul nu este disponibil încă');empty($('played'),'Meciurile nu sunt disponibile momentan.');return}
  $('teamName').textContent=d.name??name??'—';$('teamLambda').textContent=lambdaText(d.lambda);$('teamHeaderCrest').replaceChildren();if(d.team_logo){const headImg=document.createElement('img');headImg.src=d.team_logo;headImg.alt=d.name??'';$('teamHeaderCrest').append(headImg)}$('teamHeroCrest').replaceChildren();if(d.team_logo){const img=document.createElement('img');img.src=d.team_logo;img.alt=d.name??'';$('teamHeroCrest').append(img)}
  const upcoming=$('upcoming');upcoming.replaceChildren();if(!d.next_three?.length){empty(upcoming,d.schedule_message??'Programul nu este disponibil încă')}else d.next_three.forEach(m=>upcoming.append(matchCard(m,true)));
  const played=$('played');played.replaceChildren();if(!d.last_five?.length){empty(played,'Meciurile nu sunt disponibile momentan.')}else d.last_five.forEach(m=>played.append(matchCard(m,false)));
 }
 $('enterLambda').addEventListener('click',()=>show('home'));
-$('usaToggle').addEventListener('click',async()=>{const open=$('usaToggle').getAttribute('aria-expanded')!=='true';$('usaToggle').setAttribute('aria-expanded',String(open));$('usaArrow').textContent=open?'▴':'▾';$('usaPanel').hidden=!open;if(open)await loadOverview()});$('openWest').addEventListener('click',()=>loadConference('west'));$('openEast').addEventListener('click',()=>loadConference('east'));
+$('usaToggle').addEventListener('click',async()=>{const open=$('usaToggle').getAttribute('aria-expanded')!=='true';$('usaToggle').setAttribute('aria-expanded',String(open));$('usaArrow').textContent=open?'▴':'▾';$('usaPanel').hidden=!open;if(open)await loadOverview()});
 document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.back)));
 
 </script>
