@@ -31,7 +31,7 @@ def _latest_season(cursor) -> int | None:
     cursor.execute(
         """
         SELECT MAX(season)
-        FROM public.standings
+        FROM usa_mls.standings
         WHERE league_id = %s
           AND group_name IN ('Western Conference', 'Eastern Conference')
         """,
@@ -53,7 +53,7 @@ def _read_history(cursor) -> list[dict[str, Any]]:
                away_team_name,
                home_goals,
                away_goals
-        FROM public.fixtures_history
+        FROM usa_mls.matches
         WHERE league_id = %s
           AND status_short = 'FT'
           AND home_team_id IS NOT NULL
@@ -74,8 +74,8 @@ def _read_logo_map(cursor, season: int) -> dict[str, str | None]:
         """
         SELECT DISTINCT ON (t.team_id)
                t.team_id::text AS team_id, t.logo
-        FROM public.teams AS t
-        INNER JOIN public.standings AS s ON s.team_id = t.team_id
+        FROM usa_mls.teams AS t
+        INNER JOIN usa_mls.standings AS s ON s.team_id = t.team_id
         WHERE s.league_id = %s AND s.season = %s
         ORDER BY t.team_id, (NULLIF(BTRIM(t.logo), '') IS NULL), t.logo
         """,
@@ -139,9 +139,9 @@ def _read_future_fixtures(team_id: int) -> tuple[list[dict[str, Any]], str]:
                        f.away_team_id::text AS away_team_id,
                        f.away_team_name,
                        al.logo AS away_team_logo
-                FROM public.fixtures f
-                LEFT JOIN public.teams hl ON hl.team_id = f.home_team_id
-                LEFT JOIN public.teams al ON al.team_id = f.away_team_id
+                FROM usa_mls.schedule f
+                LEFT JOIN usa_mls.teams hl ON hl.team_id = f.home_team_id
+                LEFT JOIN usa_mls.teams al ON al.team_id = f.away_team_id
                 WHERE f.league_id = %s
                   AND f.match_date > NOW()
                   AND (f.home_team_id = %s OR f.away_team_id = %s)
@@ -180,7 +180,7 @@ def overview() -> dict[str, Any]:
                 cursor.execute(
                     """
                     SELECT AVG(home_goals) + AVG(away_goals)
-                    FROM public.fixtures_history
+                    FROM usa_mls.matches
                     WHERE league_id = %s AND status_short = 'FT'
                       AND match_date >= NOW() - INTERVAL '12 months'
                       AND match_date <= NOW()
@@ -235,7 +235,7 @@ def standings(conference: str) -> dict[str, Any]:
                                PARTITION BY team_id
                                ORDER BY rank ASC
                            ) AS row_number
-                    FROM public.standings
+                    FROM usa_mls.standings
                     WHERE league_id = %s AND season = %s AND group_name = %s
                 )
                 SELECT team_id, team_name, rank
@@ -291,7 +291,7 @@ def team(team_id: str) -> dict[str, Any]:
             cursor.execute(
                 """
                 SELECT team_name
-                FROM public.standings
+                FROM usa_mls.standings
                 WHERE league_id = %s AND season = %s AND team_id = %s
                 ORDER BY rank ASC
                 LIMIT 1

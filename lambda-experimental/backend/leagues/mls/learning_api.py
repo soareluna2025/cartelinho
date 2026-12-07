@@ -51,7 +51,7 @@ def _read_mls_history() -> list[dict[str, Any]]:
                        home_team_id::text AS home_team_id,
                        away_team_id::text AS away_team_id,
                        home_goals, away_goals
-                FROM public.fixtures_history
+                FROM usa_mls.matches
                 WHERE league_id = %s AND status_short = 'FT'
                   AND match_date IS NOT NULL
                   AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
@@ -76,7 +76,7 @@ def _read_upcoming_fixtures() -> tuple[list[dict[str, Any]], str]:
             cursor.execute(
                 """
                 SELECT MAX(season)
-                FROM public.standings
+                FROM usa_mls.standings
                 WHERE league_id = %s
                   AND group_name IN ('Western Conference', 'Eastern Conference')
                 """,
@@ -93,7 +93,7 @@ def _read_upcoming_fixtures() -> tuple[list[dict[str, Any]], str]:
                        to_char(match_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS match_day,
                        home_team_id::text AS home_team_id,
                        away_team_id::text AS away_team_id
-                FROM public.fixtures
+                FROM usa_mls.schedule
                 WHERE league_id = %s AND season = %s AND match_date > NOW()
                 ORDER BY match_date ASC, fixture_id ASC
                 """,
@@ -150,8 +150,8 @@ def _run() -> dict[str, Any]:
         "engine_id": "mls-usa",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "run_type": "manual_or_scheduled",
-        "data_source": "PostgreSQL elefant / fixtures_history",
-        "database_access": "SELECT_ONLY_TRANSACTION_READ_ONLY_VERIFIED",
+        "data_source": "Lambda PostgreSQL / usa_mls.matches",
+        "database_access": "LAMBDA_WEB_SELECT_ONLY_TRANSACTION_READ_ONLY_VERIFIED",
         "scope": {"league_id": _configured_league_id(), "status": "FT"},
         "matches_loaded": len(rows),
         "formula_version": ACTIVE_CONFIG.version,

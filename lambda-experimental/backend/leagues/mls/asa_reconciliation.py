@@ -241,14 +241,14 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT fixture_id, match_date, home_team_name, away_team_name, "
-                "status_short, home_goals, away_goals FROM public.fixtures_history "
+                "status_short, home_goals, away_goals FROM usa_mls.matches "
                 "WHERE league_id = %s AND season = %s",
                 (253, season),
             )
             history_rows = cursor.fetchall()
             cursor.execute(
                 "SELECT fixture_id, match_date, home_team_name, away_team_name, "
-                "status_short, home_goals, away_goals FROM public.fixtures "
+                "status_short, home_goals, away_goals FROM usa_mls.schedule "
                 "WHERE league_id = %s AND season = %s",
                 (253, season),
             )
@@ -286,8 +286,8 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
             "kickoff_tolerance_minutes": tolerance_minutes,
             "extended_time_fallback_minutes": 180,
             "extended_time_rule": "Only a unique final PostgreSQL record with the exact ASA score can match outside the primary tolerance; a unique non-final schedule row may match within 60 minutes and is reported as synchronization lag.",
-            "historical_validation_table": "public.fixtures_history",
-            "current_schedule_table": "public.fixtures",
+            "historical_validation_table": "usa_mls.matches",
+            "current_schedule_table": "usa_mls.schedule",
             "status_lag_policy": "ASA final with PostgreSQL non-final is reported as postgres_record_not_final_yet, not as a score mismatch.",
         },
         "asa_games_count": len(games),
