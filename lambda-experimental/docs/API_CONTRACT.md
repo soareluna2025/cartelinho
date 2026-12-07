@@ -35,6 +35,13 @@ its learning process are validated and the next competition is selected.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Process health only |
+| GET | `/api/v1/mls/sources/asa/status?season=2026` | ASA connectivity and MLS xG coverage |
+| GET | `/api/v1/mls/sources/asa/games?season=2026` | ASA MLS games |
+| GET | `/api/v1/mls/sources/asa/games/xgoals?season=2026` | ASA match-level xG |
+| GET | `/api/v1/mls/sources/asa/teams/xgoals?season=2026` | ASA team-level xG |
+| GET | `/api/v1/mls/sources/asa/players/xgoals?season=2026` | ASA player-level xG |
+| GET | `/api/v1/mls/sources/asa/games/{game_id}/shots` | ASA shot-level records for one ASA game ID |
+| GET | `/api/v1/mls/sources/asa/reconciliation?season=2026&tolerance_minutes=15` | Read-only ASA-to-PostgreSQL match reconciliation; UTC and explicit team aliases |
 | GET | `/api/v1/engines` | List registered engines |
 | GET | `/api/v1/engines/{engine_id}` | Engine metadata |
 | GET | `/api/v1/engines/{engine_id}/status` | Engine and source status |
@@ -119,3 +126,16 @@ but fitted parameters and learning datasets are not shared by default.
 - The API opens no database connection during import/startup.
 - No secrets in repository or frontend.
 - No deployment, service start or public exposure without separate approval.
+
+
+## 10. ASA MLS source adapter
+
+The MLS backend exposes a read-only adapter for the public American Soccer Analysis API. It performs no network request during application startup and requires no API key. Requests are allow-listed, time-limited, and response-size limited.
+
+ASA payloads remain separate from PostgreSQL fixtures and from Lambda values. The adapter returns the original source payload alongside a convenience list of records, source URL, retrieval context, attribution and license. The frontend shows the ASA connection/coverage state and attribution.
+
+**License and attribution:** ASA states that data returned by its API is licensed under CC BY-SA 4.0. Lambda must preserve the ASA attribution and comply with the license's share-alike requirements for adapted material. Source data must not be presented as Lambda's own model output.
+
+The source status endpoint compares ASA game IDs with ASA game-xG IDs only. The separate reconciliation endpoint compares ASA games against `fixtures_history` and `fixtures` using an explicit 30-team name mapping and UTC-normalized kickoff timestamps. It first applies the configured kickoff tolerance. Outside that window, it accepts only a unique final PostgreSQL record with an identical ASA score within a 180-minute ceiling; collisions are marked ambiguous. A unique non-final schedule row may be associated within 60 minutes, but is reported only as synchronization lag and never as a confirmed score match. Score conflicts are counted only when both records are final. No external xG is added to the Lambda engine until full-season reconciliation is validated.
+
+Current implementation scope: source connectivity, source payload retrieval, attribution, an on-dashboard source status card and a read-only PostgreSQL reconciliation report. Persistent ingestion and use of ASA xG as a model feature remain pending validation.

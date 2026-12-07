@@ -1,6 +1,12 @@
 name: Lambda Experimental tests
 
 on:
+  push:
+    branches:
+      - "feat/asa-mls-source"
+    paths:
+      - "lambda-experimental/**"
+      - ".github/workflows/lambda-experimental-tests.yml"
   pull_request:
     paths:
       - "lambda-experimental/**"
