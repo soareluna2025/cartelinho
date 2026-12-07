@@ -108,8 +108,8 @@ runuser -u lambda-web -- env \
     LAMBDA_PGPASSFILE="$RELEASE/.pgpass" \
     LAMBDA_MLS_DATA_DIR="$RELEASE/data" \
     PYTHONPATH="$RELEASE:$RELEASE/src" \
-    "$VENV/bin/python" -c 'from backend.core.read_only_db import connect_read_only; c=connect_read_only(); c.close()' \
-    || fail "The dedicated Lambda user could not verify the read-only PostgreSQL connection."
+    "$VENV/bin/python" -m backend.leagues.mls.preflight \
+    || fail "The read-only MLS data preflight failed; the previous API service has not been stopped."
 
 sed -e "s|@RELEASE@|$RELEASE|g" -e "s|@VENV@|$VENV|g" \
     "$RELEASE/deploy/systemd/lambda-mls-web.service" \

@@ -25,6 +25,7 @@ def test_installer_is_scoped_and_contains_no_firewall_or_alohascan_actions():
     ):
         assert forbidden not in installer
     assert "git archive" in installer
+    assert "-m backend.leagues.mls.preflight" in installer
     assert "lambda-web" in installer
     assert "lambda-mls-api.service" in installer
     assert "curl --silent --show-error --fail http://127.0.0.1:8502/health" in installer

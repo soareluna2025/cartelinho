@@ -1,0 +1,164 @@
+"""Read-only server preflight for actual MLS data and SELECT column privileges."""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from backend.core.read_only_db import connect_read_only
+from backend.leagues.mls.engine import ACTIVE_CONFIG, run_chronological_engine
+from backend.leagues.mls.learning_api import _configured_league_id, _read_mls_history
+
+FIXTURES_COLUMNS = (
+    "fixture_id", "league_id", "season", "match_date",
+    "home_team_id", "home_team_name", "away_team_id", "away_team_name",
+)
+HISTORY_COLUMNS = (
+    "fixture_id", "league_id", "match_date", "status_short",
+    "home_team_id", "away_team_id", "home_goals", "away_goals",
+)
+STANDINGS_COLUMNS = (
+    "league_id", "season", "group_name", "team_id", "team_name",
+    "team_logo", "rank", "updated_at",
+)
+
+
+def _column_access(cursor, table: str, required: tuple[str, ...]) -> list[dict[str, Any]]:
+    if table not in {"fixtures", "fixtures_history", "standings"}:
+        raise ValueError("Unsupported MLS table")
+    relation = f"public.{table}"
+    cursor.execute(
+        f"""
+        SELECT req.column_name,
+               (a.attnum IS NOT NULL) AS column_exists,
+               CASE WHEN a.attnum IS NULL THEN FALSE
+                    ELSE has_column_privilege(
+                        current_user, '{relation}'::regclass, a.attnum, 'SELECT'
+                    )
+               END AS can_select
+        FROM unnest(%s::text[]) AS req(column_name)
+        LEFT JOIN pg_attribute a
+          ON a.attrelid = '{relation}'::regclass
+         AND a.attname = req.column_name
+         AND a.attnum > 0
+         AND NOT a.attisdropped
+        ORDER BY array_position(%s::text[], req.column_name)
+        """,
+        (list(required), list(required)),
+    )
+    return [
+        {"column": name, "exists": bool(exists), "select": bool(can_select)}
+        for name, exists, can_select in cursor.fetchall()
+    ]
+
+
+def _grant_statement(missing: list[str]) -> str | None:
+    if not missing:
+        return None
+    columns = ", ".join(missing)
+    return (
+        "GRANT SELECT (" + columns +
+        ") ON TABLE public.fixtures TO cartelinho_reader;"
+    )
+
+
+def main() -> int:
+    league_id = _configured_league_id()
+    connection = connect_read_only()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SET TRANSACTION READ ONLY")
+            cursor.execute("SHOW transaction_read_only")
+            read_only = cursor.fetchone()[0] == "on"
+            fixtures = _column_access(cursor, "fixtures", FIXTURES_COLUMNS)
+            history_access = _column_access(cursor, "fixtures_history", HISTORY_COLUMNS)
+            standings = _column_access(cursor, "standings", STANDINGS_COLUMNS)
+            standings_ready = all(item["exists"] and item["select"] for item in standings)
+            latest_season = None
+            if standings_ready:
+                cursor.execute(
+                    """
+                    SELECT MAX(season)
+                    FROM public.standings
+                    WHERE league_id = %s
+                      AND group_name IN ('Western Conference', 'Eastern Conference')
+                    """,
+                    (league_id,),
+                )
+                season_row = cursor.fetchone()
+                latest_season = season_row[0] if season_row else None
+            fixtures_ready = all(item["exists"] and item["select"] for item in fixtures)
+            future_fixture_count = None
+            if fixtures_ready and latest_season is not None:
+                cursor.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM public.fixtures
+                    WHERE league_id = %s AND season = %s AND match_date > NOW()
+                    """,
+                    (league_id, latest_season),
+                )
+                future_fixture_count = int(cursor.fetchone()[0])
+        connection.rollback()
+    finally:
+        if not connection.closed:
+            connection.rollback()
+            connection.close()
+
+    history_report: dict[str, Any]
+    if all(item["exists"] and item["select"] for item in history_access):
+        try:
+            rows = _read_mls_history()
+            engine = run_chronological_engine(rows, ACTIVE_CONFIG)
+            history_report = {
+                "status": engine["status"],
+                "matches_loaded": engine["matches_loaded"],
+                "matches_calculated": engine["matches_calculated"],
+                "formula_version": engine["formula_version"],
+                "metrics": engine["metrics"],
+            }
+        except Exception as exc:
+            history_report = {"status": "unavailable", "error_type": type(exc).__name__}
+    else:
+        history_report = {
+            "status": "permission_or_schema_blocked",
+            "missing_or_denied_columns": [
+                item["column"] for item in history_access
+                if not item["exists"] or not item["select"]
+            ],
+        }
+
+    fixtures_missing_privilege = [
+        item["column"] for item in fixtures if item["exists"] and not item["select"]
+    ]
+    fixtures_missing_schema = [
+        item["column"] for item in fixtures if not item["exists"]
+    ]
+    report = {
+        "database": "elefant",
+        "role": "cartelinho_reader",
+        "transaction_read_only": read_only,
+        "league_id": league_id,
+        "latest_standings_season": latest_season,
+        "history": history_report,
+        "fixtures": {
+            "required_columns": fixtures,
+            "select_ready": all(item["exists"] and item["select"] for item in fixtures),
+            "future_fixture_count": future_fixture_count,
+            "missing_or_denied_columns": fixtures_missing_privilege + fixtures_missing_schema,
+            "schema_missing_columns": fixtures_missing_schema,
+            "minimum_grant_if_columns_exist": _grant_statement(fixtures_missing_privilege),
+        },
+        "standings": {
+            "select_ready": standings_ready,
+            "required_columns": standings,
+        },
+        "writes_performed": False,
+        "grant_executed": False,
+    }
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    history_ready = history_report["status"] not in {"unavailable", "permission_or_schema_blocked"}
+    return 0 if read_only and standings_ready and history_ready else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
