@@ -82,3 +82,22 @@ Test bench-ul:
 - nu modifică formula activă și nu promovează parametri fără aprobarea explicită.
 
 Rezultatele pot fi **completed** sau **partial**; un sezon fără suficiente date istorice este raportat ca insuficient, nu este completat prin presupuneri.
+
+
+## Etapa 4 — audit de disponibilitate pentru formula experimentală
+
+Comanda este read-only și raportează separat acoperirea pentru xG din match_stats, xG ASA, altitudine, distanța de deplasare și zilele de odihnă:
+
+```bash
+sudo -u lambda-sync env LAMBDA_SYNC_PGPASSFILE=/opt/lambda-experimental/secrets/lambda-sync.pgpass PYTHONPATH=/opt/lambda-experimental/current:/opt/lambda-experimental/current/src PYTHONDONTWRITEBYTECODE=1 /opt/lambda-experimental/.venv/bin/python -m backend.platform.benchmarks.mls_feature_data
+```
+
+## Etapa 5 — candidați de formulă, fără promovare automată
+
+După audit, rulează:
+
+```bash
+sudo -u lambda-sync env LAMBDA_SYNC_PGPASSFILE=/opt/lambda-experimental/secrets/lambda-sync.pgpass PYTHONPATH=/opt/lambda-experimental/current:/opt/lambda-experimental/current/src PYTHONDONTWRITEBYTECODE=1 /opt/lambda-experimental/.venv/bin/python -m backend.platform.benchmarks.mls_feature_candidates
+```
+
+Fiecare feature este calibrat pe sezonul anterior și testat separat în 2024, 2025 și 2026. Un feature este eligibil numai dacă bate atât media ligii din ultimele 12 luni, cât și formula activă, în toate cele trei sezoane, cu minimum 30 de meciuri evaluate. xG match_stats și ASA sunt experimente distincte. Forța adversarului și regularizarea eșantioanelor mici sunt deja prezente în formula activă și nu sunt dublate. Niciun rezultat nu schimbă formula activă; promovarea cere aprobarea explicită.
