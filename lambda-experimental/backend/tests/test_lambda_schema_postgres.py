@@ -81,10 +81,30 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone()[0] is False
             cur.execute("SELECT has_table_privilege('lambda_sync', 'usa_mls.matches', 'INSERT')")
             assert cur.fetchone()[0] is True
-            cur.execute("SELECT count(*) FROM common.sync_journal")
-            assert cur.fetchone()[0] == 0
+            cur.execute("""
+                INSERT INTO usa_mls.standings
+                    (league_id, season, group_name, team_id, team_name, rank)
+                VALUES (253, 2026, 'Western Conference', 1, 'Home', 1)
+            """)
+            cur.execute("""
+                INSERT INTO usa_mls.teams (team_id, team_name, logo)
+                VALUES (1, 'Home', 'https://example.test/home.png')
+            """)
+            cur.execute("""
+                INSERT INTO common.sync_journal (source_name, status, details)
+                VALUES ('elefant+ASA', 'completed',
+                        '{"source_match_count":1,"lambda_match_count":1}'::jsonb)
+            """)
     finally:
         admin.close()
+
+    from backend.platform.db.lambda_preflight import run_lambda_preflight
+
+    preflight_connection = psycopg2.connect(_dsn_for_user(dsn, "lambda_web"))
+    preflight_connection.autocommit = True
+    report = run_lambda_preflight(lambda: preflight_connection)
+    assert report["ready"] is True
+    assert report["finished_matches"] == 1
 
     web = psycopg2.connect(_dsn_for_user(dsn, "lambda_web"))
     web.autocommit = True
