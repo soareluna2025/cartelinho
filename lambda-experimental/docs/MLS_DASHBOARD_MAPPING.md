@@ -7,8 +7,8 @@
 | 1 — Intrare | Sigla Λ și wordmark LAMBDA, pe fundalul machetei | Static |
 | 2 — Campionat | Un singur card MLS, sigla ligii, „Major League Soccer”, „30 echipe” | Static |
 | 3 — MLS | Lambda total MLS, apoi numai MLS Vest și MLS Est | `fixtures_history`, `standings` |
-| 4 — Conferință | Clasament sortat după `rank`, sigla fiecărei echipe și Lambda echipă | `standings`, `fixtures_history` |
-| 5 — Echipă | Sigla și Lambda echipei; „Următoarele 3 meciuri”; „Ultimele 5 meciuri” | `fixtures`, `fixtures_history`, snapshot Lambda |
+| 4 — Conferință | Clasament sortat după `rank`, sigla fiecărei echipe și Lambda echipă | `standings`, `teams`, `fixtures_history` |
+| 5 — Echipă | Sigla și Lambda echipei; „Următoarele 3 meciuri”; „Ultimele 5 meciuri” | `teams`, `fixtures`, `fixtures_history`, snapshot Lambda |
 
 ## API
 
@@ -22,7 +22,7 @@
 
 ## Sigle
 
-Siglele echipelor provin din `standings.team_logo`, asociate prin `team_id`. Nu se generează URL-uri din nume și nu se folosesc sigle-placeholder. Imaginile sunt afișate libere, fără cerc sau fundal, la dimensiuni uniforme de 32×32 px (44×44 px în cardul mare). Sigla MLS de pe ecranul 2 este `https://media.api-sports.io/football/leagues/253.png`.
+Siglele echipelor provin din `teams.logo`, asociate prin `team_id` cu echipele sezonului MLS din `standings`. `standings.team_logo` nu este folosit, deoarece este gol pentru echipele MLS verificate. Nu se generează URL-uri din nume și nu se folosesc sigle-placeholder. Imaginile sunt afișate libere, fără cerc sau fundal, la dimensiuni uniforme de 32×32 px (44×44 px în cardul mare). Sigla MLS de pe ecranul 2 este `https://media.api-sports.io/football/leagues/253.png`.
 
 ## Date și fusuri orare
 
