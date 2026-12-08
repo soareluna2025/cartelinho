@@ -182,7 +182,7 @@ def test_team_screen_reads_completed_matches_only_and_converts_timezone():
     _read_history(cursor)
     sql = cursor.execute.call_args.args[0]
     assert "FROM usa_mls.matches" in sql
-    assert "status_short = 'FT'" in sql
+    assert "status_short IN ('FT', 'AET', 'PEN')" in sql
     assert "home_team_id" in sql and "away_team_id" in sql
     assert "to_char(match_date AT TIME ZONE 'UTC'" in sql
 
