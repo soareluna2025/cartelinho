@@ -57,7 +57,7 @@ jobs:
           sudo apt-get install -y postgresql-client
           python -m pip install --upgrade pip
           python -m pip install --disable-pip-version-check -r lambda-experimental/requirements-dev.txt
-      - name: Execute the real updater and rollback twice from release 89ed0cd
+      - name: Execute the real updater and rollback twice from server release 3556fef
         env:
           SOURCE_POSTGRES_PASSWORD: source-ci-password
           LAMBDA_POSTGRES_PASSWORD: lambda-ci-password

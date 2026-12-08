@@ -71,8 +71,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             """)
             cur.execute("SELECT status_short, status_long FROM usa_mls.schedule WHERE fixture_id=900002")
             assert cur.fetchone() == ("PST", "Match postponed")
-            # A postponed fixture keeps its original frozen Lambda record and
-            # receives a separate snapshot for the revised kickoff.
+            # The primary key remains fixture_id: rescheduling updates the current
+            # row and archives the frozen version before replacing its kickoff.
             cur.execute("""
                 INSERT INTO usa_mls.schedule
                     (fixture_id, league_id, season, match_date, status_short)
@@ -97,17 +97,42 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
                      lambda_away, lambda_total, formula_version)
                 SELECT 900005, match_date, now(), 1.4, 1.0, 2.4, 'after-reschedule'
                 FROM usa_mls.schedule WHERE fixture_id = 900005
+                ON CONFLICT (fixture_id) DO UPDATE SET
+                    match_start=EXCLUDED.match_start,
+                    calculated_at=EXCLUDED.calculated_at,
+                    lambda_home=EXCLUDED.lambda_home,
+                    lambda_away=EXCLUDED.lambda_away,
+                    lambda_total=EXCLUDED.lambda_total,
+                    formula_version=EXCLUDED.formula_version
+                WHERE (
+                    usa_mls.lambda_snapshots.frozen_at IS NULL
+                    AND usa_mls.lambda_snapshots.match_start > clock_timestamp()
+                ) OR (
+                    usa_mls.lambda_snapshots.match_start IS DISTINCT FROM EXCLUDED.match_start
+                    AND EXCLUDED.match_start > clock_timestamp()
+                )
             """)
             cur.execute("SELECT count(*) FROM usa_mls.lambda_snapshots WHERE fixture_id=900005")
-            assert cur.fetchone()[0] == 2
+            assert cur.fetchone()[0] == 1
             cur.execute("""
-                SELECT s.lambda_total, s.formula_version
-                FROM usa_mls.schedule f
-                JOIN usa_mls.lambda_snapshots s
-                  ON s.fixture_id=f.fixture_id AND s.match_start=f.match_date
-                WHERE f.fixture_id=900005
+                SELECT lambda_total, formula_version, frozen_at
+                FROM usa_mls.lambda_snapshots WHERE fixture_id=900005
             """)
-            assert (float(cur.fetchone()[0]), "after-reschedule") == (2.4, "after-reschedule")
+            current_snapshot = cur.fetchone()
+            assert (float(current_snapshot[0]), current_snapshot[1], current_snapshot[2]) == (2.4, "after-reschedule", None)
+            cur.execute("""
+                SELECT lambda_total, formula_version, frozen_at
+                FROM usa_mls.lambda_snapshots_history WHERE fixture_id=900005
+            """)
+            archived_snapshot = cur.fetchone()
+            assert (float(archived_snapshot[0]), archived_snapshot[1]) == (2.0, "before-reschedule")
+            assert archived_snapshot[2] is not None
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.lambda_snapshots_history', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.lambda_snapshots_history', 'INSERT')")
+            assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_sync', 'usa_mls.lambda_snapshots_history', 'INSERT')")
+            assert cur.fetchone()[0] is True
             cur.execute("SELECT has_column_privilege('lambda_web', 'usa_mls.schedule', 'status_short', 'SELECT')")
             assert cur.fetchone()[0] is True
             cur.execute("""

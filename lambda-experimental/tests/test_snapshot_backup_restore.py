@@ -49,7 +49,22 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
                     formula_version TEXT NOT NULL,
                     frozen_at TIMESTAMPTZ,
                     legacy_import BOOLEAN NOT NULL DEFAULT FALSE,
-                    PRIMARY KEY (fixture_id, match_start)
+                    PRIMARY KEY (fixture_id)
+                )
+            """)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS usa_mls.lambda_snapshots_history (
+                    fixture_id BIGINT NOT NULL,
+                    match_start TIMESTAMPTZ NOT NULL,
+                    calculated_at TIMESTAMPTZ NOT NULL,
+                    lambda_home NUMERIC(12,4) NOT NULL,
+                    lambda_away NUMERIC(12,4) NOT NULL,
+                    lambda_total NUMERIC(12,4) NOT NULL,
+                    formula_version TEXT NOT NULL,
+                    frozen_at TIMESTAMPTZ,
+                    legacy_import BOOLEAN NOT NULL DEFAULT FALSE,
+                    archived_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    PRIMARY KEY (fixture_id, match_start, archived_at)
                 )
             """)
             cursor.execute("""
@@ -64,7 +79,7 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
                      lambda_total, formula_version, frozen_at, legacy_import)
                 VALUES (900001, '2025-06-01T18:00:00Z', '2025-06-01T17:00:00Z',
                         1.25, 1.50, 2.75, 'fixture-backup-test', '2025-06-01T18:00:00Z', TRUE)
-                ON CONFLICT (fixture_id, match_start) DO UPDATE SET
+                ON CONFLICT (fixture_id) DO UPDATE SET
                     lambda_home=EXCLUDED.lambda_home, lambda_away=EXCLUDED.lambda_away,
                     lambda_total=EXCLUDED.lambda_total, formula_version=EXCLUDED.formula_version,
                     frozen_at=EXCLUDED.frozen_at, legacy_import=EXCLUDED.legacy_import
@@ -75,13 +90,23 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
                 ON CONFLICT (job_name) DO UPDATE SET status=EXCLUDED.status,result=EXCLUDED.result
             """)
             cursor.execute("""
+                INSERT INTO usa_mls.lambda_snapshots_history
+                    (fixture_id, match_start, calculated_at, lambda_home, lambda_away,
+                     lambda_total, formula_version, frozen_at, legacy_import)
+                VALUES (900001, '2025-06-01T18:00:00Z', '2025-06-01T17:00:00Z',
+                        1.25, 1.50, 2.75, 'fixture-backup-test',
+                        '2025-06-01T18:00:00Z', TRUE)
+            """)
+            cursor.execute("""
                 INSERT INTO usa_mls.lambda_snapshots
                     (fixture_id, match_start, calculated_at, lambda_home, lambda_away,
                      lambda_total, formula_version, frozen_at, legacy_import)
                 VALUES (900001, '2025-06-08T18:00:00Z', '2025-06-08T17:00:00Z',
                         1.00, 1.10, 2.10, 'fixture-rescheduled-backup-test',
                         '2025-06-08T18:00:00Z', TRUE)
-                ON CONFLICT (fixture_id, match_start) DO UPDATE SET
+                ON CONFLICT (fixture_id) DO UPDATE SET
+                    match_start=EXCLUDED.match_start,
+                    calculated_at=EXCLUDED.calculated_at,
                     lambda_home=EXCLUDED.lambda_home, lambda_away=EXCLUDED.lambda_away,
                     lambda_total=EXCLUDED.lambda_total, formula_version=EXCLUDED.formula_version,
                     frozen_at=EXCLUDED.frozen_at, legacy_import=EXCLUDED.legacy_import
@@ -119,30 +144,27 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
             cursor.execute("""
                 SELECT fixture_id, lambda_home, lambda_away, lambda_total,
                        formula_version, frozen_at, legacy_import
-                FROM usa_mls.lambda_snapshots
-                WHERE fixture_id=900001
-                ORDER BY match_start
+                FROM usa_mls.lambda_snapshots WHERE fixture_id=900001
             """)
-            snapshots = cursor.fetchall()
-            assert len(snapshots) == 2
+            current = cursor.fetchone()
             assert (
-                snapshots[0][0],
-                float(snapshots[0][1]),
-                float(snapshots[0][2]),
-                float(snapshots[0][3]),
-                snapshots[0][4],
-            ) == (900001, 1.25, 1.50, 2.75, "fixture-backup-test")
-            assert snapshots[0][5] is not None
-            assert snapshots[0][6] is True
-            assert (
-                snapshots[1][0],
-                float(snapshots[1][1]),
-                float(snapshots[1][2]),
-                float(snapshots[1][3]),
-                snapshots[1][4],
+                current[0], float(current[1]), float(current[2]),
+                float(current[3]), current[4],
             ) == (900001, 1.00, 1.10, 2.10, "fixture-rescheduled-backup-test")
-            assert snapshots[1][5] is not None
-            assert snapshots[1][6] is True
+            assert current[5] is not None
+            assert current[6] is True
+            cursor.execute("""
+                SELECT fixture_id, lambda_home, lambda_away, lambda_total,
+                       formula_version, frozen_at, legacy_import
+                FROM usa_mls.lambda_snapshots_history WHERE fixture_id=900001
+            """)
+            archived = cursor.fetchone()
+            assert (
+                archived[0], float(archived[1]), float(archived[2]),
+                float(archived[3]), archived[4],
+            ) == (900001, 1.25, 1.50, 2.75, "fixture-backup-test")
+            assert archived[5] is not None
+            assert archived[6] is True
             cursor.execute("SELECT status, result->>'restored' FROM common.job_status WHERE job_name='mls_sync'")
             assert cursor.fetchone() == ("success", "true")
     finally:

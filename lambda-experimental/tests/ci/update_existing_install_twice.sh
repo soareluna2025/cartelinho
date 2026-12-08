@@ -44,7 +44,7 @@ case "$cmd" in
   show)
     case " $* " in
       *" --property=User "*) echo lambda-web ;;
-      *" --property=WorkingDirectory "*) echo "${LAMBDA_CI_ROOT}/releases/legacy-89ed0cd" ;;
+      *" --property=WorkingDirectory "*) echo "${LAMBDA_CI_ROOT}/releases/legacy-3556fef" ;;
       *" --property=Environment "*) echo "LAMBDA_MLS_DATA_DIR=${LAMBDA_CI_ROOT}/data" ;;
       *) exit 1 ;;
     esac
@@ -298,7 +298,7 @@ GRANT CONNECT ON DATABASE postgres TO lambda_web;
 SQL
 
 for cycle in 1 2; do
-  echo "=== UPDATE + ROLLBACK CYCLE $cycle (baseline 89ed0cd) ==="
+  echo "=== UPDATE + ROLLBACK CYCLE $cycle (baseline 3556fef) ==="
   psql -X -v ON_ERROR_STOP=1 -p 5432 -d elefant -c \
     "UPDATE public.match_events SET detail='Normal Goal' WHERE fixture_id=10001"
   rm -rf "$ROOT" "$STATE"
@@ -315,11 +315,11 @@ for cycle in 1 2; do
   mkdir -p "$ROOT/releases" "$ROOT/data" "$ROOT/secrets" "$ROOT/update-backups" "$ROOT/.venv/bin"
   ln -s "$LAMBDA_CI_PYTHON" "$ROOT/.venv/bin/python"
   stage=$(mktemp -d "$ROOT/.baseline.XXXXXX")
-  git -C "$ROOT" archive 89ed0cd lambda-experimental | tar -x -C "$stage"
-  mv "$stage/lambda-experimental" "$ROOT/releases/legacy-89ed0cd"
+  git -C "$ROOT" archive 3556fef lambda-experimental | tar -x -C "$stage"
+  mv "$stage/lambda-experimental" "$ROOT/releases/legacy-3556fef"
   rmdir "$stage"
-  printf '89ed0cd\n' > "$ROOT/releases/legacy-89ed0cd/.lambda-commit"
-  ln -sfn "$ROOT/releases/legacy-89ed0cd" "$ROOT/current"
+  printf '3556fef\n' > "$ROOT/releases/legacy-3556fef/.lambda-commit"
+  ln -sfn "$ROOT/releases/legacy-3556fef" "$ROOT/current"
   printf 'baseline-data\n' > "$ROOT/data/retained.txt"
 
   install -d -o root -g lambda-web -m 0750 "$ROOT/secrets"
@@ -331,9 +331,9 @@ for cycle in 1 2; do
   chmod 0600 "$ROOT/secrets/"*.pgpass
   export PGPASSFILE="$ROOT/secrets/lambda-sync.pgpass"
   export PGUSER=lambda_sync
-  git -C "$ROOT" show 89ed0cd:lambda-experimental/deploy/sql/001-lambda-schema.sql | \
+  git -C "$ROOT" show 3556fef:lambda-experimental/deploy/sql/001-lambda-schema.sql | \
     psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda
-  git -C "$ROOT" show 89ed0cd:lambda-experimental/deploy/sql/002-mls-calendar-2027.sql | \
+  git -C "$ROOT" show 3556fef:lambda-experimental/deploy/sql/002-mls-calendar-2027.sql | \
     psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda
   export PGUSER=postgres
   export PGPASSFILE=/tmp/lambda-update-ci-postgres.pgpass
@@ -424,14 +424,54 @@ SQL
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
     "SELECT count(*) FROM common.raw_source_records WHERE entity_type='match_events' AND payload->>'fixture_id'='10001'" | grep -qx 1
   echo "Full sync_mls() passed on install and after event correction; duplicates collapsed and empty-source fixture preserved."
+  # Verify the exact server release code (3556fef) can still read and write
+  # snapshots after additive migration 005, before exercising rollback.
+  LEGACY_STAGE=$(mktemp -d "$ROOT/.legacy-3556fef.XXXXXX")
+  git -C "$ROOT" archive 3556fef lambda-experimental | tar -x -C "$LEGACY_STAGE"
+  psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda <<'SQL'
+INSERT INTO usa_mls.schedule
+  (fixture_id,league_id,season,match_date,status_short)
+VALUES (10099,253,2027,clock_timestamp()+interval '3 days','NS')
+ON CONFLICT (fixture_id) DO UPDATE SET match_date=EXCLUDED.match_date;
+INSERT INTO usa_mls.lambda_snapshots
+  (fixture_id,match_start,calculated_at,lambda_home,lambda_away,lambda_total,formula_version)
+VALUES (10099,clock_timestamp()+interval '3 days',clock_timestamp(),1.1,0.9,2.0,'compat-3556fef')
+ON CONFLICT (fixture_id) DO UPDATE SET
+  match_start=EXCLUDED.match_start, calculated_at=EXCLUDED.calculated_at,
+  lambda_home=EXCLUDED.lambda_home, lambda_away=EXCLUDED.lambda_away,
+  lambda_total=EXCLUDED.lambda_total, formula_version=EXCLUDED.formula_version
+WHERE usa_mls.lambda_snapshots.frozen_at IS NULL
+  AND usa_mls.lambda_snapshots.match_start > clock_timestamp();
+SQL
+  runuser -u lambda-web -- env \
+    PGPASSFILE="$ROOT/secrets/lambda-web.pgpass" \
+    PYTHONPATH="$LEGACY_STAGE/lambda-experimental:$LEGACY_STAGE/lambda-experimental/src" \
+    "$LAMBDA_CI_PYTHON" - <<'PY'
+import psycopg2
+from backend.leagues.mls.snapshots import read_database_snapshot
+
+connection = psycopg2.connect(
+    "host=127.0.0.1 port=5433 dbname=lambda user=lambda_web"
+)
+try:
+    with connection.cursor() as cursor:
+        snapshot = read_database_snapshot(cursor, 10099)
+        assert snapshot is not None
+        assert snapshot["formula_version"] == "compat-3556fef"
+        assert round(snapshot["lambda_total"], 4) == 2.0
+finally:
+    connection.close()
+PY
+  rm -rf "$LEGACY_STAGE"
+  echo "Server release 3556fef snapshot reader passed against the migrated database."
   bash "$ROOT/current/deploy/rollback-existing-install.sh"
-  [[ "$(readlink -f "$ROOT/current")" == "$ROOT/releases/legacy-89ed0cd" ]]
-  [[ "$(cat "$ROOT/current/.lambda-commit")" == 89ed0cd ]]
+  [[ "$(readlink -f "$ROOT/current")" == "$ROOT/releases/legacy-3556fef" ]]
+  [[ "$(cat "$ROOT/current/.lambda-commit")" == 3556fef ]]
   [[ -f "$ROOT/data/retained.txt" ]]
   [[ -f "$STATE/active.lambda-db-backup.timer" && -f "$STATE/enabled.lambda-db-backup.timer" ]]
   [[ -f "$STATE/active.lambda-sync.timer" && -f "$STATE/enabled.lambda-sync.timer" ]]
   [[ -f "$STATE/active.lambda-mls-learning.timer" && -f "$STATE/enabled.lambda-mls-learning.timer" ]]
-  echo "Cycle $cycle passed: real updater + manual rollback restored 89ed0cd and all saved timer states."
+  echo "Cycle $cycle passed: real updater + manual rollback restored 3556fef and all saved timer states."
 done
 
 rm -rf "$ROOT" "$MOCKBIN" "$STATE" /tmp/lambda-update-ci-postgres.pgpass

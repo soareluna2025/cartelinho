@@ -121,6 +121,8 @@ def test_persist_rescheduled_fixture_uses_fixture_and_kickoff_as_snapshot_identi
 
     assert report["created_or_refreshed"] == 1
     sql, params = cursor.execute.call_args.args
-    assert "ON CONFLICT (fixture_id, match_start) DO UPDATE" in sql
+    assert "ON CONFLICT (fixture_id) DO UPDATE" in sql
+    assert "EXCLUDED.match_start" in sql
+    assert "EXCLUDED.match_start > clock_timestamp()" in sql
     assert params[0] == 900005
     assert params[1] == kickoff

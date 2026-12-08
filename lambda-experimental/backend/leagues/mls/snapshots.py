@@ -84,7 +84,7 @@ def import_legacy_snapshots(cursor: Any, data_dir: str | Path,
                 (fixture_id, match_start, calculated_at, lambda_home, lambda_away,
                  lambda_total, formula_version, sample, frozen_at, legacy_import)
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,TRUE)
-            ON CONFLICT (fixture_id, match_start) DO NOTHING
+            ON CONFLICT (fixture_id) DO NOTHING
             """,
             (fixture_id, kickoff, created, home, away, total, version, sample, kickoff),
         )
@@ -135,7 +135,7 @@ def persist_database_snapshots(cursor: Any, history_rows: Iterable[dict[str, Any
                 (fixture_id, match_start, calculated_at, lambda_home, lambda_away,
                  lambda_total, formula_version, sample, frozen_at, legacy_import)
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,NULL,FALSE)
-            ON CONFLICT (fixture_id, match_start) DO UPDATE SET
+            ON CONFLICT (fixture_id) DO UPDATE SET
                 match_start = EXCLUDED.match_start,
                 calculated_at = EXCLUDED.calculated_at,
                 lambda_home = EXCLUDED.lambda_home,
@@ -143,8 +143,13 @@ def persist_database_snapshots(cursor: Any, history_rows: Iterable[dict[str, Any
                 lambda_total = EXCLUDED.lambda_total,
                 formula_version = EXCLUDED.formula_version,
                 sample = EXCLUDED.sample
-            WHERE usa_mls.lambda_snapshots.frozen_at IS NULL
-              AND usa_mls.lambda_snapshots.match_start > clock_timestamp()
+            WHERE (
+                usa_mls.lambda_snapshots.frozen_at IS NULL
+                AND usa_mls.lambda_snapshots.match_start > clock_timestamp()
+            ) OR (
+                usa_mls.lambda_snapshots.match_start IS DISTINCT FROM EXCLUDED.match_start
+                AND EXCLUDED.match_start > clock_timestamp()
+            )
             """,
             (
                 int(fixture_id), kickoff, reference,

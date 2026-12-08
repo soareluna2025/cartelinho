@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS usa_mls.lambda_snapshots_history (
     sample JSONB NOT NULL DEFAULT '{}'::jsonb,
     frozen_at TIMESTAMPTZ,
     legacy_import BOOLEAN NOT NULL DEFAULT FALSE,
-    archived_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+    archived_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (fixture_id, match_start, archived_at)
 );
 
 REVOKE ALL ON usa_mls.lambda_snapshots_history FROM PUBLIC;
