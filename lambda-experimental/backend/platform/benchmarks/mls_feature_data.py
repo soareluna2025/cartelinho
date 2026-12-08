@@ -155,7 +155,7 @@ def feature_availability_report(rows: Iterable[dict[str, Any]]) -> dict[str, Any
         "status": "audited" if totals["matches"] else "no_data",
         **totals,
         "coverage_pct": coverage,
-        "opponent_strength": "already_in_active_formula_via_opponent_conceded_goals",
+        "opponent_strength": "not_adjusted_for_strength_of_opponents_faced",
         "small_sample_control": "already_in_active_formula_via_prior_matches_and_minimum_three_samples",
         "active_formula_changed": False,
     }
