@@ -101,3 +101,70 @@ def test_database_reader_sets_read_only_before_opening_named_cursor():
     assert "SET TRANSACTION READ ONLY" not in cursor.execute.call_args.args[0]
     connection.rollback.assert_called_once()
     connection.close.assert_called_once()
+
+
+
+def test_database_reader_fetches_before_reading_named_cursor_description():
+    connection = MagicMock()
+    connection.closed = 0
+    cursor = MagicMock()
+    cursor.description = None
+    columns = [
+        ("fixture_id",), ("season",), ("match_date",), ("home_team_id",),
+        ("home_team_name",), ("away_team_id",), ("away_team_name",),
+        ("home_goals",), ("away_goals",),
+    ]
+    batches = [[(1, 2026, date(2026, 3, 1), 10, "Home", 20, "Away", 2, 1)], []]
+
+    def fetchmany(_size):
+        batch = batches.pop(0)
+        if batch:
+            cursor.description = columns
+        return batch
+
+    cursor.fetchmany.side_effect = fetchmany
+    cursor_context = MagicMock()
+    cursor_context.__enter__.return_value = cursor
+    connection.cursor.return_value = cursor_context
+
+    with patch(
+        "backend.platform.benchmarks.mls_chronological.connect_lambda_writer",
+        return_value=connection,
+    ):
+        rows = list(_database_rows(2026))
+
+    assert rows == [{
+        "fixture_id": 1,
+        "season": 2026,
+        "match_date": date(2026, 3, 1),
+        "home_team_id": 10,
+        "home_team_name": "Home",
+        "away_team_id": 20,
+        "away_team_name": "Away",
+        "home_goals": 2,
+        "away_goals": 1,
+    }]
+    assert connection.mock_calls[0] == call.set_session(readonly=True)
+    assert connection.mock_calls[1] == call.cursor(name="lambda_benchmark_2026")
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()
+
+
+def test_database_reader_handles_empty_named_cursor_without_description():
+    connection = MagicMock()
+    connection.closed = 0
+    cursor = MagicMock()
+    cursor.description = None
+    cursor.fetchmany.return_value = []
+    cursor_context = MagicMock()
+    cursor_context.__enter__.return_value = cursor
+    connection.cursor.return_value = cursor_context
+
+    with patch(
+        "backend.platform.benchmarks.mls_chronological.connect_lambda_writer",
+        return_value=connection,
+    ):
+        assert list(_database_rows(2026)) == []
+
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()

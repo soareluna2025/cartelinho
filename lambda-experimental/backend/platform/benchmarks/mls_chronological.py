@@ -319,13 +319,16 @@ def _database_rows(max_season: int):
                 """,
                 (LEAGUE_ID, max_season),
             )
+            batch = cursor.fetchmany(2000)
+            if not batch:
+                return
+            # psycopg2 named cursors may expose description only after the
+            # first fetch has caused the server-side cursor to return rows.
             columns = [item[0] for item in cursor.description]
-            while True:
-                batch = cursor.fetchmany(2000)
-                if not batch:
-                    break
+            while batch:
                 for values in batch:
                     yield dict(zip(columns, values))
+                batch = cursor.fetchmany(2000)
     finally:
         if not connection.closed:
             connection.rollback()
