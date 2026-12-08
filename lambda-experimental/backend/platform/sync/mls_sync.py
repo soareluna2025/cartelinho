@@ -470,6 +470,33 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
     games_written = 0
     xg_written = 0
     errors: list[dict[str, Any]] = []
+    teams_written = 0
+    try:
+        teams = [
+            dict(item, team_id=item.get("team_id") or item.get("id"))
+            for item in asa_source.get_teams()["items"]
+        ]
+        raw_teams = _raw_values("ASA", "teams", teams, retrieved_at, "team_id")
+        if raw_teams:
+            with target_connection.cursor() as cursor:
+                execute_values(
+                    cursor,
+                    """
+                    INSERT INTO common.raw_source_records
+                        (source_name, entity_type, source_id, season, retrieved_at, payload)
+                    VALUES %s
+                    ON CONFLICT (source_name, entity_type, source_id, season)
+                    DO UPDATE SET retrieved_at = EXCLUDED.retrieved_at,
+                                  payload = EXCLUDED.payload
+                    """,
+                    raw_teams,
+                    page_size=WRITE_BATCH_SIZE,
+                )
+            target_connection.commit()
+            teams_written = len(raw_teams)
+    except Exception as exc:
+        target_connection.rollback()
+        errors.append({"season": 0, "error_type": type(exc).__name__})
     for season in ASA_EVALUATION_SEASONS:
         try:
             games = [
@@ -533,9 +560,10 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
             target_connection.rollback()
             errors.append({"season": season, "error_type": type(exc).__name__})
     return {
-        "status": "available" if not errors and xg_written else (
-            "partial" if games_written or xg_written else "unavailable"
+        "status": "available" if not errors and teams_written and xg_written else (
+            "partial" if teams_written or games_written or xg_written else "unavailable"
         ),
+        "teams_raw_rows": teams_written,
         "games_raw_rows": games_written,
         "game_xg_rows": xg_written,
         "errors": errors,
