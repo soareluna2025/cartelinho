@@ -124,10 +124,45 @@ if [[ "$LAMBDA_STATE" == online ]]; then
         || fail "14/lambda is already online with non-approved settings; no restart attempted."
 else
     CONFIG_CHANGED=1
-    pg_conftool 14 lambda set listen_addresses 127.0.0.1
-    pg_conftool 14 lambda set port 5433
-    pg_conftool 14 lambda set shared_buffers 64MB
-    pg_conftool 14 lambda set max_connections 20
+    # Normalize these settings directly. pg_conftool can preserve trailing
+    # quote fragments when the existing value is already malformed.
+    python3 - "$CONFIG" <<'PYCONFIG'
+import os
+import re
+import sys
+import tempfile
+
+path = sys.argv[1]
+settings = {
+    "listen_addresses": "'127.0.0.1'",
+    "port": "5433",
+    "shared_buffers": "64MB",
+    "max_connections": "20",
+}
+with open(path, "r", encoding="utf-8") as source:
+    lines = source.readlines()
+for key in settings:
+    pattern = re.compile(r"^\s*" + re.escape(key) + r"\s*(?:=|\s)")
+    lines = [line for line in lines if line.lstrip().startswith("#") or not pattern.match(line)]
+lines.extend(["\n# Lambda isolated cluster settings (managed by setup script)\n"])
+lines.extend(f"{key} = {value}\n" for key, value in settings.items())
+directory = os.path.dirname(path)
+fd, temporary = tempfile.mkstemp(prefix=".postgresql.conf.", dir=directory, text=True)
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as target:
+        target.writelines(lines)
+        target.flush()
+        os.fsync(target.fileno())
+    os.chmod(temporary, os.stat(path).st_mode & 0o777)
+    os.replace(temporary, path)
+finally:
+    if os.path.exists(temporary):
+        os.unlink(temporary)
+PYCONFIG
+    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C listen_addresses -c config_file="$CONFIG" | grep -qx '127.0.0.1' \\
+        || fail "Normalized PostgreSQL configuration failed validation."
+    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C shared_buffers -c config_file="$CONFIG" | grep -qx '64MB' \\
+        || fail "shared_buffers validation failed."
     pg_ctlcluster 14 lambda start
     STARTED_BY_SCRIPT=1
 fi
