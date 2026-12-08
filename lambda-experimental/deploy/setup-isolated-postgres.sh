@@ -200,7 +200,6 @@ fi
 pg_isready -h 127.0.0.1 -p "$PG_PORT" -d postgres >/dev/null || fail "PostgreSQL 14/lambda did not become ready."
 [[ "$(cluster_state 14 lambda)" == online ]] || fail "PostgreSQL 14/lambda is not online."
 [[ "$(cluster_state 14 main)" == "$MAIN_BEFORE" ]] || fail "PostgreSQL 14/main state changed unexpectedly."
-KEEP_CLUSTER=1
 
 if ! id "$SYNC_USER" >/dev/null 2>&1; then
     useradd --system --no-create-home --gid "$WEB_USER" --shell /usr/sbin/nologin "$SYNC_USER"
@@ -326,6 +325,10 @@ systemctl daemon-reload
 systemctl disable --now lambda-db-backup.timer >/dev/null 2>&1 || true
 
 [[ "$(cluster_state 14 main)" == "$MAIN_BEFORE" ]] || fail "PostgreSQL 14/main state changed unexpectedly."
+
+# Keep a cluster started by this script only after every bootstrap check and unit install succeeded.
+# On any earlier failure, the EXIT trap stops it and restores the original configuration.
+KEEP_CLUSTER=1
 
 printf 'Isolated Lambda PostgreSQL database bootstrap finished.\nCluster: 14/lambda on 127.0.0.1:5433\nSettings: shared_buffers=64MB, max_connections=20\nDatabase: lambda\nRoles: lambda_sync (writer), lambda_web (SELECT only)\nSource: elefant read through cartelinho_reader; one column-level GRANT SELECT block only\nMatches copied: %s\nBackup: follows successful recalculation; independent timer disabled\nDaily sync timer: installed but intentionally disabled until the new web release is activated.\nCommit staged: %s\n' "$LAMBDA_COUNT" "$COMMIT"
 if [[ "$SYNC_STATUS" == "partial" ]]; then
