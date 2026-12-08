@@ -463,15 +463,16 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
             evaluation_end = day_text
 
         if phase is not None and baseline_average is not None and int(goal_totals[2]) >= 30:
-            league_home = goal_totals[0] / goal_totals[2]
-            league_away = goal_totals[1] / goal_totals[2]
+            league_home, league_away = baseline_average
+            active_home = goal_totals[0] / goal_totals[2]
+            active_away = goal_totals[1] / goal_totals[2]
             for source_row in batch:
                 row = add_derived_features(source_row)
                 base = _calculate_from_state(
                     row, goal_history, league_home, league_away, base_config
                 )
                 active = _calculate_from_state(
-                    row, goal_history, league_home, league_away, ACTIVE_CONFIG
+                    row, goal_history, active_home, active_away, ACTIVE_CONFIG
                 )
                 if base is None or active is None:
                     continue
@@ -579,7 +580,7 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
             "prior_matches": base_config.prior_matches,
         },
         "features": features,
-        "opponent_strength": "not_adjusted_for_strength_of_opponents_faced",
+        "opponent_strength": "separately_evaluated_chronological_attack_defence_adjustment",
         "small_sample_control": "active_prior_and_minimum_three_samples",
         "data_leakage": False,
         "active_formula_changed": False,
@@ -784,6 +785,10 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
         evaluate_feature_season(database_feature_rows, season, base_configs[season])
         for season in seasons
     ]
+    opponent_strength_reports = [
+        evaluate_opponent_strength_season(database_feature_rows, season)
+        for season in seasons
+    ]
     feature_names = tuple(FEATURE_CANDIDATES)
     eligibility = {}
     for feature in feature_names:
@@ -805,6 +810,21 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
                 and all(item["eligible"] for item in season_checks),
             "season_checks": season_checks,
         }
+
+    opponent_strength_checks = [{
+        "season": report["season"],
+        "eligible": report["status"] == "evaluated" and report["eligible_in_test"],
+        "improvement_pct": (
+            report["test"]["improvement_vs_12m_baseline_pct"] if report["test"] else None
+        ),
+        "evaluated_matches": report["test"]["evaluated_matches"] if report["test"] else 0,
+        "selected_parameters": report["selected_parameters"],
+    } for report in opponent_strength_reports]
+    eligibility["opponent_strength"] = {
+        "eligible_all_test_seasons": len(opponent_strength_checks) == len(seasons)
+            and all(item["eligible"] for item in opponent_strength_checks),
+        "season_checks": opponent_strength_checks,
+    }
 
     writer = connect_lambda_writer()
     try:
@@ -857,6 +877,42 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
         if not writer.closed:
             writer.close()
 
+            for report in opponent_strength_reports:
+                selected = report.get("selected_parameters")
+                metrics = report.get("test")
+                if not selected or not metrics or not metrics.get("evaluated_matches"):
+                    continue
+                formula_version = (
+                    f"candidate-opponent-strength-d{_parameter_label(selected['decay'])}"
+                    f"-p{_parameter_label(selected['prior_matches'])}"
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO usa_mls.test_results
+                        (season, formula_version, training_cutoff, evaluation_start,
+                         evaluation_end, evaluated_matches, model_poisson_deviance,
+                         baseline_poisson_deviance, improvement_pct, report)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (season, formula_version, training_cutoff)
+                    DO UPDATE SET evaluation_start = EXCLUDED.evaluation_start,
+                                  evaluation_end = EXCLUDED.evaluation_end,
+                                  evaluated_matches = EXCLUDED.evaluated_matches,
+                                  model_poisson_deviance = EXCLUDED.model_poisson_deviance,
+                                  baseline_poisson_deviance = EXCLUDED.baseline_poisson_deviance,
+                                  improvement_pct = EXCLUDED.improvement_pct,
+                                  report = EXCLUDED.report,
+                                  created_at = clock_timestamp()
+                    """,
+                    (
+                        report["season"], formula_version, report["training_cutoff"],
+                        report["evaluation_start"], report["evaluation_end"],
+                        metrics["evaluated_matches"],
+                        metrics["model_poisson_deviance_per_match"],
+                        metrics["baseline_12m_poisson_deviance_per_match"],
+                        metrics["improvement_vs_12m_baseline_pct"],
+                        Json({"feature": "opponent_strength", "season_report": report}),
+                    ),
+                )
     return {
         "engine_id": "mls-feature-candidate-benchmark",
         "status": "completed" if all(item["status"] == "evaluated" for item in reports) else "partial",
@@ -865,6 +921,7 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
         "base_parameter_selection": base_parameter_reports,
         "comparison_formula_version": ACTIVE_CONFIG.version,
         "results": reports,
+        "opponent_strength_results": opponent_strength_reports,
         "eligibility_all_three_seasons": eligibility,
         "recency_stability": _recency_stability_report(reports),
         "asa_stability": _asa_stability_report(reports),
