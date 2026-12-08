@@ -10,6 +10,7 @@ PROJECT = Path(__file__).resolve().parents[2]
 SCHEMA_SQL = PROJECT / "deploy" / "sql" / "001-lambda-schema.sql"
 CALENDAR_SQL = PROJECT / "deploy" / "sql" / "002-mls-calendar-2027.sql"
 SNAPSHOT_STATUS_SQL = PROJECT / "deploy" / "sql" / "003-mls-snapshot-job-status.sql"
+MATCH_EVENTS_SQL = PROJECT / "deploy" / "sql" / "004-mls-match-events.sql"
 
 
 def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
@@ -50,6 +51,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             cur.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
             cur.execute(CALENDAR_SQL.read_text(encoding="utf-8"))
             cur.execute(SNAPSHOT_STATUS_SQL.read_text(encoding="utf-8"))
+            cur.execute(MATCH_EVENTS_SQL.read_text(encoding="utf-8"))
             cur.execute("RESET ROLE")
             cur.execute("SELECT has_function_privilege('lambda_web', 'usa_mls.guard_lambda_snapshot_immutability()', 'EXECUTE')")
             assert cur.fetchone()[0] is False
@@ -108,6 +110,12 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'INSERT')")
             assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_events', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_events', 'INSERT')")
+            assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_sync', 'usa_mls.match_events', 'INSERT')")
+            assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_stats_xg', 'SELECT')")
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.venues', 'SELECT')")
@@ -134,7 +142,10 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
         admin.close()
 
     from datetime import datetime, timezone
-    from backend.platform.sync.mls_sync import HISTORY_SQL, _history_row, _raw_values, _write_batch
+    from backend.platform.sync.mls_sync import (
+        HISTORY_SQL, MATCH_EVENTS_SQL as MATCH_EVENTS_INSERT_SQL, _history_row,
+        _raw_values, _write_batch,
+    )
 
     retrieved = datetime(2026, 12, 7, tzinfo=timezone.utc)
     history_row = {
@@ -152,7 +163,21 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
                 writer, HISTORY_SQL, [_history_row(history_row, retrieved)],
                 _raw_values("elefant", "fixtures_history", [history_row], retrieved, "fixture_id"),
             )
+        from psycopg2.extras import Json, execute_values
+        event = (
+            900001, "test-event-key", 2026, 73, 2, 1, 101, "Home Player",
+            None, None, "Goal", "Normal Goal", None, "elefant", retrieved,
+            Json({"fixture_id": 900001, "type": "Goal"}),
+        )
+        for _ in range(2):
+            with writer.cursor() as cur:
+                execute_values(cur, MATCH_EVENTS_INSERT_SQL, [event])
+            writer.commit()
         with writer.cursor() as cur:
+            cur.execute("SELECT count(*) FROM usa_mls.match_events WHERE fixture_id=900001")
+            assert cur.fetchone()[0] == 1
+            cur.execute("SELECT elapsed, event_type, player_name FROM usa_mls.match_events WHERE fixture_id=900001")
+            assert cur.fetchone() == (73, "Goal", "Home Player")
             cur.execute("SELECT count(*) FROM usa_mls.matches WHERE fixture_id = 900001")
             assert cur.fetchone()[0] == 1
             cur.execute("SELECT home_ht, away_ht, referee FROM usa_mls.matches WHERE fixture_id=900001")
@@ -228,6 +253,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone() == (900001,)
             cur.execute("SELECT venue_id FROM usa_mls.matches WHERE fixture_id = 900001")
             assert cur.fetchone() == (123,)
+            cur.execute("SELECT count(*) FROM usa_mls.match_events WHERE fixture_id = 900001")
+            assert cur.fetchone()[0] == 1
             cur.execute("SELECT count(*) FROM usa_mls.match_stats_xg WHERE fixture_id = 900001")
             assert cur.fetchone()[0] == 1
             cur.execute("SELECT payload->>'shots_on_goal' FROM common.raw_source_records WHERE entity_type='match_stats' AND source_id='900001:1'")

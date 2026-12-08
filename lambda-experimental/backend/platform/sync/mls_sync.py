@@ -298,6 +298,77 @@ ON CONFLICT (fixture_id) DO UPDATE SET
     payload = EXCLUDED.payload
 """
 
+
+MATCH_EVENTS_COLUMNS = (
+    "fixture_id", "elapsed", "elapsed_extra", "team_id", "player_id",
+    "player_name", "assist_id", "assist_name", "type", "detail", "comments",
+)
+
+def _match_events_query() -> str:
+    """Select MLS events only for completed fixtures, with a stable event key."""
+    return """
+        SELECT e.fixture_id,
+               md5(jsonb_build_array(
+                   e.fixture_id, e.elapsed, e.elapsed_extra, e.team_id,
+                   e.player_id, e.player_name, e.assist_id, e.assist_name,
+                   e.type, e.detail, e.comments
+               )::text) AS source_event_key,
+               h.season, e.elapsed, e.elapsed_extra, e.team_id, e.player_id,
+               e.player_name, e.assist_id, e.assist_name,
+               e.type AS event_type, e.detail, e.comments
+        FROM public.match_events AS e
+        JOIN public.fixtures_history AS h ON h.fixture_id = e.fixture_id
+        WHERE h.league_id = %s AND h.status_short IN ('FT', 'AET', 'PEN')
+        ORDER BY e.fixture_id, source_event_key
+    """
+
+
+MATCH_EVENTS_SQL = """
+INSERT INTO usa_mls.match_events
+    (fixture_id, event_key, season, elapsed, elapsed_extra, team_id,
+     player_id, player_name, assist_id, assist_name, event_type, detail,
+     comments, source_name, retrieved_at, payload)
+VALUES %s
+ON CONFLICT (fixture_id, event_key) DO UPDATE SET
+    season = EXCLUDED.season, elapsed = EXCLUDED.elapsed,
+    elapsed_extra = EXCLUDED.elapsed_extra, team_id = EXCLUDED.team_id,
+    player_id = EXCLUDED.player_id, player_name = EXCLUDED.player_name,
+    assist_id = EXCLUDED.assist_id, assist_name = EXCLUDED.assist_name,
+    event_type = EXCLUDED.event_type, detail = EXCLUDED.detail,
+    comments = EXCLUDED.comments, source_name = EXCLUDED.source_name,
+    retrieved_at = EXCLUDED.retrieved_at, payload = EXCLUDED.payload
+"""
+
+
+def _match_event_row(row: dict[str, Any], retrieved: datetime) -> tuple:
+    """Map one source event and preserve its complete source payload."""
+    return (
+        row["fixture_id"], row["source_event_key"], row.get("season"),
+        row.get("elapsed"), row.get("elapsed_extra"), row.get("team_id"),
+        row.get("player_id"), row.get("player_name"), row.get("assist_id"),
+        row.get("assist_name"), row.get("event_type"), row.get("detail"),
+        row.get("comments"), "elefant", retrieved, Json(_jsonable(row)),
+    )
+
+
+def _sync_match_events(source_connection: Any, target_connection: Any) -> dict[str, Any]:
+    columns = _source_columns(source_connection, "match_events")
+    missing = sorted(set(MATCH_EVENTS_COLUMNS) - columns)
+    if missing:
+        return {
+            "status": "unavailable",
+            "reason": "missing_columns",
+            "missing_columns": missing,
+            "source_rows": 0,
+        }
+    total = _sync_source_table(
+        source_connection, target_connection,
+        _match_events_query(), (LEAGUE_ID,), "lambda_match_events",
+        "match_events", "source_event_key", _match_event_row, MATCH_EVENTS_SQL,
+    )
+    return {"status": "available", "source_rows": total}
+
+
 VENUES_SQL = """
 INSERT INTO usa_mls.venues
     (venue_id, name, city, country, latitude, longitude, altitude_m,
@@ -838,8 +909,10 @@ def sync_mls() -> dict[str, Any]:
 
         match_stats_report = _sync_match_stats(source_connection, target_connection)
         venues_report = _sync_venues(source_connection, target_connection)
+        match_events_report = _sync_match_events(source_connection, target_connection)
         rows_written += match_stats_report.get("source_rows", 0)
         rows_written += venues_report.get("source_rows", 0)
+        rows_written += match_events_report.get("source_rows", 0)
 
         with source_connection.cursor() as cursor:
             cursor.execute(
@@ -870,7 +943,7 @@ def sync_mls() -> dict[str, Any]:
             + asa_report.get("games_raw_rows", 0)
             + asa_report.get("game_xg_rows", 0)
         )
-        source_reports = (match_stats_report, venues_report, asa_report)
+        source_reports = (match_stats_report, venues_report, match_events_report, asa_report)
         status = "completed" if all(item["status"] == "available" for item in source_reports) else "partial"
         with target_connection.cursor() as cursor:
             cursor.execute(
@@ -889,6 +962,7 @@ def sync_mls() -> dict[str, Any]:
                         "lambda_match_count": target_match_count,
                         "match_stats": match_stats_report,
                         "venues": venues_report,
+                        "match_events": match_events_report,
                         "asa": asa_report,
                     }),
                     sync_id,
@@ -902,6 +976,7 @@ def sync_mls() -> dict[str, Any]:
             "rows_written": rows_written,
             "match_stats": match_stats_report,
             "venues": venues_report,
+            "match_events": match_events_report,
             "asa": asa_report,
             "source_database_access": "SELECT_ONLY",
             "target_database_access": "lambda_sync",

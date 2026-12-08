@@ -2,8 +2,10 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from backend.platform.sync.mls_sync import (
-    STANDINGS_SQL, _asa_xg_rows, _history_row, _jsonable, _map_match_stats_group,
-    _map_venue_row, _match_stats_query, _raw_values, _schedule_row, _standing_row, _team_row, _teams_query, main,
+    MATCH_EVENTS_COLUMNS, MATCH_EVENTS_SQL, STANDINGS_SQL, _asa_xg_rows, _history_row,
+    _jsonable, _map_match_event_row, _map_match_stats_group, _map_venue_row,
+    _match_events_query, _match_stats_query, _raw_values, _schedule_row,
+    _standing_row, _team_row, _teams_query, main,
 )
 
 
@@ -237,3 +239,48 @@ def test_match_stats_query_uses_historical_fixtures_without_current_schedule_joi
     assert "h.home_team_id, h.away_team_id" in query
     assert "JOIN public.fixtures f" not in query
     assert "f.league_id" not in query
+
+
+
+def test_match_events_query_reads_only_mls_completed_fixtures_and_all_granted_columns():
+    query = _match_events_query()
+    for column in MATCH_EVENTS_COLUMNS:
+        assert f"e.{column}" in query
+    assert "JOIN public.fixtures_history AS h ON h.fixture_id = e.fixture_id" in query
+    assert "h.league_id = %s AND h.status_short IN ('FT', 'AET', 'PEN')" in query
+    assert "md5(jsonb_build_array(" in query
+    assert "ORDER BY e.fixture_id, source_event_key" in query
+
+
+def test_match_event_mapping_preserves_nullable_fields_and_raw_payload():
+    retrieved = datetime(2026, 12, 8, tzinfo=timezone.utc)
+    row = {
+        "fixture_id": 253001,
+        "source_event_key": "ab12cd34",
+        "season": 2026,
+        "elapsed": 73,
+        "elapsed_extra": 2,
+        "team_id": 10,
+        "player_id": 101,
+        "player_name": "Example Player",
+        "assist_id": None,
+        "assist_name": None,
+        "event_type": "Goal",
+        "detail": "Normal Goal",
+        "comments": None,
+    }
+    mapped = _map_match_event_row(row, retrieved)
+    assert mapped[:13] == (
+        253001, "ab12cd34", 2026, 73, 2, 10, 101, "Example Player",
+        None, None, "Goal", "Normal Goal", None,
+    )
+    assert mapped[13:15] == ("elefant", retrieved)
+    assert mapped[15].adapted["source_event_key"] == "ab12cd34"
+
+
+def test_match_event_source_columns_are_exactly_the_read_only_grant_contract():
+    assert MATCH_EVENTS_COLUMNS == (
+        "fixture_id", "elapsed", "elapsed_extra", "team_id", "player_id",
+        "player_name", "assist_id", "assist_name", "type", "detail", "comments",
+    )
+    assert "ON CONFLICT (fixture_id, event_key)" in MATCH_EVENTS_SQL

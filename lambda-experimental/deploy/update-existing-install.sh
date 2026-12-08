@@ -248,6 +248,7 @@ COMMIT=$(git -C "$ROOT" rev-parse FETCH_HEAD)
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/api/app.py" || fail "Update commit has no Lambda API."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/db/lambda_preflight.py" || fail "Update commit has no isolated database preflight."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/sync/mls_sync.py" || fail "Update commit has no MLS synchronizer."
+git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/sql/004-mls-match-events.sql" || fail "Update commit has no MLS match-events migration."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/leagues/mls/calibration_job.py" || fail "Update commit has no MLS calibration job."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-calibration.service" || fail "Update commit has no MLS calibration service."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-calibration.timer" || fail "Update commit has no MLS calibration timer."
