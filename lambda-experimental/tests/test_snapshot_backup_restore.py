@@ -74,6 +74,18 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
                 VALUES ('mls_sync','success','{"restored":true}'::jsonb)
                 ON CONFLICT (job_name) DO UPDATE SET status=EXCLUDED.status,result=EXCLUDED.result
             """)
+            cursor.execute("""
+                INSERT INTO usa_mls.lambda_snapshots
+                    (fixture_id, match_start, calculated_at, lambda_home, lambda_away,
+                     lambda_total, formula_version, frozen_at, legacy_import)
+                VALUES (900001, '2025-06-08T18:00:00Z', '2025-06-08T17:00:00Z',
+                        1.00, 1.10, 2.10, 'fixture-rescheduled-backup-test',
+                        '2025-06-08T18:00:00Z', TRUE)
+                ON CONFLICT (fixture_id, match_start) DO UPDATE SET
+                    lambda_home=EXCLUDED.lambda_home, lambda_away=EXCLUDED.lambda_away,
+                    lambda_total=EXCLUDED.lambda_total, formula_version=EXCLUDED.formula_version,
+                    frozen_at=EXCLUDED.frozen_at, legacy_import=EXCLUDED.legacy_import
+            """)
         source.commit()
     finally:
         source.close()
@@ -107,12 +119,22 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
             cursor.execute("""
                 SELECT fixture_id, lambda_home, lambda_away, lambda_total,
                        formula_version, frozen_at, legacy_import
-                FROM usa_mls.lambda_snapshots WHERE fixture_id=900001
+                FROM usa_mls.lambda_snapshots
+                WHERE fixture_id=900001
+                ORDER BY match_start
             """)
-            snapshot = cursor.fetchone()
-            assert snapshot == (900001, 1.25, 1.50, 2.75, "fixture-backup-test",
-                                snapshot[5], True)
-            assert snapshot[5] is not None
+            snapshots = cursor.fetchall()
+            assert len(snapshots) == 2
+            assert snapshots[0][:5] == (
+                900001, 1.25, 1.50, 2.75, "fixture-backup-test"
+            )
+            assert snapshots[0][5] is not None
+            assert snapshots[0][6] is True
+            assert snapshots[1][:5] == (
+                900001, 1.00, 1.10, 2.10, "fixture-rescheduled-backup-test"
+            )
+            assert snapshots[1][5] is not None
+            assert snapshots[1][6] is True
             cursor.execute("SELECT status, result->>'restored' FROM common.job_status WHERE job_name='mls_sync'")
             assert cursor.fetchone() == ("success", "true")
     finally:
