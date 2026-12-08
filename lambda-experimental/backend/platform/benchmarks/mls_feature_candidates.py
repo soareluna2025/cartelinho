@@ -869,14 +869,6 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
                             Json({"feature": feature, "season_report": report}),
                         ),
                     )
-        writer.commit()
-    except Exception:
-        writer.rollback()
-        raise
-    finally:
-        if not writer.closed:
-            writer.close()
-
             for report in opponent_strength_reports:
                 selected = report.get("selected_parameters")
                 metrics = report.get("test")
@@ -913,6 +905,14 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
                         Json({"feature": "opponent_strength", "season_report": report}),
                     ),
                 )
+        writer.commit()
+    except Exception:
+        writer.rollback()
+        raise
+    finally:
+        if not writer.closed:
+            writer.close()
+
     return {
         "engine_id": "mls-feature-candidate-benchmark",
         "status": "completed" if all(item["status"] == "evaluated" for item in reports) else "partial",
@@ -929,7 +929,7 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
             feature for feature, result in eligibility.items()
             if result["eligible_all_test_seasons"]
         ],
-        "opponent_strength": "already_in_active_formula",
+        "opponent_strength": "separately_evaluated_chronological_attack_defence_adjustment",
         "small_sample_control": "active_prior_and_minimum_three_samples",
         "active_formula_changed": False,
         "formula_approval_required_before_promotion": True,
