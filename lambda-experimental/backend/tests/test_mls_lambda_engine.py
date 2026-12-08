@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-import json
 
 from backend.leagues.mls.engine import (
     ACTIVE_CONFIG,
@@ -7,7 +6,7 @@ from backend.leagues.mls.engine import (
     calculate_team_lambda,
     run_chronological_engine,
 )
-from backend.leagues.mls.snapshots import persist_pre_match_snapshots
+from backend.leagues.mls.snapshots import persist_database_snapshots
 
 
 def make_rows(n=100):
@@ -89,29 +88,51 @@ def test_insufficient_history_returns_none_not_a_fabricated_lambda():
     assert calculate_team_lambda(make_rows(20), "10", as_of_day="2025-04-20") is None
 
 
-def test_snapshot_refreshes_before_kickoff_and_freezes_after(tmp_path):
+def test_database_snapshot_refreshes_before_kickoff_and_freezes_after():
+    class FakeCursor:
+        def __init__(self):
+            self.rowcount = 0
+            self.freeze_rowcount = 0
+            self.statements = []
+
+        def execute(self, sql, params=None):
+            self.statements.append((sql, params))
+            if "UPDATE usa_mls.lambda_snapshots" in sql:
+                self.rowcount = self.freeze_rowcount
+            elif "INSERT INTO usa_mls.lambda_snapshots" in sql:
+                self.rowcount = 1
+
     history = make_rows()
     fixture = {
-        "fixture_id": "fixture-immutable",
+        "fixture_id": "100001",
         "match_date": "2025-04-20T18:00:00+00:00",
         "match_day": "2025-04-20",
         "home_team_id": "10", "away_team_id": "20",
     }
-    before = datetime(2025, 4, 1, tzinfo=timezone.utc)
-    first = persist_pre_match_snapshots(history, [fixture], tmp_path, now=before)
-    path = tmp_path / "scheduled" / "fixture-immutable.json"
-    initial = json.loads(path.read_text())
+    cursor = FakeCursor()
+    before = datetime(2025, 4, 13, tzinfo=timezone.utc)
+
+    first = persist_database_snapshots(cursor, history, [fixture], "/tmp/lambda-test-empty", now=before)
     changed_history = [dict(row) for row in history]
     changed_history[-2]["home_goals"] = 8
-    second = persist_pre_match_snapshots(changed_history, [fixture], tmp_path, now=before)
-    refreshed = json.loads(path.read_text())
-    assert first["created"] == 1
-    assert second["refreshed_before_kickoff"] == 1
-    assert refreshed["lambda"] != initial["lambda"]
+    second = persist_database_snapshots(
+        cursor, changed_history, [fixture], "/tmp/lambda-test-empty", now=before
+    )
 
+    assert first["created_or_refreshed"] == 1
+    assert first["frozen_at_kickoff"] == 0
+    assert second["created_or_refreshed"] == 1
+    upserts = [sql for sql, _ in cursor.statements if "INSERT INTO usa_mls.lambda_snapshots" in sql]
+    assert len(upserts) == 2
+    assert all("WHERE usa_mls.lambda_snapshots.frozen_at IS NULL" in sql for sql in upserts)
+    assert all("match_start > clock_timestamp()" in sql for sql in upserts)
+
+    cursor.freeze_rowcount = 1
     after = datetime(2025, 4, 21, tzinfo=timezone.utc)
-    after_kickoff = dict(fixture, match_date="2025-04-20T18:00:00+00:00")
-    third = persist_pre_match_snapshots(changed_history, [after_kickoff], tmp_path, now=after)
+    third = persist_database_snapshots(
+        cursor, changed_history, [fixture], "/tmp/lambda-test-empty", now=after
+    )
+    assert third["frozen_at_kickoff"] == 1
+    assert third["created_or_refreshed"] == 0
     assert third["skipped"] == 1
-    assert path.read_text() == json.dumps(refreshed, ensure_ascii=False, indent=2) + "\n"
-    assert refreshed["immutable_after_kickoff"] is True
+    assert len([sql for sql, _ in cursor.statements if "INSERT INTO usa_mls.lambda_snapshots" in sql]) == 2
