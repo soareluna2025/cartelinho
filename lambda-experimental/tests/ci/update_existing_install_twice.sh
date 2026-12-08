@@ -224,6 +224,7 @@ CREATE TABLE IF NOT EXISTS public.match_events (
 );
 TRUNCATE public.fixtures, public.fixtures_history, public.standings,
          public.teams, public.match_stats, public.venues, public.match_events;
+INSERT INTO public.venues VALUES (7,'Stadium','City','USA',1.0,2.0,3.0);
 INSERT INTO public.fixtures VALUES
   (10001,253,2026,now()-interval '1 day',10,'Home',20,'Away',7,'Stadium','City','FT','Match Finished'),
   (10002,253,2027,now()+interval '2 days',10,'Home',20,'Away',7,'Stadium','City','NS','Not Started');
