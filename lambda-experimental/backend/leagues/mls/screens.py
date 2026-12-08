@@ -356,7 +356,7 @@ def overview() -> dict[str, Any]:
             sync_state = job_state.get("mls_sync", {})
             calibration_state = job_state.get("mls_calibration", {})
             calibration_result = calibration_state.get("result") or {}
-            calibration_candidates = calibration_result.get("eligible_features") or []
+            calibration_candidates = calibration_result.get("eligible_candidates") or []
         return {
             "data": {
                 "league": LEAGUE,
