@@ -344,14 +344,15 @@ def overview() -> dict[str, Any]:
             sections = _sections_from_phase(phase, available_groups)
             cursor.execute(
                 """
-                SELECT job_name, last_success_at, status, result
+                SELECT job_name, last_success_at, last_finished_at, status, result
                 FROM common.job_status
                 WHERE job_name IN ('mls_sync', 'mls_calibration')
                 """
             )
             job_rows = cursor.fetchall()
-            job_state = {row[0]: {"last_success_at": row[1], "status": row[2],
-                                  "result": row[3] or {}} for row in job_rows}
+            job_state = {row[0]: {"last_success_at": row[1], "last_finished_at": row[2],
+                                  "status": row[3], "result": row[4] or {}}
+                         for row in job_rows}
             sync_state = job_state.get("mls_sync", {})
             calibration_state = job_state.get("mls_calibration", {})
             calibration_result = calibration_state.get("result") or {}
@@ -363,7 +364,7 @@ def overview() -> dict[str, Any]:
                 "lambda_total": _format_lambda(total),
                 "last_sync_success_at": sync_state.get("last_success_at"),
                 "last_sync_status": sync_state.get("status", "never_run"),
-                "last_calibration_at": calibration_state.get("last_success_at"),
+                "last_calibration_at": calibration_state.get("last_finished_at"),
                 "last_calibration_status": calibration_state.get("status", "never_run"),
                 "calibration_has_candidate": bool(calibration_candidates),
                 "format": {
