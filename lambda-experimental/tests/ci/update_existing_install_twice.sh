@@ -353,6 +353,7 @@ SQL
 
   # Source reader initially lacked every match_events privilege; updater grants
   # only the eleven approved columns and leaves table-level/other-column access off.
+  set -x
   psql -X -v ON_ERROR_STOP=1 -p 5432 -d elefant -Atqc \
     "SELECT bool_and(has_column_privilege('cartelinho_reader','public.match_events',column_name,'SELECT')) FROM unnest(ARRAY['fixture_id','elapsed','elapsed_extra','team_id','player_id','player_name','assist_id','assist_name','type','detail','comments']) AS required(column_name)" | grep -qx t
   psql -X -v ON_ERROR_STOP=1 -p 5432 -d elefant -Atqc \
@@ -391,6 +392,7 @@ SQL
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
     "SELECT count(*) FROM common.raw_source_records WHERE entity_type='match_events' AND payload->>'fixture_id'='10001'" | grep -qx 1
   echo "Full sync_mls() passed on install and after event correction; duplicates collapsed and empty-source fixture preserved."
+  set +x
 
   bash "$ROOT/current/deploy/rollback-existing-install.sh"
   [[ "$(readlink -f "$ROOT/current")" == "$ROOT/releases/legacy-89ed0cd" ]]
