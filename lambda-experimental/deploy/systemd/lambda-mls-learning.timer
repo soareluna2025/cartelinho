@@ -1,10 +1,8 @@
 [Unit]
-Description=Run Lambda Experimental MLS recalculation daily
+Description=Disabled compatibility timer; MLS recalculation is triggered only after successful sync
 
 [Timer]
-OnCalendar=*-*-* 04:15:00
-Persistent=true
-RandomizedDelaySec=180
+OnCalendar=
 Unit=lambda-mls-learning.service
 
 [Install]
