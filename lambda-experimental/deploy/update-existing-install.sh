@@ -411,13 +411,17 @@ systemctl is-active --quiet "$SYNC_TIMER" || fail "Daily MLS sync timer did not 
 systemctl enable --now "$CALIBRATION_TIMER"
 systemctl is-active --quiet "$CALIBRATION_TIMER" || fail "Weekly MLS calibration timer did not activate."
 install -d -o lambda-sync -g lambda-web -m 0750 /var/lib/lambda-mls-calibration
-runuser -u lambda-sync -- env \
-    PYTHONPATH="$RELEASE:$RELEASE/src" \
-    LAMBDA_SYNC_PGPASSFILE="$SYNC_PASSFILE" \
-    LAMBDA_MLS_CALIBRATION_REPORT_DIR=/var/lib/lambda-mls-calibration \
-    PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+systemd-run --quiet --wait --collect --unit=lambda-mls-calibration-initial \
+    --property=User=lambda-sync --property=Group=lambda-web \
+    --property=CPUQuota=50% --property=MemoryMax=768M \
+    --property=TimeoutStartSec=45min --property=UMask=0077 \
+    --setenv=PYTHONPATH="$RELEASE:$RELEASE/src" \
+    --setenv=LAMBDA_SYNC_PGPASSFILE="$SYNC_PASSFILE" \
+    --setenv=LAMBDA_MLS_CALIBRATION_REPORT_DIR=/var/lib/lambda-mls-calibration \
+    --setenv=PYTHONUNBUFFERED=1 --setenv=PYTHONDONTWRITEBYTECODE=1 \
+    --setenv=LAMBDA_MLS_CALIBRATION_WEEKLY_ONLY=0 \
     "$VENV/bin/python" -m backend.leagues.mls.calibration_job \
-    || fail "Initial MLS calibration failed; automatic rollback will restore the previous release."
+    || fail "Initial MLS calibration process failed; automatic rollback will restore the previous release."
 
 SUCCESS=1
 SWITCH_STARTED=0
