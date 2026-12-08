@@ -1,10 +1,12 @@
 import json
+from unittest.mock import MagicMock
 
 from backend.leagues.mls import calibration_job
 
 
 def test_run_calibration_persists_report_without_changing_active_formula(monkeypatch, tmp_path):
     monkeypatch.setenv("LAMBDA_MLS_CALIBRATION_REPORT_DIR", str(tmp_path))
+    monkeypatch.setattr(calibration_job, "connect_lambda_writer", lambda: MagicMock())
     monkeypatch.setattr(calibration_job, "run_database_benchmarks", lambda: {
         "status": "completed", "active_formula_changed": False,
     })
