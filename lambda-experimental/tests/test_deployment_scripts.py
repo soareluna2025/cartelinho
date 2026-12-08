@@ -59,9 +59,9 @@ def test_updater_preserves_service_user_port_and_systemd_sandbox():
     assert "backend.leagues.mls.learning_job" in updater
     assert "lambda-db-backup-initial" in updater
     assert "backend.platform.sync.mls_sync" in updater
-    assert updater.index("-m backend.platform.sync.mls_sync") < updater.index("-m backend.leagues.mls.learning_job")
-    assert updater.index("backend.leagues.mls.learning_job") < updater.index("lambda-db-backup-initial")
-    assert updater.index("lambda-db-backup-initial") < updater.index("lambda-mls-calibration-initial")
+    assert updater.index("--unit=lambda-sync-initial") < updater.index("--unit=lambda-mls-learning-initial")
+    assert updater.index("--unit=lambda-mls-learning-initial") < updater.index("--unit=lambda-db-backup-initial")
+    assert updater.index("--unit=lambda-db-backup-initial") < updater.index("--unit=lambda-mls-calibration-initial")
     assert "SELECT status FROM common.job_status WHERE job_name='mls_learning'" in updater
     assert "SELECT status FROM common.job_status WHERE job_name='lambda_backup'" in updater
     assert "restore_calibration_timer_state" in updater
