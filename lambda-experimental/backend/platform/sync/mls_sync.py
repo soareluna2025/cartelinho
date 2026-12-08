@@ -14,6 +14,7 @@ from psycopg2.extras import Json, execute_values
 
 from backend.core.read_only_db import connect_read_only
 from backend.leagues.mls import asa_source
+from backend.leagues.mls.asa_reconciliation import _match_games
 from backend.platform.db.lambda_database import connect_lambda_writer
 
 LEAGUE_ID = 253
@@ -488,12 +489,63 @@ def _sync_venues(source_connection: Any, target_connection: Any) -> dict[str, An
     }
 
 
+
+
+def _asa_xg_rows(
+    xgoals: list[dict[str, Any]],
+    reconciliation: dict[str, Any],
+    season: int,
+    retrieved_at: datetime,
+) -> list[tuple]:
+    """Attach ASA xG only to a unique final fixture with an exact score match."""
+    matched = {
+        str(item["asa_game_id"]): item
+        for item in reconciliation.get("matched", [])
+        if item.get("result_check") == "score_match"
+    }
+    rejected = {
+        str(item["asa_game_id"])
+        for item in reconciliation.get("matched", [])
+        if item.get("result_check") == "final_score_mismatch"
+    }
+    ambiguous = {
+        str(item["asa_game_id"])
+        for item in reconciliation.get("ambiguous", [])
+        if item.get("asa_game_id") is not None
+    }
+    rows = []
+    for item in xgoals:
+        game_id = item.get("game_id") or item.get("id")
+        if game_id is None:
+            continue
+        key = str(game_id)
+        match = matched.get(key)
+        status = "matched" if match else (
+            "ambiguous" if key in ambiguous else "rejected" if key in rejected else "unmatched"
+        )
+        rows.append((
+            key,
+            int(match["fixture_id"]) if match else None,
+            season,
+            item.get("home_team_xgoals"),
+            item.get("away_team_xgoals"),
+            "ASA",
+            retrieved_at,
+            status,
+            Json(_jsonable(item)),
+        ))
+    return rows
+
 def _sync_asa(target_connection: Any) -> dict[str, Any]:
     retrieved_at = datetime.now(timezone.utc)
     games_written = 0
     xg_written = 0
     errors: list[dict[str, Any]] = []
     teams_written = 0
+    reconciled_matches = 0
+    rejected_matches = 0
+    ambiguous_matches = 0
+    reconciliation_by_season: list[dict[str, int]] = []
     try:
         teams = [
             dict(item, team_id=item.get("team_id") or item.get("id"), season=0)
@@ -532,16 +584,35 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
             ]
             raw_games = _raw_values("ASA", "games", games, retrieved_at, "game_id")
             raw_xg = _raw_values("ASA", "game_xgoals", xgoals, retrieved_at, "game_id")
-            xg_rows = []
-            for item in xgoals:
-                game_id = item.get("game_id")
-                if game_id is None:
-                    continue
-                xg_rows.append((
-                    str(game_id), None, season, item.get("home_team_xgoals"),
-                    item.get("away_team_xgoals"), "ASA", retrieved_at,
-                    "unmatched", Json(_jsonable(item)),
-                ))
+            team_names = {
+                str(item.get("team_id")): str(item.get("team_name"))
+                for item in teams
+                if item.get("team_id") is not None and item.get("team_name")
+            }
+            with target_connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT fixture_id, match_date, home_team_name, away_team_name,
+                           status_short, home_goals, away_goals
+                    FROM usa_mls.matches
+                    WHERE league_id = %s AND season = %s
+                    """,
+                    (LEAGUE_ID, season),
+                )
+                match_rows = cursor.fetchall()
+            reconciliation = _match_games(games, team_names, match_rows, 15)
+            xg_rows = _asa_xg_rows(xgoals, reconciliation, season, retrieved_at)
+            season_reconciliation = {
+                "season": season,
+                "matched": sum(row[7] == "matched" for row in xg_rows),
+                "rejected": sum(row[7] == "rejected" for row in xg_rows),
+                "ambiguous": sum(row[7] == "ambiguous" for row in xg_rows),
+                "unmatched": sum(row[7] == "unmatched" for row in xg_rows),
+            }
+            reconciliation_by_season.append(season_reconciliation)
+            reconciled_matches += season_reconciliation["matched"]
+            rejected_matches += season_reconciliation["rejected"]
+            ambiguous_matches += season_reconciliation["ambiguous"]
             with target_connection.cursor() as cursor:
                 if raw_games or raw_xg:
                     execute_values(
@@ -566,10 +637,12 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
                              source_name, retrieved_at, reconciliation_status, payload)
                         VALUES %s
                         ON CONFLICT (asa_game_id) DO UPDATE SET
+                            fixture_id = EXCLUDED.fixture_id,
                             season = EXCLUDED.season,
                             home_xg = EXCLUDED.home_xg,
                             away_xg = EXCLUDED.away_xg,
                             source_name = EXCLUDED.source_name,
+                            reconciliation_status = EXCLUDED.reconciliation_status,
                             retrieved_at = EXCLUDED.retrieved_at,
                             payload = EXCLUDED.payload
                         """,
@@ -589,6 +662,12 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
         "teams_raw_rows": teams_written,
         "games_raw_rows": games_written,
         "game_xg_rows": xg_written,
+        "reconciliation": {
+            "matched": reconciled_matches,
+            "rejected": rejected_matches,
+            "ambiguous": ambiguous_matches,
+            "by_season": reconciliation_by_season,
+        },
         "errors": errors,
         "license": asa_source.SOURCE_LICENSE,
         "attribution": asa_source.SOURCE_ATTRIBUTION,

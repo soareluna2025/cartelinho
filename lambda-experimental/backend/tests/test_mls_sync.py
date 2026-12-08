@@ -2,8 +2,8 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from backend.platform.sync.mls_sync import (
-    STANDINGS_SQL, _history_row, _jsonable, _map_match_stats_group, _map_venue_row, _raw_values,
-    _schedule_row, _standing_row, _team_row,
+    STANDINGS_SQL, _asa_xg_rows, _history_row, _jsonable, _map_match_stats_group,
+    _map_venue_row, _raw_values, _schedule_row, _standing_row, _team_row,
 )
 
 
@@ -135,3 +135,47 @@ def test_standings_sync_preserves_future_division_group_names():
     assert "group_name" in STANDINGS_SQL
     assert "ON CONFLICT (league_id, season, group_name, team_id)" in STANDINGS_SQL
     assert "WHERE group_name IN" not in STANDINGS_SQL
+
+
+def test_asa_xg_sync_persists_only_unique_exact_final_score_matches():
+    retrieved = datetime(2026, 12, 8, tzinfo=timezone.utc)
+    xgoals = [
+        {"game_id": "asa-good", "home_team_xgoals": 1.4, "away_team_xgoals": 0.8},
+        {"game_id": "asa-bad", "home_team_xgoals": 1.1, "away_team_xgoals": 0.9},
+        {"game_id": "asa-ambiguous", "home_team_xgoals": 0.7, "away_team_xgoals": 0.6},
+        {"game_id": "asa-unmatched", "home_team_xgoals": 0.5, "away_team_xgoals": 0.4},
+    ]
+    reconciliation = {
+        "matched": [
+            {"asa_game_id": "asa-good", "fixture_id": 901, "result_check": "score_match"},
+            {"asa_game_id": "asa-bad", "fixture_id": 902, "result_check": "final_score_mismatch"},
+        ],
+        "ambiguous": [{"asa_game_id": "asa-ambiguous"}],
+    }
+
+    rows = _asa_xg_rows(xgoals, reconciliation, 2026, retrieved)
+
+    assert [row[0] for row in rows] == [
+        "asa-good", "asa-bad", "asa-ambiguous", "asa-unmatched"
+    ]
+    assert [(row[1], row[7]) for row in rows] == [
+        (901, "matched"), (None, "rejected"), (None, "ambiguous"), (None, "unmatched")
+    ]
+    assert rows[0][2:5] == (2026, 1.4, 0.8)
+    assert rows[0][6] == retrieved
+
+
+def test_asa_xg_sync_accepts_source_id_alias_and_skips_missing_ids():
+    retrieved = datetime(2026, 12, 8, tzinfo=timezone.utc)
+    rows = _asa_xg_rows(
+        [{"id": "asa-alias", "home_team_xgoals": 1.0, "away_team_xgoals": 0.5},
+         {"home_team_xgoals": 0.2, "away_team_xgoals": 0.1}],
+        {"matched": [{"asa_game_id": "asa-alias", "fixture_id": 903,
+                      "result_check": "score_match"}]},
+        2025,
+        retrieved,
+    )
+
+    assert len(rows) == 1
+    assert rows[0][0:3] == ("asa-alias", 903, 2025)
+    assert rows[0][7] == "matched"
