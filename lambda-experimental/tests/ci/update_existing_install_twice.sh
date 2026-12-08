@@ -4,6 +4,7 @@ set -Eeuo pipefail
 ROOT=/opt/lambda-experimental
 MOCKBIN=/tmp/lambda-update-ci-mockbin
 STATE=/tmp/lambda-update-ci-state
+export MOCKBIN
 BRANCH=feat/lambda-stage2-isolated-db
 READER_PASSWORD=reader-ci-password
 SYNC_PASSWORD=sync-ci-password
