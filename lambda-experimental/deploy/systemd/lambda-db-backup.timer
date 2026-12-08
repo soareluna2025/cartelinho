@@ -1,10 +1,8 @@
 [Unit]
-Description=Daily isolated Lambda PostgreSQL backup
+Description=Disabled compatibility timer; database backup follows successful MLS recalculation
 
 [Timer]
-OnCalendar=*-*-* 05:30:00
-Persistent=true
-RandomizedDelaySec=300
+OnCalendar=
 Unit=lambda-db-backup.service
 
 [Install]
