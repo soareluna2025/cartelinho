@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import json
 
-from backend.leagues.mls.learning_api import _run
+from backend.leagues.mls.learning_api import run_learning_job
 
 
 def main() -> int:
-    report = _run()
+    report = run_learning_job()
     print(json.dumps({
         "engine_id": report["engine_id"],
         "generated_at": report["generated_at"],
