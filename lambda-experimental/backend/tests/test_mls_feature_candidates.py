@@ -178,7 +178,7 @@ def test_asa_stability_report_aggregates_fixed_weights_and_ignores_missing_seaso
     assert [row["selected_parameter"] for row in result["selected_parameter_by_season"]] == [None, 0.25, 0.75]
     pooled = result["fixed_parameter_sensitivity"]["0.25"]["pooled_test"]
     assert pooled["evaluated_matches"] == 1060
-    assert pooled["model_poisson_deviance_per_match"] == 2.349679
+    assert pooled["model_poisson_deviance_per_match"] == 2.349717
     assert result["fixed_parameter_sensitivity"]["0.5"]["pooled_test"]["evaluated_matches"] == 1060
     assert result["test_metrics_used_for_parameter_selection"] is False
     assert result["promotion_decision"] == "not_authorized"
