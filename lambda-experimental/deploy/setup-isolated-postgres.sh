@@ -91,9 +91,21 @@ for column in team_id logo venue_id; do
     exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='teams' AND column_name='$column')")
     [[ "$exists" == t ]] || fail "Required source column public.teams.$column is missing."
 done
-for table_name in match_stats venues; do
+for table_name in fixtures_history standings match_stats venues match_events; do
     exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='$table_name')")
     [[ "$exists" == t ]] || fail "Required source table public.$table_name is missing."
+done
+for column in fixture_id league_id season match_date status_short home_team_id away_team_id home_goals away_goals; do
+    exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='fixtures_history' AND column_name='$column')")
+    [[ "$exists" == t ]] || fail "Required source column public.fixtures_history.$column is missing."
+done
+for column in league_id season group_name team_id team_name rank; do
+    exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='standings' AND column_name='$column')")
+    [[ "$exists" == t ]] || fail "Required source column public.standings.$column is missing."
+done
+for column in fixture_id elapsed elapsed_extra team_id player_id player_name assist_id assist_name type detail comments; do
+    exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='match_events' AND column_name='$column')")
+    [[ "$exists" == t ]] || fail "Required source column public.match_events.$column is missing."
 done
 for column in fixture_id team_id team_name expected_goals created_at goals_prevented; do
     exists=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='match_stats' AND column_name='$column')")
@@ -106,6 +118,14 @@ runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p "$SOURCE_PORT" -d elefant <
 GRANT SELECT (fixture_id, league_id, season, match_date, home_team_id, home_team_name,
               away_team_id, away_team_name, venue_id, venue_name, venue_city)
 ON TABLE public.fixtures TO cartelinho_reader;
+GRANT SELECT (fixture_id, league_id, season, match_date, status_short,
+              home_team_id, away_team_id, home_goals, away_goals)
+ON TABLE public.fixtures_history TO cartelinho_reader;
+GRANT SELECT (league_id, season, group_name, team_id, team_name, rank)
+ON TABLE public.standings TO cartelinho_reader;
+GRANT SELECT (fixture_id, elapsed, elapsed_extra, team_id, player_id, player_name,
+              assist_id, assist_name, type, detail, comments)
+ON TABLE public.match_events TO cartelinho_reader;
 GRANT SELECT (team_id, logo, venue_id)
 ON TABLE public.teams TO cartelinho_reader;
 GRANT SELECT (fixture_id, team_id, team_name, expected_goals, created_at, goals_prevented)
