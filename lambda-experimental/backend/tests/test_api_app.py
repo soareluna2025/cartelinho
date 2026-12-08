@@ -171,7 +171,7 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
         (9001, "2026-12-07T19:00:00+00:00", "FT",
          101, "Home FC", "https://cdn.example/home.png",
          202, "Away FC", "https://cdn.example/away.png",
-         2, 1, 1, 0, "Test Referee", "Example Stadium", "Example City"),
+         2, 1, 1, 0, "Test Referee", "Example Stadium", "Example City", None),
         (1.25, 0.75),
         (1.10, 0.60),
         (1.3, 0.8, 2.1, "mls-lambda-test-v1",
@@ -218,7 +218,7 @@ def test_match_detail_omits_missing_xg_lambda_and_stadium(monkeypatch):
     cursor.fetchone.side_effect = [
         (9002, "2026-12-07T19:00:00+00:00", "NS",
          101, "Home FC", None, 202, "Away FC", None,
-         None, None, None, None, None, None, None),
+         None, None, None, None, None, None, None, None),
         None, None, None,
     ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
@@ -238,11 +238,11 @@ def test_scheduled_match_detail_reads_schedule_and_recent_form(monkeypatch):
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.fetchone.side_effect = [
-        (9003, "2026-12-10T20:00:00+00:00", "NS",
+        (9003, "2026-12-10T20:00:00+00:00", "PST",
          101, "Home FC", "https://cdn.example/home.png",
          202, "Away FC", "https://cdn.example/away.png",
          None, None, None, None, None, "Future Stadium", "Future City",
-         "PST", "Match postponed"),
+         "Match postponed"),
         None, None, None,
     ]
     cursor.fetchall.side_effect = [
@@ -279,6 +279,14 @@ def test_scheduled_match_detail_reads_schedule_and_recent_form(monkeypatch):
     assert "NOT EXISTS" in sql
     assert connection.rollback.call_count == 1
     assert connection.close.call_count == 1
+
+
+def test_match_status_labels_distinguish_postponed_and_cancelled():
+    from backend.leagues.mls.screens import _match_status_label
+
+    assert _match_status_label("PST") == "AMÂNAT"
+    assert _match_status_label("CANC") == "ANULAT"
+    assert _match_status_label("SUSP") == "SUSPENDAT"
 
 
 def test_match_detail_rejects_invalid_id_without_database_access(monkeypatch):
