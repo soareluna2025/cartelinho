@@ -66,7 +66,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         ))
         page.set_content(html, wait_until="domcontentloaded")
         expect(page.locator("#bottomNav")).to_be_hidden()
-        page.screenshot(path=str(artifacts / "01-splash-390x844.png"), full_page=True)
+        page.screenshot(path=str(artifacts / "01-splash-390x844.png"), full_page=False)
         page.get_by_role("button", name="Intră în Lambda").click()
         expect(page.locator("#home")).to_be_visible()
         expect(page.locator("#bottomNav")).to_be_visible()
@@ -79,7 +79,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#home .card")).to_have_count(1)
         expect(page.locator("#countryFooter")).to_have_text("ASA")
         expect(page.locator("#home")).not_to_contain_text("30 echipe")
-        page.screenshot(path=str(artifacts / "02-home-collapsed-390x844.png"), full_page=True)
+        page.screenshot(path=str(artifacts / "02-home-collapsed-390x844.png"), full_page=False)
         page.locator("#usaToggle").click()
         expect(page.locator("#usaPanel")).to_be_visible()
         expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "true")
@@ -99,7 +99,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
             box = logo.bounding_box()
             assert box is not None and box["width"] == 44 and box["height"] == 44
         expect(page.locator("#leagueLambda")).to_have_text("2,71")
-        page.screenshot(path=str(artifacts / "03-usa-expanded-390x844.png"), full_page=True)
+        page.screenshot(path=str(artifacts / "03-usa-expanded-390x844.png"), full_page=False)
         page.locator("#usaToggle").click()
         expect(page.locator("#usaPanel")).to_be_hidden()
         expect(page.locator("#usaArrow")).to_have_text("▾")
@@ -114,7 +114,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#teams button.team img").first).to_have_attribute(
             "src", "https://cdn.example/west-0.png"
         )
-        page.screenshot(path=str(artifacts / "04-west-standings-390x844.png"), full_page=True)
+        page.screenshot(path=str(artifacts / "04-west-standings-390x844.png"), full_page=False)
         page.locator("#teams button.team").first.click()
         expect(page.locator("#team")).to_be_visible()
         expect(page.locator("#teamName")).to_have_text("Team 100")
@@ -124,7 +124,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.get_by_text("Opponent FC")).to_be_visible()
         expect(page.get_by_text("07.12.2026")).to_be_visible()
         expect(page.get_by_text("1 : 2")).to_be_visible()
-        page.screenshot(path=str(artifacts / "06-team-390x844.png"), full_page=True)
+        page.screenshot(path=str(artifacts / "06-team-390x844.png"), full_page=False)
         page.locator("#teamBack").click()
         expect(page.locator("#conference")).to_be_visible()
         page.locator('[data-back="home"]').click()
@@ -132,7 +132,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.locator("#openEast").click()
         expect(page.locator("#conferenceTitle")).to_have_text("MLS Est")
         expect(page.locator("#teams button.team")).to_have_count(15)
-        page.screenshot(path=str(artifacts / "05-east-standings-390x844.png"), full_page=True)
+        page.screenshot(path=str(artifacts / "05-east-standings-390x844.png"), full_page=False)
         page.locator("#teams button.team").last.click()
         expect(page.locator("#teamName")).to_have_text("Team 214")
         assert errors == []
