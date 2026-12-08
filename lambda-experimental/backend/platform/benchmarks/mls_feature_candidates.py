@@ -273,10 +273,13 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
         phase = "validation" if season == validation_season else (
             "test" if season == test_season else None
         )
-        if season < test_season and phase is None:
-            training_cutoff = day_text
         if phase == "validation":
+            # Feature parameters are selected on the complete prior season;
+            # persist its final match date as the training cutoff.
+            training_cutoff = day_text
             validation_rows += len(batch)
+        elif season < validation_season:
+            training_cutoff = day_text
         elif phase == "test":
             test_rows += len(batch)
             evaluation_start = evaluation_start or day_text

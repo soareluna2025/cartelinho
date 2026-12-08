@@ -74,6 +74,8 @@ def test_feature_parameter_selection_uses_previous_season_not_test_outcomes():
         lambda maximum: [row for row in changed_rows if row["season"] <= maximum], 2025
     )
     assert normal["data_leakage"] is False
+    assert normal["training_cutoff"] == "2024-04-09"
+    assert normal["training_cutoff"] < normal["evaluation_start"]
     assert normal["active_formula_changed"] is False
     assert normal["formula_approval_required_before_promotion"] is True
     assert normal["comparison_formula_version"] == ACTIVE_CONFIG.version
