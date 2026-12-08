@@ -26,6 +26,7 @@ RELEASE=
 BACKUP_DIR=
 SWITCH_STARTED=0
 SUCCESS=0
+RELEASE_CREATED=0
 
 fail() { printf 'Lambda updater: %s\n' "$1" >&2; exit 1; }
 
@@ -168,7 +169,7 @@ on_exit() {
         printf 'Lambda updater: applying automatic rollback.\n' >&2
         rollback_now || printf 'Lambda updater: automatic rollback needs manual attention; backup: %s\n' "$BACKUP_DIR" >&2
     fi
-    if [[ "$rc" -ne 0 && -n "$RELEASE" && -d "$RELEASE" && "$SUCCESS" -eq 0 ]]; then
+    if [[ "$rc" -ne 0 && "$RELEASE_CREATED" -eq 1 && -n "$RELEASE" && -d "$RELEASE" && "$SUCCESS" -eq 0 ]]; then
         rm -rf "$RELEASE"
     fi
     if [[ -n "$STAGE" && -d "$STAGE" ]]; then rm -rf "$STAGE"; fi
@@ -229,13 +230,18 @@ chown -R lambda-web:lambda-web "$PERSISTENT_DATA"
 chmod 0700 "$PERSISTENT_DATA"
 
 RELEASE=$ROOT/releases/mls-$COMMIT
-[[ ! -e "$RELEASE" ]] || fail "Release already exists: $RELEASE."
-STAGE=$(mktemp -d "$ROOT/.lambda-update-stage.XXXXXX")
-git -C "$ROOT" archive "$COMMIT" lambda-experimental | tar -x -C "$STAGE"
-[[ -f "$STAGE/lambda-experimental/backend/platform/api/app.py" ]] || fail "Staged API source is incomplete."
-mv "$STAGE/lambda-experimental" "$RELEASE"
-rm -rf "$STAGE"
-STAGE=
+if [[ -e "$RELEASE" ]]; then
+    [[ -f "$RELEASE/.lambda-commit" && "$(cat "$RELEASE/.lambda-commit")" == "$COMMIT" ]] || fail "Existing release path is not a verified Lambda release: $RELEASE."
+else
+    STAGE=$(mktemp -d "$ROOT/.lambda-update-stage.XXXXXX")
+    git -C "$ROOT" archive "$COMMIT" lambda-experimental | tar -x -C "$STAGE"
+    [[ -f "$STAGE/lambda-experimental/backend/platform/api/app.py" ]] || fail "Staged API source is incomplete."
+    mv "$STAGE/lambda-experimental" "$RELEASE"
+    rm -rf "$STAGE"
+    STAGE=
+    printf '%s\\n' "$COMMIT" > "$RELEASE/.lambda-commit"
+    RELEASE_CREATED=1
+fi
 chown -R root:lambda-web "$RELEASE"
 find "$RELEASE" -type d -exec chmod 0750 {} +
 find "$RELEASE" -type f -exec chmod 0640 {} +
@@ -258,9 +264,9 @@ runuser -u lambda-web -- env \
     "$VENV/bin/python" -m backend.platform.db.lambda_preflight \
     || fail "Isolated Lambda database preflight failed; active service has not been restarted."
 
-BACKUP_DIR=$UPDATE_BACKUPS/$COMMIT
-[[ ! -e "$BACKUP_DIR" ]] || fail "Update backup already exists: $BACKUP_DIR."
-install -d -o root -g root -m 0700 "$BACKUP_DIR"
+BACKUP_DIR=$(mktemp -d "$UPDATE_BACKUPS/$COMMIT.XXXXXX")
+chown root:root "$BACKUP_DIR"
+chmod 0700 "$BACKUP_DIR"
 if [[ -f "$WEB_DROPIN" ]]; then cp -a "$WEB_DROPIN" "$BACKUP_DIR/web-dropin.conf"; else : > "$BACKUP_DIR/web-dropin.absent"; fi
 if [[ -f "$LEARNING_DROPIN" ]]; then cp -a "$LEARNING_DROPIN" "$BACKUP_DIR/learning-dropin.conf"; else : > "$BACKUP_DIR/learning-dropin.absent"; fi
 if [[ -f "/etc/systemd/system/$CALIBRATION_SERVICE" ]]; then cp -a "/etc/systemd/system/$CALIBRATION_SERVICE" "$BACKUP_DIR/calibration-service.conf"; else : > "$BACKUP_DIR/calibration-service.absent"; fi
