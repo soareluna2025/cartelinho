@@ -65,13 +65,15 @@ def test_daily_sync_and_backup_units_are_separate_and_backup_is_enabled():
     backup_unit = (DEPLOY / "systemd" / "lambda-db-backup.service").read_text()
     backup_timer = (DEPLOY / "systemd" / "lambda-db-backup.timer").read_text()
     backup_script = (DEPLOY / "backup-lambda-db.sh").read_text()
-    assert "systemctl enable --now lambda-db-backup.timer" in script
+    assert "systemctl disable --now lambda-db-backup.timer" in script
+    assert "systemctl start lambda-db-backup.service" not in script
     assert "lambda-sync.timer" in script and "installed but intentionally disabled" in script
     assert "User=lambda-sync" in sync_unit
     assert "Group=lambda-web" in sync_unit
-    assert "03:00:00" in sync_timer
-    assert "User=postgres" in backup_unit
-    assert "05:30:00" in backup_timer
+    assert "06:30:00 UTC" in sync_timer
+    assert "User=root" in backup_unit
+    assert "OnSuccess=lambda-mls-calibration.service" in backup_unit
+    assert "9999-12-31 00:00:00 UTC" in backup_timer
     assert "pg_dump" in backup_script and "pg_restore --list" in backup_script
     assert "-mtime +14" in backup_script
 
