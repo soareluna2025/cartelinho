@@ -13,13 +13,15 @@ def test_history_mapping_preserves_fixture_identity_and_nullable_values():
         "fixture_id": 101, "league_id": 253, "season": 2026,
         "match_date": None, "status_short": "FT", "home_team_id": 1,
         "home_team_name": "Home", "away_team_id": 2, "away_team_name": "Away",
-        "home_goals": 2, "away_goals": 1, "venue_id": 7,
+        "home_goals": 2, "away_goals": 1, "home_ht": 1, "away_ht": 0,
+        "referee": "Test Referee", "venue_id": 7,
         "venue_name": "Stadium", "venue_city": "Denver",
     }
     mapped = _history_row(row, retrieved)
     assert mapped[0:5] == (101, 253, 2026, None, "FT")
     assert mapped[5:11] == (1, "Home", 2, "Away", 2, 1)
-    assert mapped[11:14] == (7, "Stadium", "Denver")
+    assert mapped[11:14] == (1, 0, "Test Referee")
+    assert mapped[14:17] == (7, "Stadium", "Denver")
     assert mapped[-2:] == ("elefant", retrieved)
 
 
@@ -102,6 +104,27 @@ def test_match_stats_xg_marks_missing_side_as_partial():
     assert status == "partial"
     assert canonical[4] == Decimal("1.1")
     assert canonical[5] is None
+
+
+def test_match_stats_raw_payload_preserves_all_source_statistics():
+    retrieved = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    source = {
+        "fixture_id": 700, "team_id": 10, "team_name": "Home",
+        "season": 2026, "shots_on_goal": 6, "shots_total": 14,
+        "ball_possession": "57%", "corner_kicks": 5, "expected_goals": Decimal("1.4"),
+        "created_at": retrieved,
+    }
+    _, raw, status = _map_match_stats_group([
+        dict(source, home_team_id=10, away_team_id=20),
+        {"fixture_id": 700, "team_id": 20, "team_name": "Away",
+         "season": 2026, "shots_on_goal": 2, "expected_goals": Decimal("0.6"),
+         "home_team_id": 10, "away_team_id": 20},
+    ], retrieved)
+    assert status == "matched"
+    assert raw[0][2] == "700:10"
+    assert raw[0][5].adapted["shots_on_goal"] == 6
+    assert raw[0][5].adapted["ball_possession"] == "57%"
+    assert raw[0][5].adapted["corner_kicks"] == 5
 
 
 def test_venue_mapping_preserves_coordinates_altitude_and_raw_payload():
