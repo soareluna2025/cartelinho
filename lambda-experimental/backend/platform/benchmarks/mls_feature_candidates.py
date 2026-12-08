@@ -141,7 +141,7 @@ def _new_stats() -> dict[str, float | int]:
 def _record(stats: dict[str, Any], prediction: dict[str, float] | None,
             active_prediction: dict[str, float], row: dict[str, Any],
             baseline: tuple[float, float] | None, phase: str) -> None:
-    if prediction is None or baseline is None:
+    if prediction is None or active_prediction is None or baseline is None:
         return
     actual_home, actual_away = int(row["home_goals"]), int(row["away_goals"])
     model_deviance = (
@@ -290,7 +290,10 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
                 base = _calculate_from_state(
                     row, goal_history, league_home, league_away, base_config
                 )
-                if base is None:
+                active = _calculate_from_state(
+                    row, goal_history, league_home, league_away, ACTIVE_CONFIG
+                )
+                if base is None or active is None:
                     continue
                 recency_predictions = {
                     decay: _calculate_recency_prediction(
@@ -312,7 +315,7 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
                         )
                         _record(
                             candidate_stats[feature][parameter],
-                            prediction, base, row, baseline_average, phase,
+                            prediction, active, row, baseline_average, phase,
                         )
 
         _append_state_for_feature_engine(goal_history, batch, goal_totals)
@@ -389,6 +392,7 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
         "evaluation_end": evaluation_end,
         "source_rows_in_validation_season": validation_rows,
         "source_rows_in_test_season": test_rows,
+        "comparison_formula_version": ACTIVE_CONFIG.version,
         "base_parameters": {
             "formula_version": base_config.version,
             "window": base_config.window,
@@ -519,6 +523,7 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
         "test_seasons": list(seasons),
         "feature_availability": availability,
         "base_parameter_selection": base_parameter_reports,
+        "comparison_formula_version": ACTIVE_CONFIG.version,
         "results": reports,
         "eligibility_all_three_seasons": eligibility,
         "eligible_features": [
