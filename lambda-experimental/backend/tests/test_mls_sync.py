@@ -233,7 +233,7 @@ def test_match_stats_query_uses_historical_fixtures_without_current_schedule_joi
     })
     assert "FROM public.match_stats ms" in query
     assert "JOIN public.fixtures_history h ON h.fixture_id = ms.fixture_id" in query
-    assert "h.league_id = %s AND h.status_short = 'FT'" in query
+    assert "h.league_id = %s AND h.status_short IN ('FT', 'AET', 'PEN')" in query
     assert "h.home_team_id, h.away_team_id" in query
     assert "JOIN public.fixtures f" not in query
     assert "f.league_id" not in query
