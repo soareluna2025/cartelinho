@@ -172,7 +172,7 @@ function teamMatchCard(m,teamName,teamLogo,upcoming){
  const meta=document.createElement('div');meta.className='team-match-meta';
  meta.append(text('span','',m.date??'—'),text('span','',m.venue??'—'));card.append(meta);
  const grid=document.createElement('div');grid.className='team-match-grid';
- const side=(name,logo,value,selected)=>{const box=document.createElement('div');box.className='team-match-side'+(selected?' selected':'');box.append(crest(logo,name));box.append(text('div','team-match-name',name));box.append(text('div','team-match-lambda',lambdaText(value)));return box};
+ const side=(name,logo,value,selected)=>{const box=document.createElement('div');box.className=selected?'team-match-side selected':'team-match-side';box.append(crest(logo,name));box.append(text('div','team-match-name',name));box.append(text('div','team-match-lambda',lambdaText(value)));return box};
  const left=side(teamName,teamLogo,m.lambda_team,true),right=side(m.opponent,m.opponent_logo,m.lambda_opponent,false);
  const center=document.createElement('div');center.className='team-match-center';
  center.append(text('div',upcoming?'team-match-programmed':'team-match-score',upcoming?'PROGRAMAT':(m.score??'—')));
