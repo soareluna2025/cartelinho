@@ -304,7 +304,7 @@ def test_match_event_sync_replaces_full_fixture_set_in_one_lambda_transaction(mo
     connection = __import__("unittest.mock", fromlist=["MagicMock"]).MagicMock()
     cursor = connection.cursor.return_value.__enter__.return_value
     rows = [_event_row(event_key="event-a"), _event_row(event_key="event-b", detail="Penalty")]
-    monkeypatch.setattr(mls_sync, "_source_columns", lambda *_args: set(MATCH_EVENTS_COLUMNS))
+    monkeypatch.setattr(mls_sync, "_source_columns", lambda *_args, **_kwargs: set(MATCH_EVENTS_COLUMNS))
     monkeypatch.setattr(mls_sync, "_stream_rows", lambda *_args: [rows])
     writes = []
     monkeypatch.setattr(mls_sync, "execute_values",
@@ -365,7 +365,7 @@ def test_match_event_sync_deduplicates_identical_source_rows_before_insert(monke
 def test_match_event_sync_reports_missing_source_columns_without_writing(monkeypatch):
     monkeypatch.setattr(
         "backend.platform.sync.mls_sync._source_columns",
-        lambda _connection, _table: set(MATCH_EVENTS_COLUMNS) - {"comments"},
+        lambda _connection, _table, **_kwargs: set(MATCH_EVENTS_COLUMNS) - {"comments"},
     )
     monkeypatch.setattr(
         "backend.platform.sync.mls_sync._sync_source_table",
