@@ -128,6 +128,7 @@ def test_completed_display_history_keeps_ft_aet_and_pen_results():
 
 
 def test_forecast_summary_uses_only_future_pre_kickoff_snapshots():
+    from backend.leagues.mls import screens
     from backend.leagues.mls.screens import _read_forecast_lambda_30d
 
     class Cursor:
@@ -143,6 +144,8 @@ def test_forecast_summary_uses_only_future_pre_kickoff_snapshots():
 
     assert "INTERVAL '30 days'" in cursor.query
     assert "s.calculated_at < s.match_start" in cursor.query
+    assert "s.formula_version = %s" in cursor.query
+    assert cursor.params == (screens.MLS_LEAGUE_ID, screens.ACTIVE_CONFIG.version)
     assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')" in cursor.query
     assert result["status"] == "available"
     assert result["matches_with_snapshot"] == 12
