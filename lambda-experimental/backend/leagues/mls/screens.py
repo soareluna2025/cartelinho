@@ -510,6 +510,26 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
         with connection.cursor() as cursor:
             cursor.execute(
                 """
+                WITH match_record AS (
+                    SELECT fixture_id, match_date, status_short,
+                           home_team_id, home_team_name, away_team_id, away_team_name,
+                           home_goals, away_goals, home_ht, away_ht, referee,
+                           venue_id, venue_name, venue_city
+                    FROM usa_mls.matches
+                    WHERE league_id = %s AND fixture_id = %s
+                    UNION ALL
+                    SELECT s.fixture_id, s.match_date, 'NS'::text,
+                           s.home_team_id, s.home_team_name, s.away_team_id, s.away_team_name,
+                           NULL::integer, NULL::integer, NULL::integer, NULL::integer,
+                           NULL::text, s.venue_id, s.venue_name, s.venue_city
+                    FROM usa_mls.schedule AS s
+                    WHERE s.league_id = %s AND s.fixture_id = %s
+                      AND NOT EXISTS (
+                          SELECT 1 FROM usa_mls.matches AS existing
+                          WHERE existing.league_id = s.league_id
+                            AND existing.fixture_id = s.fixture_id
+                      )
+                )
                 SELECT m.fixture_id, m.match_date, m.status_short,
                        m.home_team_id, m.home_team_name, home.logo,
                        m.away_team_id, m.away_team_name, away.logo,
@@ -517,18 +537,66 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
                        m.home_ht, m.away_ht, m.referee,
                        COALESCE(NULLIF(BTRIM(m.venue_name), ''), v.name) AS venue_name,
                        COALESCE(NULLIF(BTRIM(m.venue_city), ''), v.city) AS venue_city
-                FROM usa_mls.matches AS m
+                FROM match_record AS m
                 LEFT JOIN usa_mls.teams AS home ON home.team_id = m.home_team_id
                 LEFT JOIN usa_mls.teams AS away ON away.team_id = m.away_team_id
                 LEFT JOIN usa_mls.venues AS v ON v.venue_id = m.venue_id
-                WHERE m.league_id = %s AND m.fixture_id = %s
                 """,
-                (MLS_LEAGUE_ID, numeric_fixture_id),
+                (MLS_LEAGUE_ID, numeric_fixture_id, MLS_LEAGUE_ID, numeric_fixture_id),
             )
             row = cursor.fetchone()
             if row is None:
                 return {"data": None, "error": "match_not_found",
                         "database": "connected_read_only"}
+
+            recent_form_rows = []
+            head_to_head_rows = []
+            if str(row[2] or "").upper() not in {"FT", "AET", "PEN"} and row[3] is not None and row[6] is not None:
+                cursor.execute(
+                    """
+                    WITH ranked AS (
+                        SELECT team_ref.team_id, m.fixture_id, m.match_date,
+                               m.home_team_id, m.home_team_name,
+                               m.away_team_id, m.away_team_name,
+                               m.home_goals, m.away_goals,
+                               ROW_NUMBER() OVER (
+                                   PARTITION BY team_ref.team_id
+                                   ORDER BY m.match_date DESC, m.fixture_id DESC
+                               ) AS team_rank
+                        FROM usa_mls.matches AS m
+                        CROSS JOIN LATERAL
+                            (VALUES (m.home_team_id), (m.away_team_id)) AS team_ref(team_id)
+                        WHERE m.league_id = %s
+                          AND m.status_short IN ('FT', 'AET', 'PEN')
+                          AND team_ref.team_id = ANY(%s::bigint[])
+                    )
+                    SELECT team_id, fixture_id, match_date, home_team_id,
+                           home_team_name, away_team_id, away_team_name,
+                           home_goals, away_goals
+                    FROM ranked
+                    WHERE team_rank <= 5
+                    ORDER BY team_id, match_date DESC, fixture_id DESC
+                    """,
+                    (MLS_LEAGUE_ID, [int(row[3]), int(row[6])]),
+                )
+                recent_form_rows = cursor.fetchall()
+                cursor.execute(
+                    """
+                    SELECT match_date, home_team_name, away_team_name,
+                           home_goals, away_goals
+                    FROM usa_mls.matches
+                    WHERE league_id = %s
+                      AND status_short IN ('FT', 'AET', 'PEN')
+                      AND (
+                          (home_team_id = %s AND away_team_id = %s)
+                          OR (home_team_id = %s AND away_team_id = %s)
+                      )
+                    ORDER BY match_date DESC, fixture_id DESC
+                    LIMIT 5
+                    """,
+                    (MLS_LEAGUE_ID, int(row[3]), int(row[6]), int(row[6]), int(row[3])),
+                )
+                head_to_head_rows = cursor.fetchall()
 
             cursor.execute(
                 """
@@ -596,6 +664,42 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
             data["score"] = {"home": int(row[9]), "away": int(row[10])}
         if row[14] or row[15]:
             data["stadium"] = {"name": row[14], "city": row[15]}
+        if recent_form_rows or head_to_head_rows:
+            form = {"home_team": [], "away_team": [], "head_to_head": []}
+            for item in recent_form_rows:
+                team_id, _, match_date, home_id, home_name, away_id, away_name, home_goals, away_goals = item
+                if home_goals is None or away_goals is None:
+                    continue
+                is_home = int(team_id) == int(home_id)
+                own_goals, opponent_goals = (
+                    (int(home_goals), int(away_goals)) if is_home
+                    else (int(away_goals), int(home_goals))
+                )
+                result = "W" if own_goals > opponent_goals else (
+                    "L" if own_goals < opponent_goals else "D"
+                )
+                form["home_team" if int(team_id) == int(row[3]) else "away_team"].append({
+                    "date": _parse_match_datetime(match_date).astimezone(
+                        ZoneInfo("Europe/Berlin")
+                    ).strftime("%d.%m.%Y"),
+                    "opponent": away_name if is_home else home_name,
+                    "score": f"{own_goals} : {opponent_goals}",
+                    "result": result,
+                })
+            for item in head_to_head_rows:
+                match_date, home_name, away_name, home_goals, away_goals = item
+                if home_goals is None or away_goals is None:
+                    continue
+                form["head_to_head"].append({
+                    "date": _parse_match_datetime(match_date).astimezone(
+                        ZoneInfo("Europe/Berlin")
+                    ).strftime("%d.%m.%Y"),
+                    "home": home_name,
+                    "away": away_name,
+                    "score": f"{int(home_goals)} : {int(away_goals)}",
+                })
+            if any(form.values()):
+                data["form"] = form
         stat_fields = (
             "shots_on_goal", "shots_total", "blocked_shots", "shots_insidebox",
             "shots_outsidebox", "fouls", "corner_kicks", "offsides",
