@@ -22,8 +22,8 @@ id postgres >/dev/null 2>&1 || useradd -r -M -s /usr/sbin/nologin postgres
 id lambda-web >/dev/null 2>&1 || useradd -r -M -g lambda-web -s /usr/sbin/nologin lambda-web
 id lambda-sync >/dev/null 2>&1 || useradd -r -M -g lambda-web -s /usr/sbin/nologin lambda-sync
 
-printf '127.0.0.1:5432:postgres:postgres:%s\\n127.0.0.1:5432:elefant:postgres:%s\\n127.0.0.1:5433:postgres:postgres:%s\\n127.0.0.1:5433:lambda:postgres:%s\\n' \\
-  "$SOURCE_POSTGRES_PASSWORD" "$SOURCE_POSTGRES_PASSWORD" "$LAMBDA_POSTGRES_PASSWORD" "$LAMBDA_POSTGRES_PASSWORD" \\
+printf '127.0.0.1:5432:postgres:postgres:%s\n127.0.0.1:5432:elefant:postgres:%s\n127.0.0.1:5433:postgres:postgres:%s\n127.0.0.1:5433:lambda:postgres:%s\n' \
+  "$SOURCE_POSTGRES_PASSWORD" "$SOURCE_POSTGRES_PASSWORD" "$LAMBDA_POSTGRES_PASSWORD" "$LAMBDA_POSTGRES_PASSWORD" \
   > /tmp/lambda-update-ci-postgres.pgpass
 chown postgres:postgres /tmp/lambda-update-ci-postgres.pgpass
 chmod 0600 /tmp/lambda-update-ci-postgres.pgpass
@@ -206,11 +206,6 @@ for cycle in 1 2; do
   chown lambda-sync:lambda-web "$ROOT/secrets/source.pgpass" "$ROOT/secrets/lambda-sync.pgpass"
   chown lambda-web:lambda-web "$ROOT/secrets/lambda-web.pgpass"
   chmod 0600 "$ROOT/secrets/"*.pgpass
-  printf '127.0.0.1:5432:elefant:postgres:%s\n127.0.0.1:5433:lambda:postgres:%s\n' \
-    "$SOURCE_POSTGRES_PASSWORD" "$LAMBDA_POSTGRES_PASSWORD" > /tmp/lambda-update-ci-postgres.pgpass
-  chown postgres:postgres /tmp/lambda-update-ci-postgres.pgpass
-  chmod 0600 /tmp/lambda-update-ci-postgres.pgpass
-
   export PGPASSFILE="$ROOT/secrets/lambda-sync.pgpass"
   export PGUSER=lambda_sync
   git -C "$ROOT" show 89ed0cd:lambda-experimental/deploy/sql/001-lambda-schema.sql | \
