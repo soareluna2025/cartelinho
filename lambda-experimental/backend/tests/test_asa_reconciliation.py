@@ -290,3 +290,47 @@ def test_elefant_team_xg_mapping_uses_team_ids_and_does_not_treat_zero_as_missin
 
     assert rows == [(10, 0, 0.6), (11, None, None)]
     assert unmapped == 1
+
+
+
+def test_elefant_xg_coverage_is_still_reported_when_asa_is_not_synced(monkeypatch):
+    from unittest.mock import MagicMock
+
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchall.side_effect = [
+        [],
+        [],
+        [],
+        [
+            ({
+                "fixture_id": 990, "team_id": 1, "home_team_id": 1,
+                "away_team_id": 2, "expected_goals": 1.2,
+            },),
+            ({
+                "fixture_id": 990, "team_id": 2, "home_team_id": 1,
+                "away_team_id": 2, "expected_goals": 0.4,
+            },),
+        ],
+        [
+            (
+                990, datetime(2026, 8, 1, 23, 0, tzinfo=timezone.utc),
+                "Vancouver Whitecaps", "San Jose Earthquakes", "FT", 2, 0,
+            ),
+        ],
+        [],
+        [(990,)],
+    ]
+    monkeypatch.setattr(reconciliation, "connect_read_only", lambda: connection)
+
+    report = reconciliation.reconcile_postgres(2026)
+
+    assert report["status"] == "not_synced"
+    comparison = report["xg_source_comparison"]
+    assert comparison["elefant_match_stats_xg"]["complete_fixture_count"] == 1
+    assert comparison["asa_game_xg"]["complete_fixture_count"] == 0
+    assert comparison["cross_source_overlap"]["only_elefant_complete_count"] == 1
+    assert comparison["priority_assessment"]["status"] == "not_determined"
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()
