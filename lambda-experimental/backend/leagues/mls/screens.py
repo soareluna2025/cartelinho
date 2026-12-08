@@ -373,6 +373,52 @@ def overview() -> dict[str, Any]:
             connection.close()
 
 
+@router.get("/mls/sources/match-stats/status")
+def match_stats_source_status() -> dict[str, Any]:
+    """Expose match_stats xG reconciliation coverage without conflating it with ASA."""
+    connection = None
+    try:
+        connection = connect_read_only()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT COUNT(*)::int,
+                       COUNT(*) FILTER (WHERE reconciliation_status = 'matched')::int,
+                       COUNT(*) FILTER (WHERE reconciliation_status = 'partial')::int,
+                       COUNT(*) FILTER (WHERE reconciliation_status = 'unmatched')::int
+                FROM usa_mls.match_stats_xg
+                """
+            )
+            total, matched, partial, unmatched = map(int, cursor.fetchone())
+        return {
+            "source": "match_stats",
+            "status": "available" if total and matched == total else ("partial" if total else "not_synced"),
+            "database": "lambda_read_only",
+            "fixture_groups": total,
+            "matched_fixture_groups": matched,
+            "partial_fixture_groups": partial,
+            "unmatched_fixture_groups": unmatched,
+            "matched_coverage_pct": round(100 * matched / total, 2) if total else 0.0,
+            "coverage_denominator": "fixture groups present in usa_mls.match_stats_xg; not all MLS history matches",
+        }
+    except Exception:
+        return {
+            "source": "match_stats",
+            "status": "unavailable",
+            "database": "unavailable",
+            "fixture_groups": 0,
+            "matched_fixture_groups": 0,
+            "partial_fixture_groups": 0,
+            "unmatched_fixture_groups": 0,
+            "matched_coverage_pct": 0.0,
+            "coverage_denominator": "fixture groups present in usa_mls.match_stats_xg; not all MLS history matches",
+        }
+    finally:
+        if connection is not None and not connection.closed:
+            connection.rollback()
+            connection.close()
+
+
 @router.get("/mls/standings/{group}")
 def standings(group: str) -> dict[str, Any]:
     connection = None
