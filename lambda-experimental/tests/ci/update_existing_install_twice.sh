@@ -275,6 +275,40 @@ SQL
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
     "SELECT has_table_privilege('lambda_web','usa_mls.match_events','SELECT') AND NOT has_table_privilege('lambda_web','usa_mls.match_events','INSERT') AND has_table_privilege('lambda_sync','usa_mls.match_events','INSERT')" | grep -qx t
 
+  # Exercise the actual source-to-Lambda event copy using the column-limited
+  # reader role and the real PostgreSQL 14 databases, twice for idempotence.
+  export LAMBDA_CI_READER_PASSWORD="$READER_PASSWORD"
+  export LAMBDA_CI_SYNC_PASSWORD="$SYNC_PASSWORD"
+  PYTHONPATH="$ROOT/current:$ROOT/current/src" "$ROOT/.venv/bin/python" <<'PY_SYNC'
+import os
+import psycopg2
+from backend.platform.sync.mls_sync import _sync_match_events
+
+source = psycopg2.connect(
+    host="127.0.0.1", port=5432, dbname="elefant",
+    user="cartelinho_reader", password=os.environ["LAMBDA_CI_READER_PASSWORD"],
+)
+target = psycopg2.connect(
+    host="127.0.0.1", port=5433, dbname="lambda",
+    user="lambda_sync", password=os.environ["LAMBDA_CI_SYNC_PASSWORD"],
+)
+try:
+    source.set_session(readonly=True)
+    for expected in (1, 1):
+        report = _sync_match_events(source, target)
+        target.commit()
+        assert report == {"status": "available", "source_rows": expected}, report
+    with target.cursor() as cursor:
+        cursor.execute("SELECT count(*), min(event_type) FROM usa_mls.match_events WHERE fixture_id=10001")
+        assert cursor.fetchone() == (1, "Goal")
+        cursor.execute("SELECT count(*) FROM common.raw_source_records WHERE entity_type='match_events'")
+        assert cursor.fetchone()[0] == 1
+    print("Source-to-Lambda match_events copy passed twice; one canonical and one raw row.")
+finally:
+    source.close()
+    target.close()
+PY_SYNC
+
   bash "$ROOT/current/deploy/rollback-existing-install.sh"
   [[ "$(readlink -f "$ROOT/current")" == "$ROOT/releases/legacy-89ed0cd" ]]
   [[ "$(cat "$ROOT/current/.lambda-commit")" == 89ed0cd ]]
