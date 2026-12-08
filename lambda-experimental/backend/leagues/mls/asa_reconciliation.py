@@ -431,15 +431,8 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
                 name for name in active_team_names
                 if name and name not in ASA_TO_POSTGRES_TEAM
             )
-            if not teams or not games:
-                return {
-                    "source": asa_source.SOURCE_NAME,
-                    "season": season,
-                    "status": "not_synced",
-                    "reason": "ASA team/game records are not available in the Lambda database",
-                    "asa_games_count": len(games),
-                    "asa_game_xg_rows_count": len(xgoals),
-                }
+            asa_data_available = bool(teams and games)
+            asa_data_partial = bool(teams or games or xgoals)
             cursor.execute(
                 "SELECT fixture_id, match_date, home_team_name, away_team_name, "
                 "status_short, home_goals, away_goals FROM usa_mls.matches "
@@ -521,7 +514,10 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
     return {
         "source": asa_source.SOURCE_NAME,
         "season": season,
-        "status": "available",
+        "status": "available" if asa_data_available else ("partial" if asa_data_partial else "not_synced"),
+        "reason": None if asa_data_available else (
+            "ASA team/game records are incomplete; Elefant coverage is still reported independently"
+        ),
         "database": "lambda_read_only",
         "license": asa_source.SOURCE_LICENSE,
         "attribution": asa_source.SOURCE_ATTRIBUTION,
