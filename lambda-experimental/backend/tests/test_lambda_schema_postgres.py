@@ -178,6 +178,12 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone()[0] == 1
             cur.execute("SELECT count(*) FROM usa_mls.match_stats_xg WHERE fixture_id=900001")
             assert cur.fetchone()[0] == 1
+            cur.execute("""
+                INSERT INTO common.raw_source_records
+                    (source_name, entity_type, source_id, season, retrieved_at, payload)
+                VALUES ('elefant', 'match_stats', '900001:1', 2026, now(),
+                        '{"fixture_id":900001,"team_id":1,"shots_on_goal":6}'::jsonb)
+            """)
             benchmark_insert = """
                 INSERT INTO usa_mls.test_results
                     (season, formula_version, training_cutoff, evaluation_start,
