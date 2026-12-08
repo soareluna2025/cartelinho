@@ -100,3 +100,49 @@ def test_read_history_includes_all_completed_match_result_types():
 
     assert "status_short IN ('FT', 'AET', 'PEN')" in cursor.query
     assert [row["status_short"] for row in rows] == ["FT", "AET", "PEN"]
+
+
+def test_future_fixtures_exclude_terminal_and_cancelled_statuses(monkeypatch):
+    from backend.leagues.mls import screens
+
+    class Cursor:
+        description = [("fixture_id",)]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+
+        def fetchall(self):
+            return []
+
+    class Connection:
+        closed = False
+
+        def __init__(self):
+            self.cursor_instance = Cursor()
+
+        def cursor(self):
+            return self.cursor_instance
+
+        def rollback(self):
+            pass
+
+        def close(self):
+            self.closed = True
+
+    connection = Connection()
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+
+    fixtures, state = screens._read_future_fixtures(123)
+
+    assert fixtures == []
+    assert state == "available"
+    assert "UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN" in connection.cursor_instance.query
+    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')" in connection.cursor_instance.query
+    assert connection.cursor_instance.params == (screens.MLS_LEAGUE_ID, 123, 123)

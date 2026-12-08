@@ -302,6 +302,8 @@ def _read_future_fixtures(team_id: int) -> tuple[list[dict[str, Any]], str]:
                 LEFT JOIN usa_mls.teams al ON al.team_id = f.away_team_id
                 WHERE f.league_id = %s
                   AND f.match_date > NOW()
+                  AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN
+                      ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')
                   AND (f.home_team_id = %s OR f.away_team_id = %s)
                 ORDER BY f.match_date ASC, f.fixture_id ASC
                 LIMIT 3
