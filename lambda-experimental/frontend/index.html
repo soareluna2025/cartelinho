@@ -7,6 +7,7 @@
 <title>Lambda</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 :root{--bg:#000;--sur:#0f1729;--sur2:#162035;--ac:#00d4a8;--ac2:rgba(0,212,168,.12);--ac3:rgba(0,212,168,.25);--tx:#f0f4ff;--mu:#5a6a8a;--mu2:#8a9bb8;--bor:rgba(255,255,255,.06)}
 body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,Inter,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums;min-height:100vh}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
@@ -371,16 +372,16 @@ async function openMatch(fixtureId){
  ];
  const statList=document.createElement('div');statList.className='match-stat-list';
  let statCount=0;
- for(const [key,label] of labels){
-  const home=d.statistics?.home?.[key],away=d.statistics?.away?.[key];
-  if(home===undefined&&away===undefined)continue;
-  statList.append(statCompareRow(home, label, away));statCount++;
- }
  for(const [key,label] of [['match_stats','xG Aloha'],['asa','xG ASA']]){
   const values=d.xg?.[key];if(!values)continue;
   const home=values.home===null||values.home===undefined?null:matchNumber(values.home);
   const away=values.away===null||values.away===undefined?null:matchNumber(values.away);
   statList.append(statCompareRow(home,label,away));statCount++;
+ }
+ for(const [key,label] of labels){
+  const home=d.statistics?.home?.[key],away=d.statistics?.away?.[key];
+  if(home===undefined&&away===undefined)continue;
+  statList.append(statCompareRow(home, label, away));statCount++;
  }
  if(statCount)root.append(matchSection('STATISTICI',statList));
  if(d.form){

@@ -111,6 +111,10 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
             status=200, content_type="application/json",
             body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
         ))
+        page.route("https://cdn.example/**", lambda route: route.fulfill(
+            status=200, content_type="image/svg+xml",
+            body='<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="31" fill="#162035" stroke="#00d4a8" stroke-width="3"/><path d="M36 13 L45 36 L36 59 L27 36 Z" fill="#00d4a8"/><text x="36" y="41" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">MLS</text></svg>',
+        ))
         page.set_content(html, wait_until="domcontentloaded")
         expect(page.locator("#bottomNav")).to_have_count(0)
         page.screenshot(path=str(artifacts / "01-splash-390x844.png"), full_page=False)
@@ -119,6 +123,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#usaPanel")).to_be_hidden()
         expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "false")
         expect(page.locator("#usaArrow")).to_have_text("▾")
+        page.screenshot(path=str(artifacts / "02-home-usa-collapsed-390x844.png"), full_page=False)
         with page.expect_response("**/api/v1/mls/overview"):
             page.locator("#usaToggle").click()
         expect(page.locator("#usaPanel")).to_be_visible()
@@ -131,7 +136,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#syncWarning")).to_be_hidden()
         expect(page.locator("#sourceCoverage")).to_have_count(0)
         expect(page.locator("#home")).not_to_contain_text("30 echipe")
-        page.screenshot(path=str(artifacts / "02-home-expanded-390x844.png"), full_page=False)
+        page.screenshot(path=str(artifacts / "03-home-expanded-390x844.png"), full_page=False)
         expect(page.locator("#usaPanel")).to_be_visible()
         assert page.locator("#usaPanel").evaluate("(panel) => panel.parentElement.id") == "usaCard"
         expect(page.get_by_text("Major League Soccer")).to_be_visible()
@@ -147,7 +152,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
             box = logo.bounding_box()
             assert box is not None and box["width"] == 44 and box["height"] == 44
         expect(page.locator("#leagueLambda")).to_have_text("2,71")
-        page.screenshot(path=str(artifacts / "03-usa-expanded-390x844.png"), full_page=False)
+        page.screenshot(path=str(artifacts / "04-usa-expanded-390x844.png"), full_page=False)
         page.locator("#usaToggle").click()
         expect(page.locator("#usaPanel")).to_be_hidden()
         expect(page.locator("#usaArrow")).to_have_text("▾")
@@ -166,7 +171,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         assert long_name.evaluate("(node) => getComputedStyle(node).whiteSpace") == "nowrap"
         assert long_name.evaluate("(node) => getComputedStyle(node).textOverflow") == "ellipsis"
         assert long_name.evaluate("(node) => getComputedStyle(node).overflow") == "hidden"
-        page.screenshot(path=str(artifacts / "04-west-standings-390x844.png"), full_page=False)
+        page.screenshot(path=str(artifacts / "05-west-standings-390x844.png"), full_page=False)
         page.locator("#teams button.team").first.click()
         expect(page.locator("#team")).to_be_visible()
         expect(page.locator("#teamName")).to_have_text("Team 100")
@@ -191,7 +196,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.get_by_text("07.12.2026")).to_be_visible()
         expect(page.get_by_text("1 : 2")).to_be_visible()
         expect(page.get_by_text("retroactiv")).to_be_visible()
-        page.screenshot(path=str(artifacts / "06-team-390x844.png"), full_page=False)
+        page.screenshot(path=str(artifacts / "07-team-390x844.png"), full_page=False)
         page.locator("#teamLastMatches .team-match").click()
         expect(page.locator("#match")).to_be_visible()
         expect(page.locator(".match-score")).to_have_text("2 : 1")
@@ -207,14 +212,14 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#matchContent")).to_contain_text("xG Aloha")
         expect(page.locator("#matchContent")).to_contain_text("xG ASA")
         expect(page.locator("#matchContent")).not_to_contain_text("Formula Lambda")
-        page.screenshot(path=str(artifacts / "07-match-played-390x844.png"), full_page=False)
+        page.screenshot(path=str(artifacts / "08-match-played-390x844.png"), full_page=False)
         page.locator("#matchBack").click()
         page.locator("#teamNextMatches .team-match").click()
         expect(page.locator("#match")).to_be_visible()
         expect(page.locator(".match-score")).to_have_text("20:30")
         expect(page.locator("#matchContent")).to_contain_text("08.12.2026")
         expect(page.locator("#matchContent")).not_to_contain_text("DESFĂȘURARE")
-        page.screenshot(path=str(artifacts / "08-match-scheduled-390x844.png"), full_page=False)
+        page.screenshot(path=str(artifacts / "09-match-scheduled-390x844.png"), full_page=False)
         page.locator("#matchBack").click()
         page.locator("#teamBack").click()
         expect(page.locator("#conference")).to_be_visible()
@@ -223,7 +228,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.locator("#openEast").click()
         expect(page.locator("#conferenceTitle")).to_have_text("MLS Est")
         expect(page.locator("#teams button.team")).to_have_count(15)
-        page.screenshot(path=str(artifacts / "05-east-standings-390x844.png"), full_page=False)
+        page.screenshot(path=str(artifacts / "06-east-standings-390x844.png"), full_page=False)
         page.locator("#teams button.team").last.click()
         expect(page.locator("#teamName")).to_have_text("Team 214")
         assert errors == []
