@@ -185,7 +185,7 @@ def _read_history(cursor) -> list[dict[str, Any]]:
                away_goals
         FROM usa_mls.matches
         WHERE league_id = %s
-          AND status_short = 'FT'
+          AND status_short IN ('FT', 'AET', 'PEN')
           AND home_team_id IS NOT NULL
           AND away_team_id IS NOT NULL
           AND home_goals IS NOT NULL
