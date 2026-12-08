@@ -7,6 +7,8 @@ VENV=$ROOT/.venv
 WEB_SERVICE=lambda-mls-web.service
 LEARNING_SERVICE=lambda-mls-learning.service
 LEARNING_TIMER=lambda-mls-learning.timer
+CALIBRATION_SERVICE=lambda-mls-calibration.service
+CALIBRATION_TIMER=lambda-mls-calibration.timer
 SYNC_SERVICE=lambda-sync.service
 SYNC_TIMER=lambda-sync.timer
 PERSISTENT_DATA=$ROOT/data
@@ -54,6 +56,37 @@ restore_current() {
     fi
 }
 
+restore_calibration_units() {
+    systemctl stop "$CALIBRATION_TIMER" "$CALIBRATION_SERVICE" >/dev/null 2>&1 || true
+    if [[ -f "$BACKUP_DIR/calibration-service.conf" ]]; then
+        install -o root -g root -m 0644 "$BACKUP_DIR/calibration-service.conf" "/etc/systemd/system/$CALIBRATION_SERVICE"
+    elif [[ -f "$BACKUP_DIR/calibration-service.absent" ]]; then
+        rm -f "/etc/systemd/system/$CALIBRATION_SERVICE"
+    else
+        return 1
+    fi
+    if [[ -f "$BACKUP_DIR/calibration-timer.conf" ]]; then
+        install -o root -g root -m 0644 "$BACKUP_DIR/calibration-timer.conf" "/etc/systemd/system/$CALIBRATION_TIMER"
+    elif [[ -f "$BACKUP_DIR/calibration-timer.absent" ]]; then
+        rm -f "/etc/systemd/system/$CALIBRATION_TIMER"
+    else
+        return 1
+    fi
+    if [[ "$(cat "$BACKUP_DIR/calibration-timer-was-enabled")" == 1 ]]; then
+        systemctl enable "$CALIBRATION_TIMER"
+    else
+        systemctl disable "$CALIBRATION_TIMER" >/dev/null 2>&1 || true
+    fi
+    if [[ "$(cat "$BACKUP_DIR/calibration-timer-was-active")" == 1 ]]; then
+        systemctl start "$CALIBRATION_TIMER"
+    else
+        systemctl stop "$CALIBRATION_TIMER" >/dev/null 2>&1 || true
+    fi
+    if [[ "$(cat "$BACKUP_DIR/calibration-service-was-active")" == 1 ]]; then
+        systemctl start "$CALIBRATION_SERVICE"
+    fi
+}
+
 restore_sync_timer_state() {
     if [[ "$(cat "$BACKUP_DIR/sync-timer-was-enabled")" == 1 ]]; then
         systemctl enable "$SYNC_TIMER"
@@ -69,11 +102,13 @@ restore_sync_timer_state() {
 
 rollback_now() {
     [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]] || return 1
+    systemctl stop "$CALIBRATION_TIMER" "$CALIBRATION_SERVICE" >/dev/null 2>&1 || true
     restore_dropin "$WEB_DROPIN" "$BACKUP_DIR/web-dropin.conf" "$BACKUP_DIR/web-dropin.absent" || return 1
     if [[ -f "$BACKUP_DIR/learning-dropin.conf" || -f "$BACKUP_DIR/learning-dropin.absent" ]]; then
         mkdir -p "$LEARNING_DROPIN_DIR"
         restore_dropin "$LEARNING_DROPIN" "$BACKUP_DIR/learning-dropin.conf" "$BACKUP_DIR/learning-dropin.absent" || return 1
     fi
+    restore_calibration_units || return 1
     restore_current || return 1
     systemctl daemon-reload
     if [[ "$(cat "$BACKUP_DIR/web-was-active")" == 1 ]]; then
@@ -119,6 +154,11 @@ pg_isready -h 127.0.0.1 -p 5433 -d lambda >/dev/null || fail "Isolated Lambda da
 command -v git >/dev/null && command -v tar >/dev/null && command -v runuser >/dev/null || fail "git, tar and runuser are required."
 command -v systemctl >/dev/null && command -v curl >/dev/null && command -v pg_isready >/dev/null || fail "systemctl, curl and pg_isready are required."
 id lambda-web >/dev/null 2>&1 || fail "lambda-web service account is missing."
+id lambda-sync >/dev/null 2>&1 || fail "lambda-sync service account is missing."
+SYNC_PASSFILE=$SECRETS/lambda-sync.pgpass
+[[ -f "$SYNC_PASSFILE" ]] || fail "Dedicated lambda_sync passfile is missing."
+[[ "$(stat -c '%a' "$SYNC_PASSFILE")" == 600 ]] || fail "lambda_sync passfile must have mode 0600."
+[[ "$(stat -c '%U' "$SYNC_PASSFILE")" == lambda-sync ]] || fail "lambda_sync passfile must be owned by lambda-sync."
 
 OLD_DATA_DIR=$(unit_env LAMBDA_MLS_DATA_DIR)
 OLD_WORKDIR=$(systemctl show "$WEB_SERVICE" --property=WorkingDirectory --value)
@@ -139,6 +179,9 @@ COMMIT=$(git -C "$ROOT" rev-parse FETCH_HEAD)
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/api/app.py" || fail "Update commit has no Lambda API."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/db/lambda_preflight.py" || fail "Update commit has no isolated database preflight."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/sync/mls_sync.py" || fail "Update commit has no MLS synchronizer."
+git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/leagues/mls/calibration_job.py" || fail "Update commit has no MLS calibration job."
+git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-calibration.service" || fail "Update commit has no MLS calibration service."
+git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-calibration.timer" || fail "Update commit has no MLS calibration timer."
 
 mkdir -p "$ROOT/releases" "$PERSISTENT_DATA" "$UPDATE_BACKUPS"
 chown lambda-web:lambda-web "$PERSISTENT_DATA"
@@ -184,6 +227,11 @@ BACKUP_DIR=$UPDATE_BACKUPS/$COMMIT
 install -d -o root -g root -m 0700 "$BACKUP_DIR"
 if [[ -f "$WEB_DROPIN" ]]; then cp -a "$WEB_DROPIN" "$BACKUP_DIR/web-dropin.conf"; else : > "$BACKUP_DIR/web-dropin.absent"; fi
 if [[ -f "$LEARNING_DROPIN" ]]; then cp -a "$LEARNING_DROPIN" "$BACKUP_DIR/learning-dropin.conf"; else : > "$BACKUP_DIR/learning-dropin.absent"; fi
+if [[ -f "/etc/systemd/system/$CALIBRATION_SERVICE" ]]; then cp -a "/etc/systemd/system/$CALIBRATION_SERVICE" "$BACKUP_DIR/calibration-service.conf"; else : > "$BACKUP_DIR/calibration-service.absent"; fi
+if [[ -f "/etc/systemd/system/$CALIBRATION_TIMER" ]]; then cp -a "/etc/systemd/system/$CALIBRATION_TIMER" "$BACKUP_DIR/calibration-timer.conf"; else : > "$BACKUP_DIR/calibration-timer.absent"; fi
+systemctl is-active --quiet "$CALIBRATION_SERVICE" && echo 1 > "$BACKUP_DIR/calibration-service-was-active" || echo 0 > "$BACKUP_DIR/calibration-service-was-active"
+systemctl is-active --quiet "$CALIBRATION_TIMER" && echo 1 > "$BACKUP_DIR/calibration-timer-was-active" || echo 0 > "$BACKUP_DIR/calibration-timer-was-active"
+systemctl is-enabled --quiet "$CALIBRATION_TIMER" && echo 1 > "$BACKUP_DIR/calibration-timer-was-enabled" || echo 0 > "$BACKUP_DIR/calibration-timer-was-enabled"
 if [[ -L "$CURRENT_LINK" ]]; then readlink -f "$CURRENT_LINK" > "$BACKUP_DIR/current-target"; else : > "$BACKUP_DIR/current-absent"; fi
 systemctl is-active --quiet "$WEB_SERVICE" && echo 1 > "$BACKUP_DIR/web-was-active" || echo 0 > "$BACKUP_DIR/web-was-active"
 systemctl is-active --quiet "$LEARNING_SERVICE" && echo 1 > "$BACKUP_DIR/learning-was-active" || echo 0 > "$BACKUP_DIR/learning-was-active"
@@ -221,7 +269,14 @@ ReadWritePaths=$PERSISTENT_DATA
 EOF
 chown root:root "$WEB_DROPIN" "$LEARNING_DROPIN"
 chmod 0644 "$WEB_DROPIN" "$LEARNING_DROPIN"
-systemd-analyze verify "$WEB_SERVICE" "$LEARNING_SERVICE" "$SYNC_SERVICE" "$SYNC_TIMER" || fail "systemd unit verification failed."
+sed -e "s|@RELEASE@|$RELEASE|g" -e "s|@VENV@|$VENV|g" \
+    "$RELEASE/deploy/systemd/lambda-mls-calibration.service" \
+    > "/etc/systemd/system/$CALIBRATION_SERVICE"
+install -o root -g root -m 0644 \
+    "$RELEASE/deploy/systemd/lambda-mls-calibration.timer" \
+    "/etc/systemd/system/$CALIBRATION_TIMER"
+chmod 0644 "/etc/systemd/system/$CALIBRATION_SERVICE"
+systemd-analyze verify "$WEB_SERVICE" "$LEARNING_SERVICE" "$CALIBRATION_SERVICE" "$CALIBRATION_TIMER" "$SYNC_SERVICE" "$SYNC_TIMER" || fail "systemd unit verification failed."
 
 systemctl daemon-reload
 systemctl restart "$WEB_SERVICE"
@@ -297,8 +352,10 @@ if [[ "$(cat "$BACKUP_DIR/learning-timer-was-active")" == 1 ]]; then
 fi
 systemctl enable --now "$SYNC_TIMER"
 systemctl is-active --quiet "$SYNC_TIMER" || fail "Daily MLS sync timer did not activate."
+systemctl enable --now "$CALIBRATION_TIMER"
+systemctl is-active --quiet "$CALIBRATION_TIMER" || fail "Weekly MLS calibration timer did not activate."
 
 SUCCESS=1
 SWITCH_STARTED=0
-printf 'Lambda update successful.\nCommit: %s\nRelease: %s\nPersistent data: %s\nService: %s (port 8502)\nDaily sync timer: enabled\nDaily backup timer: enabled\nRollback backup: %s\nManual rollback: sudo bash %s/deploy/rollback-existing-install.sh\n' \
+printf 'Lambda update successful.\nCommit: %s\nRelease: %s\nPersistent data: %s\nService: %s (port 8502)\nDaily sync timer: enabled\nDaily learning timer: enabled\nWeekly calibration timer: enabled\nDaily backup timer: enabled\nRollback backup: %s\nManual rollback: sudo bash %s/deploy/rollback-existing-install.sh\n' \
     "$COMMIT" "$RELEASE" "$PERSISTENT_DATA" "$WEB_SERVICE" "$BACKUP_DIR" "$RELEASE"
