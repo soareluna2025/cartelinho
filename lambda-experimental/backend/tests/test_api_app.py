@@ -212,11 +212,23 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
          datetime(2026, 12, 7, 18, 50, tzinfo=timezone.utc),
          datetime(2026, 12, 7, 18, 55, tzinfo=timezone.utc)),
     ]
-    cursor.fetchall.return_value = [
-        ("9001:101", {"fixture_id": 9001, "team_id": 101, "shots_on_goal": 6,
-                      "shots_total": 14, "ball_possession": "57%", "corner_kicks": 5}),
-        ("9001:202", {"fixture_id": 9001, "team_id": 202, "shots_on_goal": 2,
-                      "shots_total": 7, "ball_possession": "43%", "corner_kicks": 2}),
+    cursor.fetchall.side_effect = [
+        [
+            (12, None, 101, 501, "Home Scorer", 502, "Home Assist",
+             "Goal", "Normal Goal", None),
+            (31, None, 202, 601, "Away Player", None, None,
+             "Card", "Yellow Card", None),
+            (58, None, 101, 503, "Outgoing Player", 504, "Incoming Player",
+             "subst", "Substitution 1", None),
+            (120, None, 202, 601, "Away Penalty", None, None,
+             "Goal", "Penalty", "Penalty Shootout"),
+        ],
+        [
+            ("9001:101", {"fixture_id": 9001, "team_id": 101, "shots_on_goal": 6,
+                          "shots_total": 14, "ball_possession": "57%", "corner_kicks": 5}),
+            ("9001:202", {"fixture_id": 9001, "team_id": 202, "shots_on_goal": 2,
+                          "shots_total": 7, "ball_possession": "43%", "corner_kicks": 2}),
+        ],
     ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
 
@@ -242,7 +254,15 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
     assert payload["data"]["lambda"]["total"] == 2.1
     assert payload["data"]["statistics"]["home"]["shots_on_goal"] == 6
     assert payload["data"]["statistics"]["away"]["ball_possession"] == "43%"
-    assert "events" not in payload["data"]
+    assert [event["kind"] for event in payload["data"]["events"]] == [
+        "goal", "yellow_card", "substitution", "shootout"
+    ]
+    assert [event["side"] for event in payload["data"]["events"]] == [
+        "home", "away", "home", "away"
+    ]
+    assert payload["data"]["events"][0]["assist"] == "Home Assist"
+    assert payload["data"]["events"][2]["assist"] == "Incoming Player"
+    assert payload["data"]["events"][3]["kind"] == "shootout"
     assert connection.rollback.call_count == 1
     assert connection.close.call_count == 1
 
@@ -290,6 +310,7 @@ def test_scheduled_match_detail_reads_schedule_and_recent_form(monkeypatch):
              202, "Away FC", 0, 2),
         ],
         [("2026-08-01T20:00:00+00:00", "Home FC", "Away FC", 1, 1)],
+        [],
         [],
     ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
