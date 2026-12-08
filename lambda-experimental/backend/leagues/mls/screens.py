@@ -493,6 +493,124 @@ def standings(group: str) -> dict[str, Any]:
             connection.close()
 
 
+
+@router.get("/mls/matches/{fixture_id}")
+def match_detail(fixture_id: str) -> dict[str, Any]:
+    """Return only verified match details from the isolated read-only database."""
+    try:
+        numeric_fixture_id = int(fixture_id)
+        if numeric_fixture_id <= 0:
+            raise ValueError
+    except ValueError:
+        return {"data": None, "error": "invalid_fixture_id", "database": "not_queried"}
+
+    connection = None
+    try:
+        connection = connect_read_only()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT m.fixture_id, m.match_date, m.status_short,
+                       m.home_team_id, m.home_team_name, home.logo,
+                       m.away_team_id, m.away_team_name, away.logo,
+                       m.home_goals, m.away_goals,
+                       COALESCE(NULLIF(BTRIM(m.venue_name), ''), v.name) AS venue_name,
+                       COALESCE(NULLIF(BTRIM(m.venue_city), ''), v.city) AS venue_city
+                FROM usa_mls.matches AS m
+                LEFT JOIN usa_mls.teams AS home ON home.team_id = m.home_team_id
+                LEFT JOIN usa_mls.teams AS away ON away.team_id = m.away_team_id
+                LEFT JOIN usa_mls.venues AS v ON v.venue_id = m.venue_id
+                WHERE m.league_id = %s AND m.fixture_id = %s
+                """,
+                (MLS_LEAGUE_ID, numeric_fixture_id),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                return {"data": None, "error": "match_not_found",
+                        "database": "connected_read_only"}
+
+            cursor.execute(
+                """
+                SELECT home_xg, away_xg
+                FROM usa_mls.match_stats_xg
+                WHERE fixture_id = %s AND reconciliation_status = 'matched'
+                """,
+                (numeric_fixture_id,),
+            )
+            match_stats_xg = cursor.fetchone()
+
+            cursor.execute(
+                """
+                SELECT home_xg, away_xg
+                FROM usa_mls.match_xg
+                WHERE fixture_id = %s AND reconciliation_status = 'matched'
+                ORDER BY retrieved_at DESC, asa_game_id
+                LIMIT 1
+                """,
+                (numeric_fixture_id,),
+            )
+            asa_xg = cursor.fetchone()
+
+            cursor.execute(
+                """
+                SELECT lambda_home, lambda_away, lambda_total, formula_version,
+                       calculated_at, frozen_at
+                FROM usa_mls.lambda_snapshots
+                WHERE fixture_id = %s
+                """,
+                (numeric_fixture_id,),
+            )
+            snapshot = cursor.fetchone()
+
+        home = {"id": int(row[3]), "name": row[4], "logo": row[5]} if row[3] is not None else None
+        away = {"id": int(row[6]), "name": row[7], "logo": row[8]} if row[6] is not None else None
+        data: dict[str, Any] = {
+            "fixture_id": int(row[0]),
+            "status": row[2],
+            "home": home,
+            "away": away,
+        }
+        if row[1] is not None:
+            data["date"] = _parse_match_datetime(row[1]).astimezone(
+                ZoneInfo("Europe/Berlin")
+            ).strftime("%d.%m.%Y %H:%M")
+        if row[9] is not None and row[10] is not None:
+            data["score"] = {"home": int(row[9]), "away": int(row[10])}
+        if row[11] or row[12]:
+            data["stadium"] = {"name": row[11], "city": row[12]}
+        if match_stats_xg is not None:
+            data["xg"] = {"match_stats": {
+                "home": float(match_stats_xg[0]) if match_stats_xg[0] is not None else None,
+                "away": float(match_stats_xg[1]) if match_stats_xg[1] is not None else None,
+            }}
+        if asa_xg is not None:
+            data.setdefault("xg", {})["asa"] = {
+                "home": float(asa_xg[0]) if asa_xg[0] is not None else None,
+                "away": float(asa_xg[1]) if asa_xg[1] is not None else None,
+            }
+        if snapshot is not None:
+            data["lambda"] = {
+                "home": float(snapshot[0]),
+                "away": float(snapshot[1]),
+                "total": float(snapshot[2]),
+                "formula_version": snapshot[3],
+                "calculated_at": snapshot[4].isoformat() if snapshot[4] else None,
+                "frozen_at": snapshot[5].isoformat() if snapshot[5] else None,
+            }
+        if str(row[2] or "").upper() == "AET":
+            data["result_type"] = "after_extra_time"
+        elif str(row[2] or "").upper() == "PEN":
+            data["result_type"] = "after_penalties"
+        return {"data": data, "database": "connected_read_only"}
+    except Exception:
+        return {"data": None, "error": "match_detail_unavailable",
+                "database": "unavailable"}
+    finally:
+        if connection is not None and not connection.closed:
+            connection.rollback()
+            connection.close()
+
+
 @router.get("/mls/teams/{team_id}")
 def team(team_id: str) -> dict[str, Any]:
     try:
