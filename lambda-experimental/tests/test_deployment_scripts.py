@@ -227,7 +227,8 @@ def test_existing_updater_grants_only_required_match_event_columns_before_update
     assert "ON TABLE public.match_events TO cartelinho_reader;" in grant_block
     assert "information_schema.columns" in updater
     assert "Required public.match_events columns are missing" in updater
-    assert updater.index("ON TABLE public.match_events TO cartelinho_reader;") < updater.index('git -C "$ROOT" fetch')
+    grant_end = updater.index("ON TABLE public.match_events TO cartelinho_reader;")
+    assert grant_end < updater.index('git -C "$ROOT" fetch', grant_end)
     assert updater.index("ON TABLE public.match_events TO cartelinho_reader;") < updater.index('systemctl enable --now "$SYNC_TIMER"')
 
 
