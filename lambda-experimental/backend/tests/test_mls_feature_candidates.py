@@ -261,3 +261,48 @@ def test_opponent_strength_experiment_uses_only_previous_season_for_selection():
     assert normal["validation"] == changed["validation"]
     assert len(normal["candidates"]) == 9
     assert all(item["test"]["evaluated_matches"] > 0 for item in normal["candidates"])
+
+
+def test_database_benchmark_persists_opponent_strength_before_closing_writer(monkeypatch):
+    from unittest.mock import MagicMock
+    from backend.platform.benchmarks import mls_feature_candidates as module
+
+    writer = MagicMock()
+    writer.closed = False
+    cursor = writer.cursor.return_value.__enter__.return_value
+    monkeypatch.setattr(module, "database_feature_rows", lambda maximum: [])
+    monkeypatch.setattr(module, "feature_availability_report", lambda rows: {})
+    monkeypatch.setattr(module, "evaluate_season", lambda factory, season: {
+        "selected_parameters": {"formula_version": ACTIVE_CONFIG.version,
+                                "window": 20, "prior_matches": 8.0}
+    })
+    monkeypatch.setattr(module, "evaluate_feature_season", lambda factory, season, config: {
+        "season": season, "status": "evaluated", "features": {},
+    })
+    monkeypatch.setattr(module, "evaluate_opponent_strength_season", lambda factory, season: {
+        "season": season, "status": "evaluated",
+        "training_cutoff": "2025-12-01", "evaluation_start": "2026-03-01",
+        "evaluation_end": "2026-10-01",
+        "selected_parameters": {"decay": 0.95, "prior_matches": 8.0},
+        "test": {
+            "evaluated_matches": 50,
+            "model_poisson_deviance_per_match": 2.1,
+            "baseline_12m_poisson_deviance_per_match": 2.2,
+            "improvement_vs_12m_baseline_pct": 4.545,
+        },
+        "eligible_in_test": True,
+    })
+    monkeypatch.setattr(module, "connect_lambda_writer", lambda: writer)
+
+    report = module.run_database_feature_benchmarks(seasons=(2026,))
+
+    assert report["opponent_strength"] == (
+        "separately_evaluated_chronological_attack_defence_adjustment"
+    )
+    assert cursor.execute.call_count == 1
+    sql = cursor.execute.call_args.args[0]
+    params = cursor.execute.call_args.args[1]
+    assert "candidate-opponent-strength-d0p95-p8p0" in params
+    assert "INSERT INTO usa_mls.test_results" in sql
+    writer.commit.assert_called_once()
+    writer.close.assert_called_once()
