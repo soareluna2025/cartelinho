@@ -32,6 +32,7 @@ def test_schedule_standings_and_team_mappings_keep_source_ids():
         "match_date": None, "home_team_id": 1, "home_team_name": "Home",
         "away_team_id": 2, "away_team_name": "Away",
         "venue_id": 7, "venue_name": "Stadium", "venue_city": "Denver",
+        "status_short": "PST", "status_long": "Match postponed",
     }
     standing = {
         "league_id": 253, "season": 2026, "group_name": "Western Conference",
@@ -39,7 +40,9 @@ def test_schedule_standings_and_team_mappings_keep_source_ids():
     }
     team = {"team_id": 1, "team_name": "Home", "logo": "https://example.test/logo.png", "venue_id": 7}
     assert _schedule_row(fixture, retrieved)[0:3] == (102, 253, 2027)
-    assert _schedule_row(fixture, retrieved)[8:11] == (7, "Stadium", "Denver")
+    mapped_schedule = _schedule_row(fixture, retrieved)
+    assert mapped_schedule[8:11] == (7, "Stadium", "Denver")
+    assert mapped_schedule[11:13] == ("PST", "Match postponed")
     assert _standing_row(standing, retrieved)[0:6] == (
         253, 2026, "Western Conference", 1, "Home", 4
     )

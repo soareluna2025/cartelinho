@@ -241,7 +241,8 @@ def test_scheduled_match_detail_reads_schedule_and_recent_form(monkeypatch):
         (9003, "2026-12-10T20:00:00+00:00", "NS",
          101, "Home FC", "https://cdn.example/home.png",
          202, "Away FC", "https://cdn.example/away.png",
-         None, None, None, None, None, "Future Stadium", "Future City"),
+         None, None, None, None, None, "Future Stadium", "Future City",
+         "PST", "Match postponed"),
         None, None, None,
     ]
     cursor.fetchall.side_effect = [
@@ -259,7 +260,9 @@ def test_scheduled_match_detail_reads_schedule_and_recent_form(monkeypatch):
     payload = client.get("/api/v1/mls/matches/9003").json()
 
     assert payload["database"] == "connected_read_only"
-    assert payload["data"]["status"] == "NS"
+    assert payload["data"]["status"] == "PST"
+    assert payload["data"]["status_label"] == "AMÂNAT"
+    assert payload["data"]["status_detail"] == "Match postponed"
     assert payload["data"]["stadium"] == {"name": "Future Stadium", "city": "Future City"}
     assert payload["data"]["form"]["home_team"][0] == {
         "date": "01.12.2026", "opponent": "Opponent FC",
@@ -272,6 +275,7 @@ def test_scheduled_match_detail_reads_schedule_and_recent_form(monkeypatch):
     assert payload["data"]["form"]["head_to_head"][0]["score"] == "1 : 1"
     sql = cursor.execute.call_args_list[0].args[0]
     assert "FROM usa_mls.schedule AS s" in sql
+    assert "s.status_short" in sql and "s.status_long" in sql
     assert "NOT EXISTS" in sql
     assert connection.rollback.call_count == 1
     assert connection.close.call_count == 1

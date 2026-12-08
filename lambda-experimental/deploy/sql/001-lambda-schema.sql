@@ -121,6 +121,8 @@ CREATE TABLE IF NOT EXISTS usa_mls.schedule (
     venue_id BIGINT,
     venue_name TEXT,
     venue_city TEXT,
+    status_short TEXT DEFAULT 'NS',
+    status_long TEXT,
     source_name TEXT NOT NULL DEFAULT 'elefant',
     retrieved_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
@@ -128,6 +130,8 @@ CREATE TABLE IF NOT EXISTS usa_mls.schedule (
 ALTER TABLE usa_mls.schedule ADD COLUMN IF NOT EXISTS venue_id BIGINT;
 ALTER TABLE usa_mls.schedule ADD COLUMN IF NOT EXISTS venue_name TEXT;
 ALTER TABLE usa_mls.schedule ADD COLUMN IF NOT EXISTS venue_city TEXT;
+ALTER TABLE usa_mls.schedule ADD COLUMN IF NOT EXISTS status_short TEXT DEFAULT 'NS';
+ALTER TABLE usa_mls.schedule ADD COLUMN IF NOT EXISTS status_long TEXT;
 
 CREATE INDEX IF NOT EXISTS schedule_date_idx
     ON usa_mls.schedule (match_date);

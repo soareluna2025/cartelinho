@@ -163,7 +163,8 @@ def _schedule_row(row: dict[str, Any], retrieved: datetime) -> tuple:
         row["fixture_id"], row["league_id"], row.get("season"), row.get("match_date"),
         row.get("home_team_id"), row.get("home_team_name"), row.get("away_team_id"),
         row.get("away_team_name"), row.get("venue_id"), row.get("venue_name"),
-        row.get("venue_city"), "elefant", retrieved,
+        row.get("venue_city"), row.get("status_short") or "NS",
+        row.get("status_long"), "elefant", retrieved,
     )
 
 
@@ -203,7 +204,7 @@ ON CONFLICT (fixture_id) DO UPDATE SET
 SCHEDULE_SQL = """
 INSERT INTO usa_mls.schedule
     (fixture_id, league_id, season, match_date, home_team_id, home_team_name,
-     away_team_id, away_team_name, venue_id, venue_name, venue_city,
+     away_team_id, away_team_name, venue_id, venue_name, venue_city, status_short, status_long,
      source_name, retrieved_at)
 VALUES %s
 ON CONFLICT (fixture_id) DO UPDATE SET
@@ -212,6 +213,7 @@ ON CONFLICT (fixture_id) DO UPDATE SET
     home_team_name = EXCLUDED.home_team_name, away_team_id = EXCLUDED.away_team_id,
     away_team_name = EXCLUDED.away_team_name, venue_id = EXCLUDED.venue_id,
     venue_name = EXCLUDED.venue_name, venue_city = EXCLUDED.venue_city,
+    status_short = EXCLUDED.status_short, status_long = EXCLUDED.status_long,
     source_name = EXCLUDED.source_name, retrieved_at = EXCLUDED.retrieved_at
 """
 
@@ -755,7 +757,7 @@ def sync_mls() -> dict[str, Any]:
             """
             SELECT fixture_id, league_id, season, match_date, home_team_id,
                    home_team_name, away_team_id, away_team_name,
-                   venue_id, venue_name, venue_city
+                   venue_id, venue_name, venue_city, status_short, status_long
             FROM public.fixtures
             WHERE league_id = %s
             ORDER BY fixture_id

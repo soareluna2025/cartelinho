@@ -59,9 +59,14 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert "cbssports.com" in cur.fetchone()[0]
             cur.execute("""
                 INSERT INTO usa_mls.schedule
-                    (fixture_id, league_id, season, match_date)
-                VALUES (900002, 253, 2026, now() + interval '1 day')
+                    (fixture_id, league_id, season, match_date, status_short, status_long)
+                VALUES (900002, 253, 2026, now() + interval '1 day',
+                        'PST', 'Match postponed')
             """)
+            cur.execute("SELECT status_short, status_long FROM usa_mls.schedule WHERE fixture_id=900002")
+            assert cur.fetchone() == ("PST", "Match postponed")
+            cur.execute("SELECT has_column_privilege('lambda_web', 'usa_mls.schedule', 'status_short', 'SELECT')")
+            assert cur.fetchone()[0] is True
             cur.execute("""
                 INSERT INTO usa_mls.lambda_snapshots
                     (fixture_id, match_start, calculated_at, lambda_home,

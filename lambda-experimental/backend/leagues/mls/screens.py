@@ -224,6 +224,20 @@ def _format_lambda(value: float | None) -> str:
     return f"{value:.2f}".replace(".", ",") if isinstance(value, (int, float)) else "—"
 
 
+def _match_status_label(status: Any) -> str:
+    code = str(status or "").strip().upper()
+    labels = {
+        "NS": "PROGRAMAT", "TBD": "DATĂ DE STABILIT",
+        "PST": "AMÂNAT", "CANC": "ANULAT", "ABD": "ABANDONAT",
+        "SUSP": "SUSPENDAT", "INT": "ÎNTRERUPT",
+        "1H": "ÎN DESFĂȘURARE", "HT": "PAUZĂ", "2H": "ÎN DESFĂȘURARE",
+        "ET": "PRELUNGIRI", "BT": "PAUZĂ PRELUNGIRI", "P": "PENALTY",
+        "LIVE": "LIVE", "FT": "TERMINAT", "AET": "DUPĂ PRELUNGIRI",
+        "PEN": "DUPĂ PENALTY",
+    }
+    return labels.get(code, code or "STATUS NECUNOSCUT")
+
+
 def _team_oriented_lambdas(value: dict[str, Any] | None, is_home: bool) -> tuple[float | None, float | None, float | None]:
     if not value:
         return None, None, None
@@ -268,7 +282,9 @@ def _read_future_fixtures(team_id: int) -> tuple[list[dict[str, Any]], str]:
                        hl.logo AS home_team_logo,
                        f.away_team_id::text AS away_team_id,
                        f.away_team_name,
-                       al.logo AS away_team_logo
+                       al.logo AS away_team_logo,
+                       f.status_short,
+                       f.status_long
                 FROM usa_mls.schedule f
                 LEFT JOIN usa_mls.teams hl ON hl.team_id = f.home_team_id
                 LEFT JOIN usa_mls.teams al ON al.team_id = f.away_team_id
@@ -514,14 +530,15 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
                     SELECT fixture_id, match_date, status_short,
                            home_team_id, home_team_name, away_team_id, away_team_name,
                            home_goals, away_goals, home_ht, away_ht, referee,
-                           venue_id, venue_name, venue_city
+                           venue_id, venue_name, venue_city,
+                           NULL::text AS status_long
                     FROM usa_mls.matches
                     WHERE league_id = %s AND fixture_id = %s
                     UNION ALL
-                    SELECT s.fixture_id, s.match_date, 'NS'::text,
+                    SELECT s.fixture_id, s.match_date, COALESCE(s.status_short, 'NS')::text,
                            s.home_team_id, s.home_team_name, s.away_team_id, s.away_team_name,
                            NULL::integer, NULL::integer, NULL::integer, NULL::integer,
-                           NULL::text, s.venue_id, s.venue_name, s.venue_city
+                           NULL::text, s.venue_id, s.venue_name, s.venue_city, s.status_long
                     FROM usa_mls.schedule AS s
                     WHERE s.league_id = %s AND s.fixture_id = %s
                       AND NOT EXISTS (
@@ -536,7 +553,8 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
                        m.home_goals, m.away_goals,
                        m.home_ht, m.away_ht, m.referee,
                        COALESCE(NULLIF(BTRIM(m.venue_name), ''), v.name) AS venue_name,
-                       COALESCE(NULLIF(BTRIM(m.venue_city), ''), v.city) AS venue_city
+                       COALESCE(NULLIF(BTRIM(m.venue_city), ''), v.city) AS venue_city,
+                       m.status_long
                 FROM match_record AS m
                 LEFT JOIN usa_mls.teams AS home ON home.team_id = m.home_team_id
                 LEFT JOIN usa_mls.teams AS away ON away.team_id = m.away_team_id
@@ -649,6 +667,7 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
         data: dict[str, Any] = {
             "fixture_id": int(row[0]),
             "status": row[2],
+            "status_label": _match_status_label(row[2]),
             "home": home,
             "away": away,
         }
@@ -656,6 +675,8 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
             data["half_time"] = {"home": int(row[11]), "away": int(row[12])}
         if row[13] is not None and str(row[13]).strip():
             data["referee"] = str(row[13]).strip()
+        if row[16] is not None and str(row[16]).strip():
+            data["status_detail"] = str(row[16]).strip()
         if row[1] is not None:
             data["date"] = _parse_match_datetime(row[1]).astimezone(
                 ZoneInfo("Europe/Berlin")
@@ -903,6 +924,8 @@ def team(team_id: str) -> dict[str, Any]:
             "lambda_away": _format_lambda(value.get("lambda_away") if value else None),
             "lambda_total": _format_lambda(match_total),
             "lambda_source": "snapshot" if value else "indisponibil",
+            "status_short": fixture.get("status_short") or "NS",
+            "status_long": fixture.get("status_long"),
         })
     return {
         "data": {
