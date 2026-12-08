@@ -11,6 +11,7 @@ WorkingDirectory=@RELEASE@
 Environment=PYTHONPATH=@RELEASE@:@RELEASE@/src
 Environment=LAMBDA_SYNC_PGPASSFILE=/opt/lambda-experimental/secrets/lambda-sync.pgpass
 Environment=LAMBDA_MLS_CALIBRATION_REPORT_DIR=/var/lib/lambda-mls-calibration
+Environment=LAMBDA_MLS_CALIBRATION_WEEKLY_ONLY=1
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=@VENV@/bin/python -m backend.leagues.mls.calibration_job
