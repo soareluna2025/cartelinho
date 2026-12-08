@@ -154,7 +154,7 @@ def test_web_and_ui_do_not_write_snapshots_or_show_removed_xg_coverage_and_nav()
     assert "lambda_snapshots" in screens
     assert "sourceCoverage" not in frontend
     assert "bottomNav" not in frontend
-    assert "xG: American Soccer Analysis, CC BY-SA 4.0" in frontend
+    assert "xG: American Soccer Analysis, CC BY-SA 4.0" not in frontend
     assert "Actualizat la" in frontend
     assert "36*60*60*1000" in frontend
     assert "LAMBDA_SYNC_PGPASSFILE=$SYNC_PASSFILE" in updater
