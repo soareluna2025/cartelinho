@@ -79,3 +79,24 @@ def test_single_table_format_waits_for_confirmed_overall_group_and_division_data
     assert sections[0]["available"] is False
     assert sections[1]["available"] is True
     assert sections[2]["available"] is False
+
+
+
+def test_read_history_includes_all_completed_match_result_types():
+    from backend.leagues.mls.screens import _read_history
+
+    class Cursor:
+        description = [("fixture_id",), ("status_short",)]
+
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+
+        def fetchall(self):
+            return [(1, "FT"), (2, "AET"), (3, "PEN")]
+
+    cursor = Cursor()
+    rows = _read_history(cursor)
+
+    assert "status_short IN ('FT', 'AET', 'PEN')" in cursor.query
+    assert [row["status_short"] for row in rows] == ["FT", "AET", "PEN"]
