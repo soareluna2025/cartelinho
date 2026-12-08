@@ -1,0 +1,32 @@
+[Unit]
+Description=Lambda Experimental - weekly MLS calibration experiments
+Requires=postgresql@14-lambda.service
+After=network-online.target postgresql@14-lambda.service
+
+[Service]
+Type=oneshot
+User=lambda-sync
+Group=lambda-web
+WorkingDirectory=@RELEASE@
+Environment=PYTHONPATH=@RELEASE@:@RELEASE@/src
+Environment=LAMBDA_SYNC_PGPASSFILE=/opt/lambda-experimental/secrets/lambda-sync.pgpass
+Environment=LAMBDA_MLS_CALIBRATION_REPORT_DIR=/var/lib/lambda-mls-calibration
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=@VENV@/bin/python -m backend.leagues.mls.calibration_job
+StateDirectory=lambda-mls-calibration
+StateDirectoryMode=0750
+TimeoutStartSec=45min
+CPUQuota=50%
+MemoryMax=768M
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
