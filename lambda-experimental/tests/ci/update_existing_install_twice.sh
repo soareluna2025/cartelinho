@@ -368,8 +368,14 @@ SQL
   # The updater's initial transient job above executes the real sync_mls()
   # end-to-end. Confirm duplicate source rows collapsed to one event and that
   # the fixture with no source events retained its existing Lambda-only event.
-  psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
-    "SELECT count(*) || ':' || min(detail) FROM usa_mls.match_events WHERE fixture_id=10001" | grep -qx '1:Normal Goal'
+  EVENTS_10001=$(psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
+    "SELECT count(*) || ':' || COALESCE(min(detail),'NULL') FROM usa_mls.match_events WHERE fixture_id=10001")
+  echo "MATCH_EVENTS_10001=$EVENTS_10001"
+  if [[ "$EVENTS_10001" != '1:Normal Goal' ]]; then
+    psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -c \
+      "SELECT fixture_id,event_key,detail FROM usa_mls.match_events ORDER BY fixture_id,event_key"
+    exit 1
+  fi
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
     "SELECT count(*) || ':' || min(detail) FROM usa_mls.match_events WHERE fixture_id=10003" | grep -qx '1:Sentinel'
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
