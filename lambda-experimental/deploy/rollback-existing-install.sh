@@ -50,14 +50,14 @@ else
     fail "Saved current symlink state is missing."
 fi
 systemctl daemon-reload
-if [[ "$(cat "$BACKUP_DIR/web-was-active")" == 1 ]]; then systemctl restart "$WEB_SERVICE"; else systemctl stop "$WEB_SERVICE" || true; fi
-if [[ "$(cat "$BACKUP_DIR/learning-was-active")" == 1 ]]; then systemctl restart "$LEARNING_SERVICE"; fi
-if [[ "$(cat "$BACKUP_DIR/learning-timer-was-active")" == 1 ]]; then systemctl start "$LEARNING_TIMER"; else systemctl stop "$LEARNING_TIMER" || true; fi
 if [[ -f "$BACKUP_DIR/calibration-timer-was-enabled" ]]; then
     if [[ "$(cat "$BACKUP_DIR/calibration-timer-was-enabled")" == 1 ]]; then systemctl enable "$CALIBRATION_TIMER"; else systemctl disable "$CALIBRATION_TIMER" || true; fi
     if [[ "$(cat "$BACKUP_DIR/calibration-timer-was-active")" == 1 ]]; then systemctl start "$CALIBRATION_TIMER"; else systemctl stop "$CALIBRATION_TIMER" || true; fi
     if [[ "$(cat "$BACKUP_DIR/calibration-service-was-active")" == 1 ]]; then systemctl start "$CALIBRATION_SERVICE"; fi
 fi
+if [[ "$(cat "$BACKUP_DIR/web-was-active")" == 1 ]]; then systemctl restart "$WEB_SERVICE"; else systemctl stop "$WEB_SERVICE" || true; fi
+if [[ "$(cat "$BACKUP_DIR/learning-was-active")" == 1 ]]; then systemctl restart "$LEARNING_SERVICE"; fi
+if [[ "$(cat "$BACKUP_DIR/learning-timer-was-active")" == 1 ]]; then systemctl start "$LEARNING_TIMER"; else systemctl stop "$LEARNING_TIMER" || true; fi
 if [[ "$(cat "$BACKUP_DIR/sync-timer-was-enabled")" == 1 ]]; then systemctl enable "$SYNC_TIMER"; else systemctl disable "$SYNC_TIMER" || true; fi
 if [[ "$(cat "$BACKUP_DIR/sync-timer-was-active")" == 1 ]]; then systemctl start "$SYNC_TIMER"; else systemctl stop "$SYNC_TIMER" || true; fi
 printf 'Lambda rollback completed.\nPrevious web/learning configuration and current release pointer restored.\nRelease, database and persistent data retained.\n'
