@@ -133,8 +133,10 @@ def test_utc_sync_recalculation_backup_and_weekly_calibration_chain():
 
     assert "OnCalendar=*-*-* 06:30:00 UTC" in sync_timer
     assert "OnCalendar=Mon *-*-* 08:00:00 UTC" in calibration_timer
-    assert "OnCalendar=" in learning_timer and "04:15" not in learning_timer
-    assert "OnCalendar=" in backup_timer and "05:30" not in backup_timer
+    assert "OnCalendar=*-*-* 00:00:00" in learning_timer
+    assert "OnCalendar=*-*-* 00:00:00" in backup_timer
+    assert "systemctl disable --now \"$LEARNING_TIMER\"" in updater
+    assert "systemctl disable --now \"$BACKUP_TIMER\"" in updater
     assert "OnSuccess=lambda-mls-learning.service" in sync_service
     assert "User=lambda-sync" in learning_service
     assert "OnSuccess=lambda-db-backup.service" in learning_service
