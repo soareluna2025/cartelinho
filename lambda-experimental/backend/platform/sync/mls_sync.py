@@ -798,7 +798,7 @@ def sync_mls() -> dict[str, Any]:
             FROM public.fixtures_history h
             LEFT JOIN public.fixtures f
               ON f.fixture_id = h.fixture_id AND f.league_id = h.league_id
-            WHERE h.league_id = %s AND h.status_short = 'FT'
+            WHERE h.league_id = %s AND h.status_short IN ('FT', 'AET', 'PEN')
             ORDER BY h.fixture_id
             """,
             (LEAGUE_ID,), "lambda_history", "fixtures_history", "fixture_id",
@@ -845,7 +845,7 @@ def sync_mls() -> dict[str, Any]:
             cursor.execute(
                 """
                 SELECT COUNT(*) FROM public.fixtures_history
-                WHERE league_id = %s AND status_short = 'FT'
+                WHERE league_id = %s AND status_short IN ('FT', 'AET', 'PEN')
                 """,
                 (LEAGUE_ID,),
             )
@@ -854,7 +854,7 @@ def sync_mls() -> dict[str, Any]:
             cursor.execute(
                 """
                 SELECT COUNT(*) FROM usa_mls.matches
-                WHERE league_id = %s AND status_short = 'FT'
+                WHERE league_id = %s AND status_short IN ('FT', 'AET', 'PEN')
                 """,
                 (LEAGUE_ID,),
             )
