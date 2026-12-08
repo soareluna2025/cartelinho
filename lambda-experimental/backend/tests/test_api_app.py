@@ -27,7 +27,11 @@ def test_overview_has_total_and_only_west_east(monkeypatch):
     connection = MagicMock()
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.fetchone.side_effect = [(2025,), (None,)]
+    cursor.fetchone.side_effect = [
+        (2025,),
+        (533, 1.8405, 1.3921),
+        (20, 0, None, None, None, None, None),
+    ]
     cursor.fetchall.return_value = []
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
     monkeypatch.setattr(screens, "_calendar_data", lambda cursor: {
@@ -43,10 +47,32 @@ def test_overview_has_total_and_only_west_east(monkeypatch):
     ])
     response = client.get("/api/v1/mls/overview")
     payload = response.json()
-    assert payload["data"]["lambda_total"] == "—"
+    assert payload["data"]["lambda_total"] == "3,23"
+    assert payload["data"]["historical_goals_12m"]["matches"] == 533
+    assert payload["data"]["historical_goals_12m"]["home_goals_per_match"] == 1.8405
+    assert payload["data"]["historical_goals_12m"]["away_goals_per_match"] == 1.3921
+    assert payload["data"]["historical_goals_12m"]["total_goals_per_match"] == 3.2326
+    assert payload["data"]["forecast_lambda_30d"]["status"] == "no_pre_match_snapshots"
+    assert payload["data"]["forecast_lambda_30d"]["future_fixtures"] == 20
+    assert payload["data"]["forecast_lambda_30d"]["lambda_total"] is None
     assert [item["id"] for item in payload["data"]["sections"]] == ["west", "east"]
     assert payload["data"]["season"] == 2025
     assert "Cup" not in response.text
+
+
+def test_overview_database_failure_returns_typed_empty_metric_objects(monkeypatch):
+    from backend.leagues.mls import screens
+
+    monkeypatch.setattr(
+        screens, "connect_read_only",
+        lambda: (_ for _ in ()).throw(RuntimeError("database unavailable")),
+    )
+    payload = client.get("/api/v1/mls/overview").json()
+
+    assert payload["database"] == "unavailable"
+    assert payload["data"]["historical_goals_12m"]["total_goals_per_match"] is None
+    assert payload["data"]["forecast_lambda_30d"]["lambda_total"] is None
+    assert payload["data"]["forecast_lambda_30d"]["formula_version"] == screens.ACTIVE_CONFIG.version
 
 
 def test_overview_keeps_mls_sections_when_optional_metadata_fails(monkeypatch):
@@ -55,7 +81,11 @@ def test_overview_keeps_mls_sections_when_optional_metadata_fails(monkeypatch):
     connection = MagicMock()
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.fetchone.side_effect = [(2026,), (None,)]
+    cursor.fetchone.side_effect = [
+        (2026,),
+        (533, 1.8405, 1.3921),
+        (20, 0, None, None, None, None, None),
+    ]
     cursor.fetchall.side_effect = RuntimeError("optional telemetry table unavailable")
 
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
@@ -149,7 +179,7 @@ def test_team_screen_reports_generic_fixture_error_as_unavailable(monkeypatch):
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.fetchone.side_effect = [(2025,), ("Example FC",)]
-    cursor.fetchall.side_effect = [[], [], []]
+    cursor.fetchall.side_effect = [[], [], [], []]
     monkeypatch.setattr(
         screens, "connect_read_only",
         MagicMock(side_effect=[connection, RuntimeError("permission denied")]),
@@ -163,10 +193,10 @@ def test_team_screen_reports_generic_fixture_error_as_unavailable(monkeypatch):
     assert payload["fixtures_access"] == "unavailable"
     assert payload["database"] == "connected_read_only"
     sql_calls = [call.args[0] for call in connection.cursor.return_value.__enter__.return_value.execute.call_args_list]
-    assert "FROM usa_mls.teams" in sql_calls[2]
-    assert "standings" not in sql_calls[2]
     assert "FROM usa_mls.teams" in sql_calls[3]
-    assert "WHERE team_id = %s" in sql_calls[3]
+    assert "standings" not in sql_calls[3]
+    assert "FROM usa_mls.teams" in sql_calls[4]
+    assert "WHERE team_id = %s" in sql_calls[4]
 
 
 def test_invalid_team_id_does_not_query_database():
@@ -177,9 +207,9 @@ def test_invalid_team_id_does_not_query_database():
 
 
 def test_team_screen_reads_completed_matches_only_and_converts_timezone():
-    from backend.leagues.mls.screens import _read_history
+    from backend.leagues.mls.screens import _read_completed_history
     cursor = MagicMock()
-    _read_history(cursor)
+    _read_completed_history(cursor)
     sql = cursor.execute.call_args.args[0]
     assert "FROM usa_mls.matches" in sql
     assert "status_short IN ('FT', 'AET', 'PEN')" in sql
@@ -387,6 +417,11 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert 'class="mark">Λ</span>' in html
     assert "Major League Soccer" in html
     assert "Lambda total MLS" not in html
+    assert 'id="leagueHistoricalGoals"' in html
+    assert 'id="leagueLambda"' in html
+    assert "Goluri / meci · 12 luni" in html
+    assert "λ mediu · program 30 zile" in html
+    assert "forecast_lambda_30d" in html
     assert 'id="usaCard"' in html
     assert 'id="usaPanel"' in html
     assert 'id="usaToggle" type="button" aria-expanded="false"' in html

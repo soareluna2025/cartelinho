@@ -3,9 +3,8 @@ from unittest.mock import MagicMock
 from backend.leagues.mls import learning_api
 
 
-def test_upcoming_schedule_reads_latest_season_from_lambda_writer(monkeypatch):
+def test_upcoming_schedule_reads_all_future_seasons_and_filters_terminal_statuses(monkeypatch):
     cursor = MagicMock()
-    cursor.fetchone.return_value = (2027,)
     cursor.description = [
         ("fixture_id",), ("match_date",), ("match_day",),
         ("home_team_id",), ("away_team_id",),
@@ -16,13 +15,14 @@ def test_upcoming_schedule_reads_latest_season_from_lambda_writer(monkeypatch):
 
     assert rows == []
     assert access == "available"
-    statements = [call.args[0] for call in cursor.execute.call_args_list]
-    assert len(statements) == 2
-    assert "SELECT MAX(season)" in statements[0]
-    assert "FROM usa_mls.standings" in statements[0]
-    assert "group_name" not in statements[0]
-    assert cursor.execute.call_args_list[0].args[1] == (253,)
-    assert cursor.execute.call_args_list[1].args[1] == (253, 2027)
+    assert cursor.execute.call_count == 1
+    sql = cursor.execute.call_args.args[0]
+    assert "FROM usa_mls.schedule" in sql
+    assert "match_date > NOW()" in sql
+    assert "season = %s" not in sql
+    assert "status_short" in sql
+    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in sql
+    assert cursor.execute.call_args.args[1] == (253,)
 
 
 def test_web_recalculation_endpoint_is_disabled():

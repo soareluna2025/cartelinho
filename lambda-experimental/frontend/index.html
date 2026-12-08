@@ -141,7 +141,12 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
         <div class="row" style="border-top:1px solid var(--bor)">
           <img class="mls-logo" src="https://media.api-sports.io/football/leagues/253.png" alt="Sigla Major League Soccer">
           <span class="grow"><span class="title">Major League Soccer</span></span>
-          <span style="text-align:right"><span class="lbl">Λ total</span><span class="big" id="leagueLambda" style="display:block;font-size:26px">—</span><span class="updated-at" id="lastUpdated">Actualizat la —</span></span>
+          <span style="text-align:right">
+            <span class="lbl">Goluri / meci · 12 luni</span><span class="big" id="leagueHistoricalGoals" style="display:block;font-size:23px">—</span>
+            <span class="lbl" style="display:block;margin-top:6px">λ mediu · program 30 zile</span><span class="big" id="leagueLambda" style="display:block;font-size:23px">—</span>
+            <span class="updated-at" id="leagueLambdaCoverage">Fără snapshot-uri pre-meci</span>
+            <span class="updated-at" id="lastUpdated">Actualizat la —</span>
+          </span>
         </div>
         <div id="standingsSections" aria-label="Clasamente și divizii"></div>
       </div>
@@ -183,7 +188,7 @@ function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));cur
 async function api(path){try{const r=await fetch('/api/v1'+path);if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}catch(_){return null}}
 function crest(url,alt,size=''){const span=document.createElement('span');span.className='crest '+size;if(url){const img=document.createElement('img');img.src=url;img.alt=alt||'';img.loading='lazy';span.append(img)}return span}
 function text(tag,className,value){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value??'—';return el}
-function lambdaText(v){return v??'—'}
+function lambdaText(v){return typeof v==='number'?v.toFixed(2).replace('.',','):(v??'—')}
 function statBlock(a,b,c){const wrap=document.createElement('div');wrap.className='stats';[['Λ echipă',a],['Λ adversar',b],['Λ total',c]].forEach((x,i)=>{const cell=document.createElement('div');if(i===2)cell.className='t';cell.append(text('span','lbl',x[0]),text('b','',lambdaText(x[1])));wrap.append(cell)});return wrap}
 function empty(target,message){target.replaceChildren(text('div','empty',message))}
 const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png';
@@ -222,7 +227,16 @@ async function loadOverview(){
  }else{
   renderSections(data.sections??[]);
  }
- $('leagueLambda').textContent=data.lambda_total??'—';
+ $('leagueHistoricalGoals').textContent=lambdaText(data.historical_goals_12m?.total_goals_per_match??data.lambda_total);
+ const forecast=data.forecast_lambda_30d??{};
+ $('leagueLambda').textContent=lambdaText(forecast.lambda_total);
+ const forecastCount=Number(forecast.matches_with_snapshot??0);
+ const futureCount=Number(forecast.future_fixtures??0);
+ $('leagueLambdaCoverage').textContent=forecastCount>0
+  ? forecastCount+' / '+futureCount+' meciuri cu snapshot'
+  : forecast.status==='no_upcoming_fixtures'?'Fără meciuri programate în următoarele 30 zile'
+  : forecast.status==='no_pre_match_snapshots'?'Meciuri programate, fără snapshot-uri pre-meci'
+  :'Prognoza λ indisponibilă';
  $('lastUpdated').textContent='Actualizat la '+formatLocalDate(data.last_sync_success_at);
  const syncTime=data.last_sync_success_at?new Date(data.last_sync_success_at).getTime():0;
  const stale=!syncTime||Date.now()-syncTime>36*60*60*1000;

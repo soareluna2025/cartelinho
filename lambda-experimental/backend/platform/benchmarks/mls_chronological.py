@@ -133,43 +133,57 @@ def _append_state(state: _State, batch: list[dict[str, Any]]) -> None:
         state.totals[2] += 1
 
 
-def _evaluate_batch(state: _State, batch: list[dict[str, Any]],
-                    baseline: tuple[float, float] | None, phase: str) -> None:
-    if baseline is None:
+def _evaluate_paired_batch(states: list[_State], batch: list[dict[str, Any]],
+                          baseline: tuple[float, float] | None, phase: str) -> None:
+    """Score every supplied model on the exact same fixtures.
+
+    A row is included only when every model in this comparison can produce a
+    prediction. This prevents differences in warm-up/sample availability from
+    contaminating model-to-model comparisons.
+    """
+    if baseline is None or not states:
         return
-    count = int(state.totals[2])
-    if count < 30:
-        state.warmup_excluded += len(batch)
-        return
-    if state.baseline_mode == "12m":
-        league_home, league_away = baseline
-    else:
-        league_home = state.totals[0] / count
-        league_away = state.totals[1] / count
+
+    league_rates: list[tuple[float, float]] = []
+    for state in states:
+        count = int(state.totals[2])
+        if count < 30:
+            for item in states:
+                item.warmup_excluded += len(batch)
+            return
+        if state.baseline_mode == "12m":
+            league_rates.append(baseline)
+        else:
+            league_rates.append((state.totals[0] / count, state.totals[1] / count))
+
     for row in batch:
-        prediction = _calculate_from_state(
-            row, state.history, league_home, league_away, state.config
-        )
-        if prediction is None:
-            state.warmup_excluded += 1
+        predictions = [
+            _calculate_from_state(row, state.history, rates[0], rates[1], state.config)
+            for state, rates in zip(states, league_rates)
+        ]
+        if any(prediction is None for prediction in predictions):
+            for state in states:
+                state.warmup_excluded += 1
             continue
+
         actual_home, actual_away = int(row["home_goals"]), int(row["away_goals"])
-        model_deviance = (
-            _poisson_deviance(actual_home, prediction["lambda_home"])
-            + _poisson_deviance(actual_away, prediction["lambda_away"])
-        )
         baseline_deviance = (
             _poisson_deviance(actual_home, baseline[0])
             + _poisson_deviance(actual_away, baseline[1])
         )
-        if phase == "validation":
-            state.validation_model_sum += model_deviance
-            state.validation_baseline_sum += baseline_deviance
-            state.validation_matches += 1
-        else:
-            state.test_model_sum += model_deviance
-            state.test_baseline_sum += baseline_deviance
-            state.test_matches += 1
+        for state, prediction in zip(states, predictions):
+            model_deviance = (
+                _poisson_deviance(actual_home, prediction["lambda_home"])
+                + _poisson_deviance(actual_away, prediction["lambda_away"])
+            )
+            if phase == "validation":
+                state.validation_model_sum += model_deviance
+                state.validation_baseline_sum += baseline_deviance
+                state.validation_matches += 1
+            else:
+                state.test_model_sum += model_deviance
+                state.test_baseline_sum += baseline_deviance
+                state.test_matches += 1
 
 
 def _metrics(model_sum: float, baseline_sum: float, count: int) -> dict[str, Any]:
@@ -239,6 +253,7 @@ def evaluate_season(row_factory: Callable[[int], Iterable[dict[str, Any]]],
     # Exact production formula retained as a distinct comparator using its
     # current full-history league base. No active setting is changed here.
     states.append(_State(ACTIVE_CONFIG, "all_history"))
+    active_state = states[-1]
     baseline = _Baseline()
     selected_state: _State | None = None
     selection_status = "not_selected"
@@ -262,15 +277,18 @@ def evaluate_season(row_factory: Callable[[int], Iterable[dict[str, Any]]],
             # cutoff must advance through that season, not stop at the season
             # before validation.
             training_cutoff = day_text
-            for state in states:
-                _evaluate_batch(state, batch, baseline_average, "validation")
+            _evaluate_paired_batch(states, batch, baseline_average, "validation")
         elif season == test_season:
             if selected_state is None:
                 selected_state, selection_status, candidate_reports = _choose_state(states)
             test_seen += len(batch)
             evaluation_start = evaluation_start or day_text
             evaluation_end = day_text
-            _evaluate_batch(selected_state, batch, baseline_average, "test")
+            comparison_states = (
+                [selected_state] if selected_state is active_state
+                else [selected_state, active_state]
+            )
+            _evaluate_paired_batch(comparison_states, batch, baseline_average, "test")
         elif season is not None and season < validation_season:
             training_cutoff = day_text
 
@@ -320,10 +338,19 @@ def evaluate_season(row_factory: Callable[[int], Iterable[dict[str, Any]]],
             next(state for state in states if state.baseline_mode == "all_history").validation_matches,
         ),
         "active_formula_test": _metrics(
-            next(state for state in states if state.baseline_mode == "all_history").test_model_sum,
-            next(state for state in states if state.baseline_mode == "all_history").test_baseline_sum,
-            next(state for state in states if state.baseline_mode == "all_history").test_matches,
+            active_state.test_model_sum,
+            active_state.test_baseline_sum,
+            active_state.test_matches,
         ),
+        "paired_evaluation": {
+            "validation_same_sample": len({state.validation_matches for state in states}) == 1,
+            "validation_match_counts": {
+                state.config.version: state.validation_matches for state in states
+            },
+            "test_same_sample": selected_state.test_matches == active_state.test_matches,
+            "selected_test_matches": selected_state.test_matches,
+            "active_test_matches": active_state.test_matches,
+        },
         "candidate_validation": candidate_reports,
         "source_rows_in_validation_season": validation_seen,
         "source_rows_in_test_season": test_seen,

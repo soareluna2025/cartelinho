@@ -149,16 +149,30 @@ def run_calibration() -> dict[str, Any]:
         active_test = season_report.get("active_formula_test") or {}
         validation = season_report.get("validation") or {}
         active_validation = season_report.get("active_formula_validation") or {}
+        paired = season_report.get("paired_evaluation") or {}
+        selected_deviance = selected.get("model_poisson_deviance_per_match")
+        active_deviance = active_test.get("model_poisson_deviance_per_match")
+        improvement_vs_active = (
+            (active_deviance - selected_deviance) / active_deviance * 100.0
+            if selected_deviance is not None and active_deviance is not None
+            and active_deviance > 0 else None
+        )
         season_comparison.append({
             "season": season_report.get("season"),
             "selected_formula": (season_report.get("selected_parameters") or {}).get("formula_version"),
             "selected_league_base": (season_report.get("selected_parameters") or {}).get("league_base"),
             "test_matches": selected.get("evaluated_matches"),
+            "paired_test_matches": paired.get("selected_test_matches"),
+            "active_test_matches": active_test.get("evaluated_matches"),
+            "test_same_sample": paired.get("test_same_sample"),
             "test_12m_baseline_deviance": selected.get("baseline_12m_poisson_deviance_per_match"),
-            "selected_test_deviance": selected.get("model_poisson_deviance_per_match"),
+            "selected_test_deviance": selected_deviance,
             "selected_test_improvement_vs_12m_pct": selected.get("improvement_vs_12m_baseline_pct"),
-            "active_test_deviance": active_test.get("model_poisson_deviance_per_match"),
+            "active_test_deviance": active_deviance,
             "active_test_improvement_vs_12m_pct": active_test.get("improvement_vs_12m_baseline_pct"),
+            "selected_test_improvement_vs_active_pct": (
+                round(improvement_vs_active, 3) if improvement_vs_active is not None else None
+            ),
             "selected_validation_improvement_vs_12m_pct": validation.get("improvement_vs_12m_baseline_pct"),
             "active_validation_improvement_vs_12m_pct": active_validation.get("improvement_vs_12m_baseline_pct"),
         })

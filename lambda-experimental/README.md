@@ -1,13 +1,13 @@
 # Lambda
 
-Platformă independentă pentru motoare Lambda separate pe fiecare competiție. Nu este produs de ponturi, cote, pariuri sau predicții de meci.
+Platformă independentă pentru motoare Lambda separate pe fiecare competiție. În versiunea curentă, singurul motor de competiție implementat pentru SUA este MLS (`league_id=253`); alte competiții americane nu sunt încă înregistrate în motor. Nu este produs de ponturi, cote, pariuri sau predicții de meci.
 
 ## Prima interfață: MLS
 
 Interfața mobilă include:
 1. Ecran de intrare: Λ LAMBDA.
 2. Alegerea competiției și cardul SUA extensibil.
-3. Major League Soccer, cu Lambda total și modulele MLS Vest / MLS Est.
+3. Major League Soccer, cu media golurilor istorice, λ mediu al programului viitor și modulele MLS Vest / MLS Est.
 4. Clasamentele conferințelor, cu poziția, echipa și Lambda calculat când istoricul este suficient.
 5. Pagina echipei, cu Lambda al echipei, următoarele trei meciuri și ultimele cinci meciuri încheiate.
 
@@ -19,7 +19,10 @@ Formula activă este fixă: `mls-lambda-w20-p8-v1` (fereastră de maximum 20 de 
 
 - Lambda pentru meci: `lambda_home`, `lambda_away`, `lambda_total`, cu `lambda_total = lambda_home + lambda_away`.
 - Lambda pentru echipă: media ratelor regularizate de goluri marcate acasă și în deplasare.
-- Lambda total al ligii din ecranul MLS: media golurilor marcate acasă plus media golurilor marcate în deplasare în ultimele 12 luni. Este un reper agregat al ligii, nu suma Lambda-urilor tuturor echipelor.
+- Media golurilor istorice pe meci din ultimele 12 luni este un indicator descriptiv, calculat numai din rezultate FT. API: `historical_goals_12m`; câmpul `lambda_total` rămâne temporar ca alias compatibil, dar nu este o predicție.
+- `forecast_lambda_30d` este media `lambda_home`, `lambda_away` și `lambda_total` din snapshot-urile pre-meci valide, calculate cu versiunea activă a formulei, pentru partidele programate în următoarele 30 de zile. API-ul separă `no_upcoming_fixtures` (nu există meciuri programate în fereastră) de `no_pre_match_snapshots` (există meciuri, dar nu au snapshot-uri valide); interfața afișează —, nu media istorică în locul predicției.
+- Istoricul de intrare în motorul λ conține exclusiv rezultate `FT` (90 de minute). Rezultatele `AET` și `PEN` rămân disponibile pentru istoricul afișat utilizatorului, dar nu intră în ratele de goluri folosite la calibrare.
+- Conferințele Vest/Est sunt folosite în prezent pentru afișarea clasamentelor, nu ca priors statistice în λ. În baza izolată există mapări de conferință pentru sezoanele 2025 și 2026; nu se atribuie retroactiv apartenența actuală echipelor din 2018–2024. Un prior de conferință cere o tabelă istorică `team_id + season + conference` verificată din surse.
 
 Jobul zilnic MLS recalculează diagnosticul formulei active și creează/actualizează snapshot-uri pre-meci pentru partidele viitoare. Snapshot-urile sunt actualizate numai înainte de kickoff și nu sunt rescrise după kickoff. Jobul nu promovează automat formule, parametri sau caracteristici experimentale. Orice schimbare a formulei necesită validare cronologică și aprobare explicită.
 

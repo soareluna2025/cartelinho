@@ -23,7 +23,17 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
 
     def payload(path):
         if path == "/api/v1/mls/overview":
-            return {"data": {"lambda_total": "2,71", "last_sync_success_at": datetime.now(timezone.utc).isoformat(),
+            return {"data": {
+                     "lambda_total": "2,71",
+                     "historical_goals_12m": {
+                         "matches": 600, "home_goals_per_match": 1.52,
+                         "away_goals_per_match": 1.19, "total_goals_per_match": 2.71,
+                     },
+                     "forecast_lambda_30d": {
+                         "status": "available", "future_fixtures": 12, "matches_with_snapshot": 10,
+                         "lambda_home": 1.65, "lambda_away": 1.19, "lambda_total": 2.84,
+                     },
+                     "last_sync_success_at": datetime.now(timezone.utc).isoformat(),
                      "last_calibration_at": "2026-12-08T04:00:00+00:00",
                      "last_calibration_status": "success", "calibration_has_candidate": False,
                      "sections": [
@@ -156,7 +166,9 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
             assert logo.evaluate("(img) => img.tagName.toLowerCase() === 'img'")
             box = logo.bounding_box()
             assert box is not None and box["width"] == 44 and box["height"] == 44
-        expect(page.locator("#leagueLambda")).to_have_text("2,71")
+        expect(page.locator("#leagueHistoricalGoals")).to_have_text("2,71")
+        expect(page.locator("#leagueLambda")).to_have_text("2,84")
+        expect(page.locator("#leagueLambdaCoverage")).to_have_text("10 / 12 meciuri cu snapshot")
         page.screenshot(path=str(artifacts / "04-usa-expanded-390x844.png"), full_page=False)
         page.locator("#usaToggle").click()
         expect(page.locator("#usaPanel")).to_be_hidden()

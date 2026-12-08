@@ -86,8 +86,29 @@ def test_single_table_format_waits_for_confirmed_overall_group_and_division_data
 
 
 
-def test_read_history_includes_all_completed_match_result_types():
+def test_lambda_history_uses_only_regulation_time_ft_matches():
     from backend.leagues.mls.screens import _read_history
+
+    class Cursor:
+        description = [("fixture_id",), ("status_short",)]
+
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+
+        def fetchall(self):
+            return [(1, "FT")]
+
+    cursor = Cursor()
+    rows = _read_history(cursor)
+
+    assert "status_short = 'FT'" in cursor.query
+    assert "AET" not in cursor.query and "PEN" not in cursor.query
+    assert [row["status_short"] for row in rows] == ["FT"]
+
+
+def test_completed_display_history_keeps_ft_aet_and_pen_results():
+    from backend.leagues.mls.screens import _read_completed_history
 
     class Cursor:
         description = [("fixture_id",), ("status_short",)]
@@ -100,10 +121,37 @@ def test_read_history_includes_all_completed_match_result_types():
             return [(1, "FT"), (2, "AET"), (3, "PEN")]
 
     cursor = Cursor()
-    rows = _read_history(cursor)
+    rows = _read_completed_history(cursor)
 
     assert "status_short IN ('FT', 'AET', 'PEN')" in cursor.query
     assert [row["status_short"] for row in rows] == ["FT", "AET", "PEN"]
+
+
+def test_forecast_summary_uses_only_future_pre_kickoff_snapshots():
+    from backend.leagues.mls import screens
+    from backend.leagues.mls.screens import _read_forecast_lambda_30d
+
+    class Cursor:
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+
+        def fetchone(self):
+            return (15, 12, 1.7, 1.3, 3.0, "2026-12-10", "2027-01-05")
+
+    cursor = Cursor()
+    result = _read_forecast_lambda_30d(cursor)
+
+    assert "INTERVAL '30 days'" in cursor.query
+    assert "s.calculated_at < s.match_start" in cursor.query
+    assert "s.frozen_at IS NULL" in cursor.query
+    assert "s.formula_version = %s" in cursor.query
+    assert cursor.params == (screens.ACTIVE_CONFIG.version, screens.MLS_LEAGUE_ID)
+    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in cursor.query
+    assert result["status"] == "available"
+    assert result["future_fixtures"] == 15
+    assert result["matches_with_snapshot"] == 12
+    assert result["lambda_total"] == 3.0
 
 
 def test_future_fixtures_exclude_terminal_and_cancelled_statuses(monkeypatch):
@@ -148,5 +196,5 @@ def test_future_fixtures_exclude_terminal_and_cancelled_statuses(monkeypatch):
     assert fixtures == []
     assert state == "available"
     assert "UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN" in connection.cursor_instance.query
-    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')" in connection.cursor_instance.query
+    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in connection.cursor_instance.query
     assert connection.cursor_instance.params == (screens.MLS_LEAGUE_ID, 123, 123)
