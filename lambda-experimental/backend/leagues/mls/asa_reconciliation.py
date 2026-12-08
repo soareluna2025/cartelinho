@@ -345,18 +345,20 @@ def _compare_xg_sources(
         abs(elefant_values[fixture_id][side] - asa_values[fixture_id][side])
         for fixture_id in both_complete for side in (0, 1)
     ]
-    only_asa = sum(
-        fixture_id in asa_values
+    only_asa_ids = sorted(
+        fixture_id for fixture_id in fixture_ids
+        if fixture_id in asa_values
         and all(value is not None for value in asa_values[fixture_id])
         and not (fixture_id in elefant_values and all(value is not None for value in elefant_values[fixture_id]))
-        for fixture_id in fixture_ids
     )
-    only_elefant = sum(
-        fixture_id in elefant_values
+    only_elefant_ids = sorted(
+        fixture_id for fixture_id in fixture_ids
+        if fixture_id in elefant_values
         and all(value is not None for value in elefant_values[fixture_id])
         and not (fixture_id in asa_values and all(value is not None for value in asa_values[fixture_id]))
-        for fixture_id in fixture_ids
     )
+    only_asa = len(only_asa_ids)
+    only_elefant = len(only_elefant_ids)
     both_missing = max(len(fixture_ids) - len(both_complete) - only_asa - only_elefant, 0)
     return {
         "season": None,
@@ -366,7 +368,9 @@ def _compare_xg_sources(
         "cross_source_overlap": {
             "both_sources_complete_count": len(both_complete),
             "only_asa_complete_count": only_asa,
+            "only_asa_fixture_ids": only_asa_ids,
             "only_elefant_complete_count": only_elefant,
+            "only_elefant_fixture_ids": only_elefant_ids,
             "neither_source_complete_count": both_missing,
             "compared_xg_values_count": len(differences),
             "mean_absolute_difference": round(sum(differences) / len(differences), 4) if differences else None,
