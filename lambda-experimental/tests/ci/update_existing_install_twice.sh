@@ -22,6 +22,14 @@ id postgres >/dev/null 2>&1 || useradd -r -M -s /usr/sbin/nologin postgres
 id lambda-web >/dev/null 2>&1 || useradd -r -M -g lambda-web -s /usr/sbin/nologin lambda-web
 id lambda-sync >/dev/null 2>&1 || useradd -r -M -g lambda-web -s /usr/sbin/nologin lambda-sync
 
+printf '127.0.0.1:5432:postgres:postgres:%s\\n127.0.0.1:5432:elefant:postgres:%s\\n127.0.0.1:5433:postgres:postgres:%s\\n127.0.0.1:5433:lambda:postgres:%s\\n' \\
+  "$SOURCE_POSTGRES_PASSWORD" "$SOURCE_POSTGRES_PASSWORD" "$LAMBDA_POSTGRES_PASSWORD" "$LAMBDA_POSTGRES_PASSWORD" \\
+  > /tmp/lambda-update-ci-postgres.pgpass
+chown postgres:postgres /tmp/lambda-update-ci-postgres.pgpass
+chmod 0600 /tmp/lambda-update-ci-postgres.pgpass
+export PGHOST=127.0.0.1 PGUSER=postgres PGPASSFILE=/tmp/lambda-update-ci-postgres.pgpass
+unset PGPASSWORD
+
 mkdir -p "$MOCKBIN"
 cat > "$MOCKBIN/systemctl" <<'MOCK_SYSTEMCTL'
 #!/usr/bin/env bash
@@ -88,10 +96,6 @@ MOCK_CURL
 chmod 0755 "$MOCKBIN/"*
 
 export PATH="$MOCKBIN:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-export PGHOST=127.0.0.1
-export PGUSER=postgres
-export PGPASSWORD="$SOURCE_POSTGRES_PASSWORD"
-
 psql -X -v ON_ERROR_STOP=1 -p 5432 -d postgres -Atqc "SELECT 1 FROM pg_database WHERE datname='elefant'" | grep -qx 1 || \
   psql -X -v ON_ERROR_STOP=1 -p 5432 -d postgres -c "CREATE DATABASE elefant"
 psql -X -v ON_ERROR_STOP=1 -p 5432 -d elefant <<SQL
@@ -181,6 +185,7 @@ for cycle in 1 2; do
   psql -X -v ON_ERROR_STOP=1 -p 5432 -d elefant -c "REVOKE ALL ON public.match_events FROM cartelinho_reader"
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d postgres -c "DROP DATABASE IF EXISTS lambda WITH (FORCE)"
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d postgres -c "CREATE DATABASE lambda OWNER lambda_sync"
+  psql -X -v ON_ERROR_STOP=1 -p 5433 -d postgres -c "GRANT CONNECT ON DATABASE lambda TO lambda_sync, lambda_web"
 
   git clone --shared --branch "$BRANCH" "$GITHUB_WORKSPACE" "$ROOT"
   git -C "$ROOT" remote set-url origin "$GITHUB_WORKSPACE"
@@ -231,7 +236,6 @@ VALUES ('elefant+ASA','completed',
         '{"source_match_count":1,"lambda_match_count":1}'::jsonb);
 SQL
   export PGUSER=postgres
-  export PGPASSWORD="$LAMBDA_POSTGRES_PASSWORD"
   export PGPASSFILE=/tmp/lambda-update-ci-postgres.pgpass
 
   for unit in lambda-mls-web.service lambda-mls-learning.service lambda-mls-learning.timer \
@@ -253,7 +257,6 @@ SQL
   export LAMBDA_CI_ROOT="$ROOT"
   export LAMBDA_EXPERIMENTAL_ROOT="$ROOT"
   export LAMBDA_EXPERIMENTAL_BRANCH="$BRANCH"
-  export PGPASSWORD="$SOURCE_POSTGRES_PASSWORD"
   bash "$ROOT/lambda-experimental/deploy/update-existing-install.sh"
 
   # Source reader initially lacked every match_events privilege; updater grants
