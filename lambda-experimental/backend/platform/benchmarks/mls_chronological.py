@@ -302,8 +302,11 @@ def evaluate_season(row_factory: Callable[[int], Iterable[dict[str, Any]]],
 def _database_rows(max_season: int):
     connection = connect_lambda_writer()
     try:
+        # Configure the transaction before creating a server-side cursor.
+        # A named cursor wraps execute() in DECLARE CURSOR, so SET TRANSACTION
+        # must not be sent through that cursor.
+        connection.set_session(readonly=True)
         with connection.cursor(name=f"lambda_benchmark_{max_season}") as cursor:
-            cursor.execute("SET TRANSACTION READ ONLY")
             cursor.itersize = 2000
             cursor.execute(
                 """

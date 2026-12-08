@@ -1,6 +1,7 @@
 from datetime import date, timedelta
+from unittest.mock import call, MagicMock, patch
 
-from backend.platform.benchmarks.mls_chronological import evaluate_season
+from backend.platform.benchmarks.mls_chronological import _database_rows, evaluate_season
 
 
 def _rows():
@@ -75,3 +76,28 @@ def test_missing_validation_season_falls_back_to_fixed_active_formula():
     assert report["selection_status"] == "fallback_active_no_candidate_beats_12m_baseline"
     assert report["selected_parameters"]["formula_version"] == "mls-lambda-w20-p8-v1"
     assert report["active_formula_changed"] is False
+
+
+
+def test_database_reader_sets_read_only_before_opening_named_cursor():
+    connection = MagicMock()
+    connection.closed = 0
+    cursor = MagicMock()
+    cursor.description = [("fixture_id",)]
+    cursor.fetchmany.return_value = []
+    cursor_context = MagicMock()
+    cursor_context.__enter__.return_value = cursor
+    connection.cursor.return_value = cursor_context
+
+    with patch(
+        "backend.platform.benchmarks.mls_chronological.connect_lambda_writer",
+        return_value=connection,
+    ):
+        assert list(_database_rows(2026)) == []
+
+    assert connection.mock_calls[0] == call.set_session(readonly=True)
+    assert connection.mock_calls[1] == call.cursor(name="lambda_benchmark_2026")
+    cursor.execute.assert_called_once()
+    assert "SET TRANSACTION READ ONLY" not in cursor.execute.call_args.args[0]
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()
