@@ -254,11 +254,15 @@ def _elefant_xg_records(rows: list[dict[str, Any]]) -> tuple[list[tuple], int]:
             result.append((fixture_id, None, None))
             unmapped += 1
             continue
+        invalid_team_rows = [
+            row for row in group
+            if str(row.get("team_id")) not in {str(home_id), str(away_id)}
+        ]
         home_rows = [row for row in group if str(row.get("team_id")) == str(home_id)]
         away_rows = [row for row in group if str(row.get("team_id")) == str(away_id)]
-        if len(home_rows) > 1 or len(away_rows) > 1:
+        if invalid_team_rows or len(home_rows) > 1 or len(away_rows) > 1:
             result.append((fixture_id, None, None))
-            unmapped += 1
+            unmapped += len(invalid_team_rows) or 1
             continue
         home_xg = home_rows[0].get("expected_goals") if home_rows else None
         away_xg = away_rows[0].get("expected_goals") if away_rows else None
