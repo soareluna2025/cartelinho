@@ -6,6 +6,7 @@ Lambda database. ASA xG and match_stats xG remain separate sources.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Iterable
@@ -86,6 +87,61 @@ def _source_columns(source_connection: Any, table: str) -> set[str]:
         )
         return {row[0] for row in cursor.fetchall()}
 
+
+
+def _assert_history_fixture_ids_match(source_connection: Any,
+                                      target_connection: Any) -> dict[str, Any]:
+    """Require exact fixture identity parity, not merely equal row counts."""
+    with source_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT fixture_id
+            FROM public.fixtures_history
+            WHERE league_id = %s AND status_short IN ('FT', 'AET', 'PEN')
+            ORDER BY fixture_id
+            """,
+            (LEAGUE_ID,),
+        )
+        source_ids = [int(row[0]) for row in cursor.fetchall()]
+    with target_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT fixture_id
+            FROM usa_mls.matches
+            WHERE league_id = %s AND status_short IN ('FT', 'AET', 'PEN')
+            ORDER BY fixture_id
+            """,
+            (LEAGUE_ID,),
+        )
+        target_ids = [int(row[0]) for row in cursor.fetchall()]
+
+    source_counts, target_counts = Counter(source_ids), Counter(target_ids)
+    source_only = sorted((source_counts - target_counts).elements())[:10]
+    target_only = sorted((target_counts - source_counts).elements())[:10]
+    source_duplicates = sorted(key for key, count in source_counts.items() if count > 1)[:10]
+    target_duplicates = sorted(key for key, count in target_counts.items() if count > 1)[:10]
+    report = {
+        "source_match_count": len(source_ids),
+        "lambda_match_count": len(target_ids),
+        "source_unique_fixture_ids": len(source_counts),
+        "lambda_unique_fixture_ids": len(target_counts),
+        "source_only_fixture_ids_sample": source_only,
+        "lambda_only_fixture_ids_sample": target_only,
+        "source_duplicate_fixture_ids_sample": source_duplicates,
+        "lambda_duplicate_fixture_ids_sample": target_duplicates,
+        "identity_match": not (
+            source_only or target_only or source_duplicates or target_duplicates
+        ),
+    }
+    if not report["identity_match"]:
+        raise RuntimeError(
+            "MLS fixture identity mismatch: "
+            f"source_rows={len(source_ids)}, lambda_rows={len(target_ids)}, "
+            f"source_only_sample={source_only}, lambda_only_sample={target_only}, "
+            f"source_duplicates_sample={source_duplicates}, "
+            f"lambda_duplicates_sample={target_duplicates}"
+        )
+    return report
 
 def _stream_rows(source_connection: Any, query: str, params: tuple,
                  cursor_name: str) -> Iterable[list[dict[str, Any]]]:
@@ -992,28 +1048,11 @@ def sync_mls() -> dict[str, Any]:
         rows_written += venues_report.get("source_rows", 0)
         rows_written += match_events_report.get("source_rows", 0)
 
-        with source_connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT COUNT(*) FROM public.fixtures_history
-                WHERE league_id = %s AND status_short IN ('FT', 'AET', 'PEN')
-                """,
-                (LEAGUE_ID,),
-            )
-            source_match_count = int(cursor.fetchone()[0])
-        with target_connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT COUNT(*) FROM usa_mls.matches
-                WHERE league_id = %s AND status_short IN ('FT', 'AET', 'PEN')
-                """,
-                (LEAGUE_ID,),
-            )
-            target_match_count = int(cursor.fetchone()[0])
-        if target_match_count != source_match_count:
-            raise RuntimeError(
-                f"MLS match count mismatch: source={source_match_count}, lambda={target_match_count}"
-            )
+        history_integrity = _assert_history_fixture_ids_match(
+            source_connection, target_connection
+        )
+        source_match_count = history_integrity["source_match_count"]
+        target_match_count = history_integrity["lambda_match_count"]
 
         asa_report = _sync_asa(target_connection)
         rows_written += (
@@ -1038,6 +1077,7 @@ def sync_mls() -> dict[str, Any]:
                         "league_id": LEAGUE_ID,
                         "source_match_count": source_match_count,
                         "lambda_match_count": target_match_count,
+                        "history_integrity": history_integrity,
                         "match_stats": match_stats_report,
                         "venues": venues_report,
                         "match_events": match_events_report,
@@ -1051,6 +1091,7 @@ def sync_mls() -> dict[str, Any]:
             "status": status,
             "source_matches": source_match_count,
             "lambda_matches": target_match_count,
+            "history_integrity": history_integrity,
             "rows_written": rows_written,
             "match_stats": match_stats_report,
             "venues": venues_report,
