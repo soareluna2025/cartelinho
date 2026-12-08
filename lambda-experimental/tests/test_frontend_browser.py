@@ -71,7 +71,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.set_content(html, wait_until="domcontentloaded")
         expect(page.locator("#bottomNav")).to_have_count(0)
         page.screenshot(path=str(artifacts / "01-splash-390x844.png"), full_page=False)
-        page.get_by_role("button", name="Intră în Lambda").click()
+        with page.expect_response("**/api/v1/mls/overview"):
+            page.get_by_role("button", name="Intră în Lambda").click()
         expect(page.locator("#home")).to_be_visible()
         expect(page.locator("#usaPanel")).to_be_hidden()
         expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "false")
@@ -265,7 +266,8 @@ def test_sync_warning_is_visible_after_36_hours():
             body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
         ))
         page.set_content(html, wait_until="domcontentloaded")
-        page.locator("#enterLambda").click()
+        with page.expect_response("**/api/v1/mls/overview"):
+            page.locator("#enterLambda").click()
         expect(page.locator("#syncWarning")).to_be_visible()
         expect(page.locator("#calibrationLine")).to_contain_text("există candidat")
         browser.close()
