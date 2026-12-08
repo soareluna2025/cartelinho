@@ -192,24 +192,41 @@ def _choose_state(states: list[_State]) -> tuple[_State, str, list[dict[str, Any
     candidate_reports = []
     eligible: list[tuple[float, _State]] = []
     active_state = next(state for state in states if state.baseline_mode == "all_history")
+    active_deviance = (
+        active_state.validation_model_sum / active_state.validation_matches
+        if active_state.validation_matches else None
+    )
     for state in states:
         metrics = _metrics(
             state.validation_model_sum,
             state.validation_baseline_sum,
             state.validation_matches,
         )
+        model_deviance = metrics["model_poisson_deviance_per_match"]
+        vs_active = (
+            (active_deviance - model_deviance) / active_deviance * 100.0
+            if active_deviance and model_deviance is not None else None
+        )
         candidate_reports.append({
             "formula_version": state.config.version,
             "window": state.config.window,
             "prior_matches": state.config.prior_matches,
             "league_base": state.baseline_mode,
+            "improvement_vs_active_formula_pct": (
+                round(vs_active, 3) if vs_active is not None else None
+            ),
             **metrics,
         })
         improvement = metrics["improvement_vs_12m_baseline_pct"]
-        if state.validation_matches >= MIN_VALIDATION_MATCHES and improvement is not None and improvement > 0:
-            eligible.append((improvement, state))
+        if (
+            state.baseline_mode == "12m"
+            and state.validation_matches >= MIN_VALIDATION_MATCHES
+            and improvement is not None and improvement > 0
+            and vs_active is not None and vs_active > 0
+        ):
+            eligible.append((vs_active, state))
     if not eligible:
-        return active_state, "fallback_active_no_candidate_beats_12m_baseline", candidate_reports
+        return active_state, "fallback_active_no_12m_candidate_beats_active_and_baseline", candidate_reports
     eligible.sort(key=lambda item: (item[0], -item[1].config.window), reverse=True)
     return eligible[0][1], "selected_by_previous_season_validation", candidate_reports
 
@@ -400,10 +417,26 @@ def run_database_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> dict[str
     finally:
         if not writer.closed:
             writer.close()
+    eligible_versions = None
+    if reports and all(item.get("status") == "evaluated" for item in reports):
+        eligible_sets = []
+        for report in reports:
+            eligible_sets.append({
+                item["formula_version"]
+                for item in report.get("candidate_validation", [])
+                if item.get("league_base") == "12m"
+                and item.get("evaluated_matches", 0) >= MIN_VALIDATION_MATCHES
+                and (item.get("improvement_vs_12m_baseline_pct") or 0) > 0
+                and (item.get("improvement_vs_active_formula_pct") or 0) > 0
+            })
+        eligible_versions = sorted(set.intersection(*eligible_sets)) if eligible_sets else []
+    else:
+        eligible_versions = []
     return {
         "engine_id": "mls-usa-chronological-benchmark",
         "status": "completed" if all(item["status"] == "evaluated" for item in reports) else "partial",
         "test_seasons": list(seasons),
+        "eligible_base_candidates_all_validation_seasons": eligible_versions,
         "results": reports,
         "active_formula_changed": False,
     }
