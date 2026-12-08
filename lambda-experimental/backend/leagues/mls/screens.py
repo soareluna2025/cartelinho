@@ -462,24 +462,31 @@ def overview() -> dict[str, Any]:
                     "selection_status": "unavailable",
                 }
 
-            total = None
-            if season is not None:
-                try:
-                    cursor.execute(
-                        """
-                        SELECT AVG(home_goals) + AVG(away_goals)
-                        FROM usa_mls.matches
-                        WHERE league_id = %s AND status_short = 'FT'
-                          AND match_date >= NOW() - INTERVAL '12 months'
-                          AND match_date <= NOW()
-                          AND home_goals IS NOT NULL AND away_goals IS NOT NULL
-                        """,
-                        (MLS_LEAGUE_ID,),
-                    )
-                    aggregate = cursor.fetchone()
-                    total = float(aggregate[0]) if aggregate and aggregate[0] is not None else None
-                except Exception:
-                    total = None
+            try:
+                historical_goals = _read_historical_goals_12m(cursor)
+            except Exception:
+                historical_goals = {
+                    "window": "previous_12_calendar_months",
+                    "matches": 0,
+                    "home_goals_per_match": None,
+                    "away_goals_per_match": None,
+                    "total_goals_per_match": None,
+                }
+            try:
+                forecast_lambda = _read_forecast_lambda_30d(cursor)
+            except Exception:
+                forecast_lambda = {
+                    "status": "unavailable",
+                    "window_days": 30,
+                    "matches_with_snapshot": 0,
+                    "lambda_home": None,
+                    "lambda_away": None,
+                    "lambda_total": None,
+                    "first_kickoff": None,
+                    "last_kickoff": None,
+                    "source": "future_schedule_pre_kickoff_lambda_snapshots",
+                }
+            total = historical_goals["total_goals_per_match"]
 
             phase = calendar_data.get("selected_phase")
             sections = _sections_from_phase(phase, available_groups)
@@ -516,7 +523,18 @@ def overview() -> dict[str, Any]:
             "data": {
                 "league": LEAGUE,
                 "season": season,
+                # Backward-compatible alias: this is historical goals/match, not forecast Lambda.
                 "lambda_total": _format_lambda(total),
+                "historical_goals_12m": {
+                    **historical_goals,
+                    "total_goals_per_match": _format_lambda(total),
+                },
+                "forecast_lambda_30d": {
+                    **forecast_lambda,
+                    "lambda_home": _format_lambda(forecast_lambda.get("lambda_home")),
+                    "lambda_away": _format_lambda(forecast_lambda.get("lambda_away")),
+                    "lambda_total": _format_lambda(forecast_lambda.get("lambda_total")),
+                },
                 "last_sync_success_at": sync_state.get("last_success_at"),
                 "last_sync_status": sync_state.get("status", "never_run"),
                 "last_calibration_at": calibration_state.get("last_finished_at"),
@@ -540,6 +558,21 @@ def overview() -> dict[str, Any]:
                 "league": LEAGUE,
                 "season": None,
                 "lambda_total": "—",
+                "historical_goals_12m": {
+                    "window": "previous_12_calendar_months",
+                    "matches": 0,
+                    "home_goals_per_match": None,
+                    "away_goals_per_match": None,
+                    "total_goals_per_match": "—",
+                },
+                "forecast_lambda_30d": {
+                    "status": "unavailable",
+                    "window_days": 30,
+                    "matches_with_snapshot": 0,
+                    "lambda_home": "—",
+                    "lambda_away": "—",
+                    "lambda_total": "—",
+                },
                 "format": {"standings_mode": None, "selection_status": "unavailable"},
                 "sections": [],
             },
