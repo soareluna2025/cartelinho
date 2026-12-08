@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from backend.platform.sync.mls_sync import (
     STANDINGS_SQL, _asa_xg_rows, _history_row, _jsonable, _map_match_stats_group,
-    _map_venue_row, _raw_values, _schedule_row, _standing_row, _team_row, main,
+    _map_venue_row, _match_stats_query, _raw_values, _schedule_row, _standing_row, _team_row, main,
 )
 
 
@@ -215,3 +215,15 @@ def test_partial_source_coverage_is_successful_sync_execution(monkeypatch, capsy
 
     assert main() == 0
     assert '"status": "partial"' in capsys.readouterr().out
+
+
+def test_match_stats_query_uses_historical_fixtures_without_current_schedule_join():
+    query = _match_stats_query({
+        "fixture_id", "team_id", "expected_goals", "shots_total", "created_at"
+    })
+    assert "FROM public.match_stats ms" in query
+    assert "JOIN public.fixtures_history h ON h.fixture_id = ms.fixture_id" in query
+    assert "h.league_id = %s AND h.status_short = 'FT'" in query
+    assert "h.home_team_id, h.away_team_id" in query
+    assert "JOIN public.fixtures f" not in query
+    assert "f.league_id" not in query

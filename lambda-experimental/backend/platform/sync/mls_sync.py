@@ -333,12 +333,8 @@ def _match_stats_coverage(matched: int, partial: int, fixture_rows: int) -> dict
     }
 
 
-def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[str, Any]:
-    columns = _source_columns(source_connection, "match_stats")
-    required = {"fixture_id", "team_id", "expected_goals"}
-    missing = sorted(required - columns)
-    if missing:
-        return {"status": "unavailable", "reason": "missing_columns", "missing_columns": missing}
+def _match_stats_query(columns: set[str]) -> str:
+    """Build the historical stats query from the authoritative completed-match history."""
     optional_team_name = "ms.team_name" if "team_name" in columns else "NULL::text"
     optional_created = "ms.created_at" if "created_at" in columns else "NULL::timestamptz"
     optional_prevented = "ms.goals_prevented" if "goals_prevented" in columns else "NULL::numeric"
@@ -353,18 +349,25 @@ def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[st
         for field in stat_fields
     )
     order_created = "ms.created_at NULLS FIRST" if "created_at" in columns else "ms.fixture_id"
-    query = f"""
+    return f"""
         SELECT ms.fixture_id, ms.team_id, {optional_team_name} AS team_name,
                ms.expected_goals, {optional_created} AS created_at,
                {optional_prevented} AS goals_prevented, {optional_stats},
-               h.season, f.home_team_id, f.away_team_id
+               h.season, h.home_team_id, h.away_team_id
         FROM public.match_stats ms
-        JOIN public.fixtures f ON f.fixture_id = ms.fixture_id
-        JOIN public.fixtures_history h
-          ON h.fixture_id = ms.fixture_id AND h.league_id = f.league_id
-        WHERE f.league_id = %s AND h.status_short = 'FT'
+        JOIN public.fixtures_history h ON h.fixture_id = ms.fixture_id
+        WHERE h.league_id = %s AND h.status_short = 'FT'
         ORDER BY ms.fixture_id, ms.team_id, {order_created}
     """
+
+
+def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[str, Any]:
+    columns = _source_columns(source_connection, "match_stats")
+    required = {"fixture_id", "team_id", "expected_goals"}
+    missing = sorted(required - columns)
+    if missing:
+        return {"status": "unavailable", "reason": "missing_columns", "missing_columns": missing}
+    query = _match_stats_query(columns)
     retrieved_at = datetime.now(timezone.utc)
     source_rows = fixture_rows = matched = partial = unmatched = 0
     canonical_batch: list[tuple] = []
