@@ -674,6 +674,33 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
     }
 
 
+
+def _record_sync_status(target_connection: Any, status: str,
+                        result: dict[str, Any], error: str | None = None) -> None:
+    with target_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO common.job_status
+                (job_name, last_started_at, last_success_at, last_finished_at,
+                 status, result, error_message, updated_at)
+            VALUES ('mls_sync', clock_timestamp(),
+                    CASE WHEN %s = 'success' THEN clock_timestamp() ELSE NULL END,
+                    clock_timestamp(), %s, %s::jsonb, %s, clock_timestamp())
+            ON CONFLICT (job_name) DO UPDATE SET
+                last_started_at = clock_timestamp(),
+                last_success_at = CASE WHEN EXCLUDED.status = 'success'
+                                       THEN clock_timestamp()
+                                       ELSE common.job_status.last_success_at END,
+                last_finished_at = clock_timestamp(),
+                status = EXCLUDED.status,
+                result = EXCLUDED.result,
+                error_message = EXCLUDED.error_message,
+                updated_at = clock_timestamp()
+            """,
+            (status, status, json.dumps(result, ensure_ascii=False, default=str), error),
+        )
+
+
 def sync_mls() -> dict[str, Any]:
     source_connection = connect_read_only()
     target_connection = connect_lambda_writer()
@@ -808,8 +835,7 @@ def sync_mls() -> dict[str, Any]:
                     sync_id,
                 ),
             )
-        target_connection.commit()
-        return {
+        sync_report = {
             "sync_id": sync_id,
             "status": status,
             "source_matches": source_match_count,
@@ -821,6 +847,9 @@ def sync_mls() -> dict[str, Any]:
             "source_database_access": "SELECT_ONLY",
             "target_database_access": "lambda_sync",
         }
+        _record_sync_status(target_connection, "success", sync_report)
+        target_connection.commit()
+        return sync_report
     except Exception as exc:
         target_connection.rollback()
         if sync_id is not None:
@@ -835,6 +864,11 @@ def sync_mls() -> dict[str, Any]:
                         """,
                         (rows_written, type(exc).__name__, str(exc)[:1000], sync_id),
                     )
+                target_connection.commit()
+                _record_sync_status(
+                    target_connection, "failed", {"sync_id": sync_id, "rows_written": rows_written},
+                    f"{type(exc).__name__}: {exc}"[:1000],
+                )
                 target_connection.commit()
             except Exception:
                 target_connection.rollback()
