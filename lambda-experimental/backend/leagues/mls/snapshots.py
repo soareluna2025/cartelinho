@@ -95,12 +95,27 @@ def import_legacy_snapshots(cursor: Any, data_dir: str | Path,
     return {"imported": imported, "already_present": already_present, "rejected": rejected}
 
 
+def freeze_due_snapshots(cursor: Any, now: datetime | None = None) -> int:
+    """Record the kickoff freeze without changing any stored Lambda value."""
+    reference = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    cursor.execute(
+        """
+        UPDATE usa_mls.lambda_snapshots
+        SET frozen_at = match_start
+        WHERE frozen_at IS NULL AND match_start <= %s
+        """,
+        (reference,),
+    )
+    return int(cursor.rowcount)
+
+
 def persist_database_snapshots(cursor: Any, history_rows: Iterable[dict[str, Any]],
                                fixtures: Iterable[dict[str, Any]],
                                data_dir: str | Path,
                                now: datetime | None = None) -> dict[str, int]:
     """Import legacy JSON and upsert future snapshots through lambda_sync only."""
     reference = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    frozen = freeze_due_snapshots(cursor, reference)
     imported = import_legacy_snapshots(cursor, data_dir, reference)
     history = list(history_rows)
     created = refreshed = skipped = 0
@@ -142,7 +157,7 @@ def persist_database_snapshots(cursor: Any, history_rows: Iterable[dict[str, Any
             created += 1
         else:
             skipped += 1
-    return {"created_or_refreshed": created, "skipped": skipped, **imported}
+    return {"created_or_refreshed": created, "frozen_at_kickoff": frozen, "skipped": skipped, **imported}
 
 
 def read_database_snapshot(cursor: Any, fixture_id: Any) -> dict[str, Any] | None:
