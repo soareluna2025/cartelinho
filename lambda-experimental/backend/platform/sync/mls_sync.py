@@ -560,7 +560,7 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
             target_connection.rollback()
             errors.append({"season": season, "error_type": type(exc).__name__})
     return {
-        "status": "available" if not errors and teams_written and xg_written else (
+        "status": "available" if not errors and teams_written and games_written and xg_written else (
             "partial" if teams_written or games_written or xg_written else "unavailable"
         ),
         "teams_raw_rows": teams_written,
