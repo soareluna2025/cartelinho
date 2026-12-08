@@ -253,7 +253,9 @@ def test_xg_source_comparison_uses_one_completed_fixture_denominator_and_finds_f
     assert report["asa_game_xg"]["complete_fixture_count"] == 3
     assert report["cross_source_overlap"]["both_sources_complete_count"] == 1
     assert report["cross_source_overlap"]["only_asa_complete_count"] == 2
+    assert report["cross_source_overlap"]["only_asa_fixture_ids"] == [2, 4]
     assert report["cross_source_overlap"]["only_elefant_complete_count"] == 0
+    assert report["cross_source_overlap"]["only_elefant_fixture_ids"] == []
     assert report["cross_source_overlap"]["neither_source_complete_count"] == 1
     assert report["cross_source_overlap"]["mean_absolute_difference"] == 0.1
     assert report["priority_assessment"]["status"] == "not_determined"
