@@ -110,7 +110,7 @@ def test_database_snapshot_refreshes_before_kickoff_and_freezes_after():
         "home_team_id": "10", "away_team_id": "20",
     }
     cursor = FakeCursor()
-    before = datetime(2025, 4, 13, tzinfo=timezone.utc)
+    before = datetime(2025, 4, 17, tzinfo=timezone.utc)
 
     first = persist_database_snapshots(cursor, history, [fixture], "/tmp/lambda-test-empty", now=before)
     changed_history = [dict(row) for row in history]
