@@ -13,7 +13,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .hdr{position:sticky;top:0;z-index:9;height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0;display:flex;align-items:center;gap:12px;background:rgba(8,13,24,.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--bor)}
 .logo{font-size:18px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}.logo span{color:var(--ac)}
 .back{width:34px;height:34px;border-radius:10px;background:var(--sur2);color:var(--ac);font-size:22px;text-align:center;line-height:30px;flex:none}
-main{max-width:520px;margin:auto;padding:12px 12px calc(92px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom))}
 .card{display:block;width:100%;background:linear-gradient(180deg,#12171f,#0c1016);border:1px solid var(--bor);border-radius:18px;margin-bottom:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.34)}
 .usa-card-toggle:active{background:rgba(0,212,168,.06)}
 .usa-card-toggle{width:100%;display:flex;align-items:center;gap:12px;padding:16px 18px}
@@ -21,7 +21,7 @@ main{max-width:520px;margin:auto;padding:12px 12px calc(92px + env(safe-area-ins
 .usa-card-content[hidden]{display:none}
 .usa-card-content .row{padding:12px 6px}
 .mls-logo{width:44px;height:44px;object-fit:contain;display:block;flex:none}
-.country-footer{padding:14px 6px 6px;color:var(--mu);font-size:11px;line-height:1.5;text-align:center}
+.country-footer{padding:14px 6px 6px;color:var(--mu);font-size:11px;line-height:1.5;text-align:center}\n.updated-at{display:block;margin-top:4px;color:var(--mu2);font-size:10px;font-weight:600;letter-spacing:0;text-transform:none}\n.sync-warning{display:none;margin:10px 4px 0;padding:9px 11px;border:1px solid rgba(255,92,92,.42);border-radius:10px;background:rgba(255,70,70,.09);color:#ff9999;font-size:11px;line-height:1.4}\n.sync-warning.visible{display:block}\n.calibration-line{padding:9px 4px 4px;color:var(--mu2);font-size:10px;line-height:1.35;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.source-footer{padding:8px 4px 0;color:var(--mu);font-size:10px;line-height:1.4;text-align:center}
 .top{display:flex;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--bor);font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;letter-spacing:1px}
 .row{display:flex;align-items:center;gap:12px;padding:16px 18px}.grow{flex:1;min-width:0}
 .title{font-size:17px;font-weight:800}.sub{font-size:12px;color:var(--mu2);margin-top:3px}.chev{color:var(--ac);font-size:22px}
@@ -75,16 +75,16 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
         <div class="row" style="border-top:1px solid var(--bor)">
           <img class="mls-logo" src="https://media.api-sports.io/football/leagues/253.png" alt="Sigla Major League Soccer">
           <span class="grow"><span class="title">Major League Soccer</span></span>
-          <span style="text-align:right"><span class="lbl">Λ total</span><span class="big" id="leagueLambda" style="display:block;font-size:26px">—</span></span>
+          <span style="text-align:right"><span class="lbl">Λ total</span><span class="big" id="leagueLambda" style="display:block;font-size:26px">—</span><span class="updated-at" id="lastUpdated">Actualizat la —</span></span>
         </div>
         <div id="standingsSections" aria-label="Clasamente și divizii"></div>
-        <div id="sourceCoverage" class="source-coverage" aria-live="polite">
-          <div class="source-line"><span>match_stats xG</span><strong id="matchStatsCoverage">Se verifică…</strong></div>
-          <div class="source-line"><span>ASA xG · 2026</span><strong id="asaCoverage">Se verifică…</strong></div>
-        </div>
       </div>
     </section>
-    <footer class="country-footer" id="countryFooter">ASA</footer>
+    <div id="syncWarning" class="sync-warning" role="status">Avertisment: ultima sincronizare reușită este mai veche de 36 de ore.</div>
+    <footer class="country-footer" id="countryFooter">
+      <div id="calibrationLine" class="calibration-line">Ultima calibrare: —</div>
+      <div class="source-footer">xG: American Soccer Analysis, CC BY-SA 4.0</div>
+    </footer>
   </main>
 </section>
 
@@ -100,16 +100,11 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
     <h2>Ultimele 5 meciuri</h2><div id="played"></div>
   </main>
 </section>
-<nav id="bottomNav" class="bottom-nav hidden" aria-label="Navigare principală">
-  <span class="nav-item">⌂ ACASĂ</span>
-  <span class="nav-item active" aria-current="page">◈ CAMPIONATE</span>
-  <span class="nav-item">◉ SELECȚII</span>
-</nav>
 <script>
 const screens=['splash','home','conference','team'];
 let current='splash',lastConference='west',lastGroupName='MLS Vest',selectedTeamId=null,teamReturn='conference';
 const $=id=>document.getElementById(id);
-function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));current=id;$('bottomNav').classList.toggle('hidden',id==='splash');window.scrollTo(0,0)}
+function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));current=id;window.scrollTo(0,0)}
 async function api(path){try{const r=await fetch('/api/v1'+path);if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}catch(_){return null}}
 function crest(url,alt,size=''){const span=document.createElement('span');span.className='crest '+size;if(url){const img=document.createElement('img');img.src=url;img.alt=alt||'';img.loading='lazy';span.append(img)}return span}
 function text(tag,className,value){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value??'—';return el}
@@ -136,23 +131,26 @@ function renderSections(sections){
   container.append(button);
  });
 }
+function formatLocalDate(value){
+ if(!value)return '—';
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?'—':date.toLocaleString('ro-RO',{dateStyle:'short',timeStyle:'short'});
+}
 async function loadOverview(){
- const [r,matchStats,asa]=await Promise.all([
-  api('/mls/overview'),
-  api('/mls/sources/match-stats/status'),
-  api('/mls/sources/asa/status?season=2026')
- ]);
- $('leagueLambda').textContent=r?.data?.lambda_total??'—';renderSections(r?.data?.sections??[]);
- if(matchStats?.status==='available'||matchStats?.status==='partial'){
-  $('matchStatsCoverage').textContent=matchStats.matched_coverage_pct+'% · '+matchStats.matched_fixture_groups+'/'+matchStats.fixture_groups+' potrivite · '+matchStats.unmatched_fixture_groups+' fără corespondent';
- }else{$('matchStatsCoverage').textContent=matchStats?.status==='not_synced'?'Nesincronizat':'Indisponibil'}
- if(asa?.status==='available'){
-  $('asaCoverage').textContent=asa.games_returned+' meciuri · '+asa.game_xg_rows_returned+' rânduri xG';
- }else{$('asaCoverage').textContent=asa?.status==='not_synced'?'Nesincronizat':'Indisponibil'}
+ const r=await api('/mls/overview');
+ const data=r?.data??{};
+ $('leagueLambda').textContent=data.lambda_total??'—';renderSections(data.sections??[]);
+ $('lastUpdated').textContent='Actualizat la '+formatLocalDate(data.last_sync_success_at);
+ const syncTime=data.last_sync_success_at?new Date(data.last_sync_success_at).getTime():0;
+ const stale=!syncTime||Date.now()-syncTime>36*60*60*1000;
+ $('syncWarning').classList.toggle('visible',stale);
+ const calibrationDate=formatLocalDate(data.last_calibration_at);
+ const calibrationText=data.last_calibration_status==='never_run'?'calibrarea nu a rulat încă':(data.calibration_has_candidate?'există candidat':'nicio formulă mai bună');
+ $('calibrationLine').textContent='Ultima calibrare: '+calibrationDate+' – '+calibrationText;
 }
 function teamCard(t){const b=document.createElement('button');b.className='row team';b.type='button';b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));const name=text('span','grow name',t.name);b.append(name,text('span','pill',t.lambda??'—'));b.addEventListener('click',()=>loadTeam(t.id,t.name));return b}
 async function loadStandings(which,displayName,available=true){lastConference=which;lastGroupName=displayName;$('conferenceTitle').textContent=displayName;const box=$('teams');box.replaceChildren();if(!available){empty(box,'Clasamentul nu este disponibil încă pentru acest format.');show('conference');return}const r=await api('/mls/standings/'+encodeURIComponent(which));const rows=r?.data??[];if(r?.database==='unavailable'||!rows.length){empty(box,r?.error==='single_table_group_not_configured'?'Clasamentul general nu este încă mapat la sursa de date.':'Clasamentul nu este disponibil momentan.')}else rows.forEach(t=>box.append(teamCard(t)));show('conference')}
-function matchCard(m,upcoming){const card=document.createElement('div');card.className='card detail';const row=document.createElement('div');row.className='row';row.append(crest(m.opponent_logo,m.opponent));const body=document.createElement('div');body.className='grow';body.append(text('div','name',m.opponent));body.append(text('div','meta',(m.date??'—')+' · '+(m.venue??'—')));row.append(body);if(upcoming)row.append(text('span','vs','PROGRAMAT'));else row.append(text('span','score',m.score??'—'));card.append(row);card.append(statBlock(m.lambda_team,m.lambda_opponent,m.lambda_total));return card}
+function matchCard(m,upcoming){const card=document.createElement('div');card.className='card detail';const row=document.createElement('div');row.className='row';row.append(crest(m.opponent_logo,m.opponent));const body=document.createElement('div');body.className='grow';body.append(text('div','name',m.opponent));body.append(text('div','meta',(m.date??'—')+' · '+(m.venue??'—')));row.append(body);if(upcoming)row.append(text('span','vs','PROGRAMAT'));else row.append(text('span','score',m.score??'—'));card.append(row);card.append(statBlock(m.lambda_team,m.lambda_opponent,m.lambda_total));if(!upcoming&&m.lambda_source==='retroactiv'){const note=text('div','meta','retroactiv');note.style.padding='0 14px 10px';note.style.fontSize='10px';card.append(note)}return card}
 async function loadTeam(id,name){selectedTeamId=id;teamReturn='conference';$('teamBack').onclick=()=>show(teamReturn);$('teamName').textContent=name??'—';$('teamConference').textContent=lastGroupName;empty($('upcoming'),'Se încarcă…');empty($('played'),'Se încarcă…');show('team');const r=await api('/mls/teams/'+encodeURIComponent(id));const d=r?.data;if(!d){empty($('upcoming'),'Programul nu este disponibil încă');empty($('played'),'Meciurile nu sunt disponibile momentan.');return}
  $('teamName').textContent=d.name??name??'—';$('teamLambda').textContent=lambdaText(d.lambda);$('teamHeaderCrest').replaceChildren();if(d.team_logo){const headImg=document.createElement('img');headImg.src=d.team_logo;headImg.alt=d.name??'';$('teamHeaderCrest').append(headImg)}$('teamHeroCrest').replaceChildren();if(d.team_logo){const img=document.createElement('img');img.src=d.team_logo;img.alt=d.name??'';$('teamHeroCrest').append(img)}
  const upcoming=$('upcoming');upcoming.replaceChildren();if(!d.next_three?.length){empty(upcoming,d.schedule_message??'Programul nu este disponibil încă')}else d.next_three.forEach(m=>upcoming.append(matchCard(m,true)));
