@@ -5,6 +5,7 @@ from datetime import date, datetime
 import json
 import re
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter
 
@@ -563,7 +564,7 @@ def team(team_id: str) -> dict[str, Any]:
             last_five.append({
                 "fixture_id": str(row["fixture_id"]),
                 "date": _parse_match_datetime(row["match_date"])
-                    .astimezone(__import__("zoneinfo").ZoneInfo("America/New_York")).strftime("%d.%m.%Y"),
+                    .astimezone(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y"),
                 "opponent": row["away_team_name"] if is_home else row["home_team_name"],
                 "opponent_id": int(opponent_id),
                 "opponent_logo": logos.get(opponent_id),
