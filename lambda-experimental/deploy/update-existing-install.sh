@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-ROOT=/opt/lambda-experimental
-BRANCH=feat/lambda-stage2-isolated-db
+ROOT=${LAMBDA_EXPERIMENTAL_ROOT:-/opt/lambda-experimental}
+BRANCH=${LAMBDA_EXPERIMENTAL_BRANCH:-feat/lambda-stage2-isolated-db}
 VENV=$ROOT/.venv
 WEB_SERVICE=lambda-mls-web.service
 LEARNING_SERVICE=lambda-mls-learning.service
