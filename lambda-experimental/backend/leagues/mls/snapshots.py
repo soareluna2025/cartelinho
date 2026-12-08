@@ -84,7 +84,7 @@ def import_legacy_snapshots(cursor: Any, data_dir: str | Path,
                 (fixture_id, match_start, calculated_at, lambda_home, lambda_away,
                  lambda_total, formula_version, sample, frozen_at, legacy_import)
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,TRUE)
-            ON CONFLICT (fixture_id) DO NOTHING
+            ON CONFLICT (fixture_id, match_start) DO NOTHING
             """,
             (fixture_id, kickoff, created, home, away, total, version, sample, kickoff),
         )
@@ -135,7 +135,7 @@ def persist_database_snapshots(cursor: Any, history_rows: Iterable[dict[str, Any
                 (fixture_id, match_start, calculated_at, lambda_home, lambda_away,
                  lambda_total, formula_version, sample, frozen_at, legacy_import)
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,NULL,FALSE)
-            ON CONFLICT (fixture_id) DO UPDATE SET
+            ON CONFLICT (fixture_id, match_start) DO UPDATE SET
                 match_start = EXCLUDED.match_start,
                 calculated_at = EXCLUDED.calculated_at,
                 lambda_home = EXCLUDED.lambda_home,
@@ -160,15 +160,15 @@ def persist_database_snapshots(cursor: Any, history_rows: Iterable[dict[str, Any
     return {"created_or_refreshed": created, "frozen_at_kickoff": frozen, "skipped": skipped, **imported}
 
 
-def read_database_snapshot(cursor: Any, fixture_id: Any) -> dict[str, Any] | None:
+def read_database_snapshot(cursor: Any, fixture_id: Any, match_start: Any) -> dict[str, Any] | None:
     cursor.execute(
         """
         SELECT lambda_home, lambda_away, lambda_total, formula_version,
                sample, calculated_at, match_start, frozen_at, legacy_import
         FROM usa_mls.lambda_snapshots
-        WHERE fixture_id = %s
+        WHERE fixture_id = %s AND match_start = %s
         """,
-        (int(fixture_id),),
+        (int(fixture_id), match_start),
     )
     row = cursor.fetchone()
     if row is None:
