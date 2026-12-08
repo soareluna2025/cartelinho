@@ -29,7 +29,8 @@ def _parse_datetime(value: Any) -> datetime | None:
 
 
 def _legacy_files(data_dir: str | Path) -> Iterable[Path]:
-    root = Path(data_dir) / "mls-usa" / "lambda" / "scheduled"
+    base = Path(data_dir)
+    root = (base / "scheduled") if base.name == "lambda" else (base / "mls-usa" / "lambda" / "scheduled")
     if root.is_dir():
         yield from sorted(root.glob("*.json"))
 
