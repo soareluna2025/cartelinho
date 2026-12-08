@@ -213,6 +213,7 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
          datetime(2026, 12, 7, 18, 55, tzinfo=timezone.utc)),
     ]
     cursor.fetchall.side_effect = [
+
         [
             (12, None, 101, 501, "Home Scorer", 502, "Home Assist",
              "Goal", "Normal Goal", None),
@@ -223,12 +224,7 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
             (120, None, 202, 601, "Away Penalty", None, None,
              "Goal", "Penalty", "Penalty Shootout"),
         ],
-        [
-            ("9001:101", {"fixture_id": 9001, "team_id": 101, "shots_on_goal": 6,
-                          "shots_total": 14, "ball_possession": "57%", "corner_kicks": 5}),
-            ("9001:202", {"fixture_id": 9001, "team_id": 202, "shots_on_goal": 2,
-                          "shots_total": 7, "ball_possession": "43%", "corner_kicks": 2}),
-        ],
+    ],
     ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
 
