@@ -78,7 +78,6 @@ def _read_upcoming_fixtures() -> tuple[list[dict[str, Any]], str]:
                 SELECT MAX(season)
                 FROM usa_mls.standings
                 WHERE league_id = %s
-                  AND group_name IN ('Western Conference', 'Eastern Conference')
                 """,
                 (_configured_league_id(),),
             )
