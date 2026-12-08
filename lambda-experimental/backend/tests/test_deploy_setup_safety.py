@@ -73,3 +73,21 @@ def test_systemd_rollback_does_not_undo_intentional_partial_bootstrap():
     ).read_text(encoding="utf-8")
 
     assert 'if [[ "$rc" -ne 0 && "$SYSTEMD_CHANGED" -eq 1 && "$KEEP_CLUSTER" -eq 0' in script
+
+
+
+def test_isolated_postgres_setup_has_valid_bash_syntax():
+    import subprocess
+
+    script = (
+        Path(__file__).resolve().parents[2]
+        / "deploy"
+        / "setup-isolated-postgres.sh"
+    )
+    result = subprocess.run(
+        ["bash", "-n", str(script)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
