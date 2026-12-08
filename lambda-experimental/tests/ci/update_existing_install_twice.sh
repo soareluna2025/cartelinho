@@ -176,15 +176,40 @@ def _asa_ci_urlopen(request, timeout=20):
         }]}
     elif "/games?" in url:
         season = url.split("season_name=")[-1]
-        payload = {"data": [{
+        games = [{
             "game_id": "asa-ci-" + season,
             "home_team_id": 10,
             "away_team_id": 20,
-            "date_time_utc": "2026-12-01T20:00:00Z",
+            "date_time_utc": season + "-12-07T20:00:00Z",
             "status": "fulltime",
             "home_score": 1,
-            "away_score": 0
-        }]}
+            "away_score": 0,
+            "knockout_game": False
+        }]
+        if season == "2026":
+            games.extend([
+                {
+                    "game_id": "asa-ci-2026-b",
+                    "home_team_id": 10,
+                    "away_team_id": 20,
+                    "date_time_utc": "2026-12-06T20:00:00Z",
+                    "status": "fulltime",
+                    "home_score": 0,
+                    "away_score": 0,
+                    "knockout_game": False
+                },
+                {
+                    "game_id": "asa-ci-2026-playoff",
+                    "home_team_id": 10,
+                    "away_team_id": 20,
+                    "date_time_utc": "2026-12-05T20:00:00Z",
+                    "status": "fulltime",
+                    "home_score": 2,
+                    "away_score": 1,
+                    "knockout_game": True
+                }
+            ])
+        payload = {"data": games}
     else:
         raise AssertionError("Unexpected ASA CI request: " + url)
     return _Response(payload)
@@ -260,9 +285,16 @@ INSERT INTO public.venues VALUES (7,'Stadium','City','USA',1.0,2.0,3.0);
 INSERT INTO public.fixtures VALUES
   (10001,253,2026,now()-interval '1 day',10,'Home',20,'Away',7,'Stadium','City','FT','Match Finished','Regular Season - 1'),
   (10002,253,2027,now()+interval '2 days',10,'Home',20,'Away',7,'Stadium','City','NS','Not Started','Regular Season - 1');
+INSERT INTO public.fixtures_history
+SELECT 20000 + season,253,season,
+       make_date(season,12,7)::timestamptz + interval '20 hours',
+       'FT',10,'San Diego',20,'Vancouver Whitecaps',1,0,1,0,
+       'Test Referee',7,'Stadium','City','Regular Season - 1'
+FROM generate_series(2018,2025) AS season;
 INSERT INTO public.fixtures_history VALUES
-  (10001,253,2026,now()-interval '1 day','FT',10,'Home',20,'Away',1,0,1,0,'Test Referee',7,'Stadium','City','Regular Season - 1'),
-  (10003,253,2026,now()-interval '2 days','FT',10,'Home',20,'Away',0,0,0,0,'Test Referee',7,'Stadium','City','Regular Season - 2');
+  (10001,253,2026,'2026-12-07 20:00:00+00','FT',10,'San Diego',20,'Vancouver Whitecaps',1,0,1,0,'Test Referee',7,'Stadium','City','Regular Season - 1'),
+  (10003,253,2026,'2026-12-06 20:00:00+00','FT',10,'San Diego',20,'Vancouver Whitecaps',0,0,0,0,'Test Referee',7,'Stadium','City','Regular Season - 1'),
+  (10004,253,2026,'2026-12-05 20:00:00+00','FT',10,'San Diego',20,'Vancouver Whitecaps',2,1,1,0,'Test Referee',7,'Stadium','City','Regular Season - 1');
 INSERT INTO public.standings VALUES (253,2026,'Western Conference',10,'Home',1);
 INSERT INTO public.teams VALUES
   (10,'Home','https://example.test/home.png',7),
@@ -409,14 +441,20 @@ SQL
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda <<'SQL'
 DO $competition$
 BEGIN
-  IF (SELECT count(*) FROM usa_mls.matches WHERE competition_phase='regular_season') <> 2 THEN
-    RAISE EXCEPTION 'MLS regular-season match classification did not sync';
+  IF (SELECT count(*) FROM usa_mls.matches WHERE competition_phase='regular_season') <> 10 THEN
+    RAISE EXCEPTION 'ASA regular-season classification count did not sync';
+  END IF;
+  IF (SELECT count(*) FROM usa_mls.matches WHERE competition_phase='playoff') <> 1 THEN
+    RAISE EXCEPTION 'ASA knockout_game playoff classification did not sync';
+  END IF;
+  IF (SELECT competition_phase FROM usa_mls.matches WHERE fixture_id=10004) <> 'playoff' THEN
+    RAISE EXCEPTION 'ASA knockout_game did not override the misleading regular-season round';
   END IF;
   IF (SELECT count(*) FROM usa_mls.schedule WHERE competition_phase='regular_season') <> 2 THEN
-    RAISE EXCEPTION 'MLS regular-season schedule classification did not sync';
+    RAISE EXCEPTION 'MLS provisional/future schedule classification did not sync';
   END IF;
-  IF EXISTS (SELECT 1 FROM usa_mls.matches WHERE round IS NULL OR competition_phase='unknown') THEN
-    RAISE EXCEPTION 'MLS historical rows have unknown competition rounds';
+  IF EXISTS (SELECT 1 FROM usa_mls.matches WHERE competition_phase='unknown') THEN
+    RAISE EXCEPTION 'ASA fixture classification left an unexpected unknown row';
   END IF;
 END
 $competition$;
