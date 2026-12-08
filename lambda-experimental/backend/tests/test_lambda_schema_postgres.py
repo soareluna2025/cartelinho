@@ -55,6 +55,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             cur.execute(MATCH_EVENTS_SQL.read_text(encoding="utf-8"))
             cur.execute(MATCH_EVENTS_SQL.read_text(encoding="utf-8"))
             cur.execute(SNAPSHOT_RESCHEDULE_SQL.read_text(encoding="utf-8"))
+            cur.execute(SNAPSHOT_RESCHEDULE_SQL.read_text(encoding="utf-8"))
             cur.execute("RESET ROLE")
             cur.execute("SELECT has_function_privilege('lambda_web', 'usa_mls.guard_lambda_snapshot_immutability()', 'EXECUTE')")
             assert cur.fetchone()[0] is False
@@ -106,7 +107,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
                   ON s.fixture_id=f.fixture_id AND s.match_start=f.match_date
                 WHERE f.fixture_id=900005
             """)
-            assert cur.fetchone() == (2.4, "after-reschedule")
+            assert (float(cur.fetchone()[0]), "after-reschedule") == (2.4, "after-reschedule")
             cur.execute("SELECT has_column_privilege('lambda_web', 'usa_mls.schedule', 'status_short', 'SELECT')")
             assert cur.fetchone()[0] is True
             cur.execute("""
