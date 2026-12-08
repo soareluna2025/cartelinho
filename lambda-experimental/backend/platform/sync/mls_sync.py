@@ -677,7 +677,11 @@ def sync_mls() -> dict[str, Any]:
             )
 
         asa_report = _sync_asa(target_connection)
-        rows_written += asa_report.get("games_raw_rows", 0) + asa_report.get("game_xg_rows", 0)
+        rows_written += (
+            asa_report.get("teams_raw_rows", 0)
+            + asa_report.get("games_raw_rows", 0)
+            + asa_report.get("game_xg_rows", 0)
+        )
         source_reports = (match_stats_report, venues_report, asa_report)
         status = "completed" if all(item["status"] == "available" for item in source_reports) else "partial"
         with target_connection.cursor() as cursor:
