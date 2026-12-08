@@ -106,3 +106,58 @@ def test_weekly_calibration_units_run_as_sync_role_without_formula_promotion():
     assert "run_database_feature_benchmarks()" in job
     assert '"active_formula_changed": False' in job
     assert '"automatic_promotion": False' in job
+
+
+
+def test_utc_sync_recalculation_backup_and_weekly_calibration_chain():
+    sync_timer = (DEPLOY / "systemd" / "lambda-sync.timer").read_text()
+    learning_timer = (DEPLOY / "systemd" / "lambda-mls-learning.timer").read_text()
+    backup_timer = (DEPLOY / "systemd" / "lambda-db-backup.timer").read_text()
+    calibration_timer = (DEPLOY / "systemd" / "lambda-mls-calibration.timer").read_text()
+    sync_service = (DEPLOY / "systemd" / "lambda-sync.service").read_text()
+    learning_service = (DEPLOY / "systemd" / "lambda-mls-learning.service").read_text()
+    backup_service = (DEPLOY / "systemd" / "lambda-db-backup.service").read_text()
+
+    assert "OnCalendar=*-*-* 06:30:00 UTC" in sync_timer
+    assert "OnCalendar=Mon *-*-* 08:00:00 UTC" in calibration_timer
+    assert "OnCalendar=" in learning_timer and "04:15" not in learning_timer
+    assert "OnCalendar=" in backup_timer and "05:30" not in backup_timer
+    assert "OnSuccess=lambda-mls-learning.service" in sync_service
+    assert "User=lambda-sync" in learning_service
+    assert "OnSuccess=lambda-db-backup.service" in learning_service
+    assert "OnSuccess=lambda-mls-calibration.service" in backup_service
+
+
+def test_web_and_ui_do_not_write_snapshots_or_show_removed_xg_coverage_and_nav():
+    screens = (PROJECT / "backend" / "leagues" / "mls" / "screens.py").read_text()
+    frontend = (PROJECT / "frontend" / "index.html").read_text()
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
+
+    assert "persist_pre_match_snapshots" not in screens
+    assert "read_database_snapshot" not in screens
+    assert "lambda_snapshots" in screens
+    assert "sourceCoverage" not in frontend
+    assert "bottomNav" not in frontend
+    assert "xG: American Soccer Analysis, CC BY-SA 4.0" in frontend
+    assert "Actualizat la" in frontend
+    assert "36*60*60*1000" in frontend
+    assert "LAMBDA_SYNC_PGPASSFILE=$SYNC_PASSFILE" in updater
+    assert "ReadWritePaths=$PERSISTENT_DATA" not in updater
+
+
+def test_repeated_deploy_reuses_verified_release_and_creates_unique_rollback_backup():
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
+    assert ".lambda-commit" in updater
+    assert "RELEASE_CREATED=1" in updater
+    assert 'mktemp -d "$UPDATE_BACKUPS/$COMMIT.XXXXXX"' in updater
+    assert "restore_managed_unit_files" in updater
+    assert "restore_managed_unit_states" in updater
+
+
+def test_database_backup_is_full_custom_dump_and_records_status():
+    backup = (DEPLOY / "backup-lambda-db.sh").read_text()
+    assert "--format=custom" in backup
+    assert "pg_restore --list" in backup
+    assert "lambda_backup" in backup
+    assert "pg_dump" in backup
+    assert "--schema" not in backup
