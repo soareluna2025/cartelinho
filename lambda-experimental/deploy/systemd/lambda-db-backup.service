@@ -6,8 +6,8 @@ OnSuccess=lambda-mls-calibration.service
 
 [Service]
 Type=oneshot
-User=postgres
-Group=postgres
-ExecStart=/opt/lambda-experimental/current/deploy/backup-lambda-db.sh
+User=root
+Group=root
+ExecStart=/bin/bash /opt/lambda-experimental/current/deploy/backup-lambda-db.sh
 Nice=10
 UMask=0077
