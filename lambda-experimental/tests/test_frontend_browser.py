@@ -52,7 +52,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
                     "opponent_id": 998, "opponent_logo": "https://cdn.example/998.png",
                     "venue": "Deplasare", "score": "1 : 2",
                     "lambda_team": "1,20", "lambda_opponent": "1,45",
-                    "lambda_total": "2,65",
+                    "lambda_total": "2,65", "lambda_source": "retroactiv",
                 }],
             }, "database": "connected_read_only", "fixtures_access": "available"}
         return {"data": {}, "database": "connected_read_only"}
@@ -138,7 +138,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.get_by_text("08.12.2026 20:30")).to_be_visible()
         expect(page.get_by_text("Opponent FC")).to_be_visible()
         expect(page.get_by_text("07.12.2026")).to_be_visible()
-        expect(page.get_by_text("1 : 2")).to_be_visible()\n        expect(page.get_by_text("retroactiv")).to_be_visible()
+        expect(page.get_by_text("1 : 2")).to_be_visible()
+        expect(page.get_by_text("retroactiv")).to_be_visible()
         page.screenshot(path=str(artifacts / "06-team-390x844.png"), full_page=False)
         page.locator("#teamBack").click()
         expect(page.locator("#conference")).to_be_visible()
