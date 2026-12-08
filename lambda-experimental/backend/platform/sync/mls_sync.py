@@ -307,19 +307,25 @@ MATCH_EVENTS_COLUMNS = (
 def _match_events_query() -> str:
     """Select MLS events only for completed fixtures, with a stable event key."""
     return """
-        SELECT e.fixture_id,
-               md5(jsonb_build_array(
-                   e.fixture_id, e.elapsed, e.elapsed_extra, e.team_id,
-                   e.player_id, e.player_name, e.assist_id, e.assist_name,
-                   e.type, e.detail, e.comments
-               )::text) AS source_event_key,
-               h.season, e.elapsed, e.elapsed_extra, e.team_id, e.player_id,
-               e.player_name, e.assist_id, e.assist_name,
-               e.type AS event_type, e.detail, e.comments
-        FROM public.match_events AS e
-        JOIN public.fixtures_history AS h ON h.fixture_id = e.fixture_id
-        WHERE h.league_id = %s AND h.status_short IN ('FT', 'AET', 'PEN')
-        ORDER BY e.fixture_id, source_event_key
+        SELECT DISTINCT ON (fixture_id, source_event_key)
+               fixture_id, source_event_key, season, elapsed, elapsed_extra,
+               team_id, player_id, player_name, assist_id, assist_name,
+               event_type, detail, comments
+        FROM (
+            SELECT e.fixture_id,
+                   md5(jsonb_build_array(
+                       e.fixture_id, e.elapsed, e.elapsed_extra, e.team_id,
+                       e.player_id, e.player_name, e.assist_id, e.assist_name,
+                       e.type, e.detail, e.comments
+                   )::text) AS source_event_key,
+                   h.season, e.elapsed, e.elapsed_extra, e.team_id, e.player_id,
+                   e.player_name, e.assist_id, e.assist_name,
+                   e.type AS event_type, e.detail, e.comments
+            FROM public.match_events AS e
+            JOIN public.fixtures_history AS h ON h.fixture_id = e.fixture_id
+            WHERE h.league_id = %s AND h.status_short IN ('FT', 'AET', 'PEN')
+        ) AS source_events
+        ORDER BY fixture_id, source_event_key
     """
 
 
@@ -351,6 +357,52 @@ def _map_match_event_row(row: dict[str, Any], retrieved: datetime) -> tuple:
     )
 
 
+def _replace_match_event_fixture(
+    target_connection: Any,
+    fixture_id: int,
+    rows: list[dict[str, Any]],
+    retrieved_at: datetime,
+) -> None:
+    """Replace one fixture's complete event set in one Lambda transaction."""
+    canonical_rows = [_map_match_event_row(row, retrieved_at) for row in rows]
+    raw_rows = _raw_values("elefant", "match_events", rows, retrieved_at, "source_event_key")
+    try:
+        with target_connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM usa_mls.match_events WHERE fixture_id = %s",
+                (fixture_id,),
+            )
+            cursor.execute(
+                """
+                DELETE FROM common.raw_source_records
+                WHERE source_name = 'elefant'
+                  AND entity_type = 'match_events'
+                  AND payload->>'fixture_id' = %s
+                """,
+                (str(fixture_id),),
+            )
+            if canonical_rows:
+                execute_values(cursor, MATCH_EVENTS_SQL, canonical_rows, page_size=WRITE_BATCH_SIZE)
+            if raw_rows:
+                execute_values(
+                    cursor,
+                    """
+                    INSERT INTO common.raw_source_records
+                        (source_name, entity_type, source_id, season, retrieved_at, payload)
+                    VALUES %s
+                    ON CONFLICT (source_name, entity_type, source_id, season)
+                    DO UPDATE SET retrieved_at = EXCLUDED.retrieved_at,
+                                  payload = EXCLUDED.payload
+                    """,
+                    raw_rows,
+                    page_size=WRITE_BATCH_SIZE,
+                )
+        target_connection.commit()
+    except Exception:
+        target_connection.rollback()
+        raise
+
+
 def _sync_match_events(source_connection: Any, target_connection: Any) -> dict[str, Any]:
     columns = _source_columns(source_connection, "match_events")
     missing = sorted(set(MATCH_EVENTS_COLUMNS) - columns)
@@ -361,11 +413,32 @@ def _sync_match_events(source_connection: Any, target_connection: Any) -> dict[s
             "missing_columns": missing,
             "source_rows": 0,
         }
-    total = _sync_source_table(
-        source_connection, target_connection,
-        _match_events_query(), (LEAGUE_ID,), "lambda_match_events",
-        "match_events", "source_event_key", _map_match_event_row, MATCH_EVENTS_SQL,
-    )
+
+    retrieved_at = datetime.now(timezone.utc)
+    total = 0
+    pending_fixture: int | None = None
+    pending_rows: list[dict[str, Any]] = []
+
+    def flush_fixture() -> None:
+        nonlocal total, pending_rows
+        if pending_fixture is None or not pending_rows:
+            return
+        _replace_match_event_fixture(
+            target_connection, pending_fixture, pending_rows, retrieved_at
+        )
+        total += len(pending_rows)
+        pending_rows = []
+
+    for batch in _stream_rows(
+        source_connection, _match_events_query(), (LEAGUE_ID,), "lambda_match_events"
+    ):
+        for row in batch:
+            fixture_id = int(row["fixture_id"])
+            if pending_fixture is not None and fixture_id != pending_fixture:
+                flush_fixture()
+            pending_fixture = fixture_id
+            pending_rows.append(row)
+    flush_fixture()
     return {"status": "available", "source_rows": total}
 
 
