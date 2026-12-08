@@ -14,7 +14,6 @@ from backend.leagues.mls.engine import (
     calculate_team_lambda,
     run_chronological_engine,
 )
-from backend.leagues.mls.snapshots import read_database_snapshot
 
 router = APIRouter(prefix="/api/v1", tags=["League screens"])
 LEAGUE = {"id": "mls", "name": "Major League Soccer", "country": "USA"}
