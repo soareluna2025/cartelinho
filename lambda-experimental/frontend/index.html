@@ -145,7 +145,7 @@ async function loadOverview(){
  const stale=!syncTime||Date.now()-syncTime>36*60*60*1000;
  $('syncWarning').classList.toggle('visible',stale);
  const calibrationDate=formatLocalDate(data.last_calibration_at);
- const calibrationText=data.last_calibration_status==='never_run'?'calibrarea nu a rulat încă':(data.calibration_has_candidate?'există candidat':'nicio formulă mai bună');
+ const calibrationText=data.last_calibration_status==='never_run'?'calibrarea nu a rulat încă':(data.last_calibration_status==='partial'?'rezultat parțial':(data.calibration_has_candidate?'există candidat':'nicio formulă mai bună'));
  $('calibrationLine').textContent='Ultima calibrare: '+calibrationDate+' – '+calibrationText;
 }
 function teamCard(t){const b=document.createElement('button');b.className='row team';b.type='button';b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));const name=text('span','grow name',t.name);b.append(name,text('span','pill',t.lambda??'—'));b.addEventListener('click',()=>loadTeam(t.id,t.name));return b}
