@@ -24,6 +24,7 @@ LEARNING_DROPIN=$LEARNING_DROPIN_DIR/zz-lambda-update.conf
 STAGE=
 RELEASE=
 BACKUP_DIR=
+TMP_HTML=
 SWITCH_STARTED=0
 SUCCESS=0
 RELEASE_CREATED=0
@@ -173,6 +174,7 @@ on_exit() {
         rm -rf "$RELEASE"
     fi
     if [[ -n "$STAGE" && -d "$STAGE" ]]; then rm -rf "$STAGE"; fi
+    if [[ -n "$TMP_HTML" && -f "$TMP_HTML" ]]; then rm -f "$TMP_HTML"; fi
     exit "$rc"
 }
 trap 'on_exit $?' EXIT
