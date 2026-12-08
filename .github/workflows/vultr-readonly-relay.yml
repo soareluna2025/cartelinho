@@ -1,0 +1,86 @@
+name: Vultr read-only relay
+
+on:
+  push:
+    branches:
+      - feat/vultr-readonly-ssh-relay
+    paths:
+      - 'relay-requests/current.txt'
+      - '.github/workflows/vultr-readonly-relay.yml'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: vultr-readonly-relay
+  cancel-in-progress: false
+
+jobs:
+  read-only-diagnostic:
+    if: github.repository == 'soareluna2025/cartelinho' && github.ref == 'refs/heads/feat/vultr-readonly-ssh-relay'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted request
+        uses: actions/checkout@v4
+        with:
+          ref: feat/vultr-readonly-ssh-relay
+          persist-credentials: false
+
+      - name: Validate fixed request
+        id: request
+        shell: bash
+        run: |
+          set -euo pipefail
+          request="$(cat relay-requests/current.txt)"
+          case "$request" in
+            host-health|lambda-service-status|lambda-release-info|postgres-status) ;;
+            *) echo "Invalid request; refusing to connect." >&2; exit 1 ;;
+          esac
+          echo "command=$request" >> "$GITHUB_OUTPUT"
+
+      - name: Connect runner to private Tailscale network
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+          ping: ${{ vars.VULTR_TAILSCALE_HOST }}
+
+      - name: Prepare pinned SSH credentials
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VULTR_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.VULTR_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_PRIVATE_KEY"
+          test -n "$SSH_KNOWN_HOSTS"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/vultr_relay_key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/vultr_known_hosts"
+          chmod 600 "$RUNNER_TEMP/vultr_relay_key" "$RUNNER_TEMP/vultr_known_hosts"
+
+      - name: Execute one allowlisted read-only command
+        shell: bash
+        env:
+          RELAY_COMMAND: ${{ steps.request.outputs.command }}
+          RELAY_HOST: ${{ vars.VULTR_TAILSCALE_HOST }}
+          RELAY_USER: ${{ vars.VULTR_SSH_USER }}
+        run: |
+          set -euo pipefail
+          test -n "$RELAY_HOST"
+          test -n "$RELAY_USER"
+          ssh -T -i "$RUNNER_TEMP/vultr_relay_key" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/vultr_known_hosts" \
+            -o ConnectTimeout=10 \
+            "$RELAY_USER@$RELAY_HOST" "relay:$RELAY_COMMAND"
+
+      - name: Remove temporary SSH material
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/vultr_relay_key" "$RUNNER_TEMP/vultr_known_hosts"
