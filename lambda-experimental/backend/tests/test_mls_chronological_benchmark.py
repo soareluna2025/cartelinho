@@ -190,3 +190,22 @@ def test_benchmark_compares_separate_12m_home_away_base_with_exact_active_formul
     assert report["candidate_league_base"] == "previous_12_calendar_months"
     assert report["active_formula_league_base"] == "full_available_history"
     assert report["active_formula_changed"] is False
+
+def test_active_formula_is_scored_on_the_same_test_matches_as_selected_candidate():
+    rows = _rows()
+    report = evaluate_season(
+        lambda maximum: [row for row in rows if row["season"] <= maximum], 2025
+    )
+
+    active_test = report["active_formula_test"]
+    selected_test = report["test"]
+    paired = report["paired_evaluation"]
+
+    assert active_test["evaluated_matches"] > 0
+    assert active_test["model_poisson_deviance_per_match"] is not None
+    assert active_test["evaluated_matches"] == selected_test["evaluated_matches"]
+    assert paired["test_same_sample"] is True
+    assert paired["selected_test_matches"] == paired["active_test_matches"]
+    assert paired["validation_same_sample"] is True
+    assert len(set(paired["validation_match_counts"].values())) == 1
+
