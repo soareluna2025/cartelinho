@@ -81,21 +81,22 @@ MOCK_SYSTEMD_ANALYZE
 cat > "$MOCKBIN/systemd-run" <<'MOCK_SYSTEMD_RUN'
 #!/usr/bin/env bash
 set -Eeuo pipefail
-run_sync=0
+unit=""
 env_args=()
 command_args=()
 while (($#)); do
   case "$1" in
-    --unit=lambda-sync-initial) run_sync=1; shift ;;
+    --unit=*) unit="${1#--unit=}"; shift ;;
     --setenv=*) env_args+=("${1#--setenv=}"); shift ;;
     --quiet|--wait|--collect|--property=*) shift ;;
     /*) command_args=("$@"); break ;;
     *) shift ;;
   esac
 done
-if [[ "$run_sync" == 1 ]]; then
-  [[ ${#command_args[@]} -gt 0 ]] || { echo "Missing initial sync command" >&2; exit 2; }
-  psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda <<'SQL'
+[[ ${#command_args[@]} -gt 0 ]] || { echo "Missing command for transient unit $unit" >&2; exit 2; }
+case "$unit" in
+  lambda-sync-initial)
+    psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda <<'SQL'
 INSERT INTO usa_mls.match_events
   (fixture_id,event_key,season,elapsed,team_id,player_id,event_type,detail,
    source_name,retrieved_at,payload)
@@ -103,16 +104,46 @@ VALUES
   (10003,'ci-preserve',2026,12,10,999,'Card','Sentinel','ci',now(),
    '{"fixture_id":10003,"event_type":"Card","detail":"Sentinel"}'::jsonb);
 SQL
-  pythonpath=""
-  for ((i=0; i<${#env_args[@]}; i++)); do
-    if [[ "${env_args[$i]}" == PYTHONPATH=* ]]; then
-      pythonpath="${env_args[$i]#PYTHONPATH=}"
-      env_args[$i]="PYTHONPATH=$MOCKBIN:$pythonpath"
-    fi
-  done
-  [[ -n "$pythonpath" ]] || env_args+=("PYTHONPATH=$MOCKBIN")
-  runuser -u lambda-sync -- env "${env_args[@]}" "${command_args[@]}"
-fi
+    pythonpath=""
+    for ((i=0; i<${#env_args[@]}; i++)); do
+      if [[ "${env_args[$i]}" == PYTHONPATH=* ]]; then
+        pythonpath="${env_args[$i]#PYTHONPATH=}"
+        env_args[$i]="PYTHONPATH=$MOCKBIN:$pythonpath"
+      fi
+    done
+    [[ -n "$pythonpath" ]] || env_args+=("PYTHONPATH=$MOCKBIN")
+    runuser -u lambda-sync -- env "${env_args[@]}" "${command_args[@]}"
+    ;;
+  lambda-mls-learning-initial)
+    runuser -u lambda-sync -- env "${env_args[@]}" "${command_args[@]}"
+    ;;
+  lambda-db-backup-initial)
+    # The integration container has no local PostgreSQL socket or pg_dump
+    # daemon. Simulate the backup script's verified-success status row.
+    psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda <<'SQL'
+INSERT INTO common.job_status
+  (job_name,last_started_at,last_success_at,last_finished_at,status,result,error_message,updated_at)
+VALUES
+  ('lambda_backup',clock_timestamp(),clock_timestamp(),clock_timestamp(),'success',
+   '{"file":"lambda-ci-initial.dump","verified":true}'::jsonb,NULL,clock_timestamp())
+ON CONFLICT (job_name) DO UPDATE SET
+  last_started_at=EXCLUDED.last_started_at,
+  last_success_at=EXCLUDED.last_success_at,
+  last_finished_at=EXCLUDED.last_finished_at,
+  status=EXCLUDED.status,
+  result=EXCLUDED.result,
+  error_message=NULL,
+  updated_at=EXCLUDED.updated_at;
+SQL
+    ;;
+  lambda-mls-calibration-initial)
+    # Calibration is independently covered by its dedicated CI tests.
+    ;;
+  *)
+    echo "Unexpected transient unit: $unit" >&2
+    exit 2
+    ;;
+esac
 MOCK_SYSTEMD_RUN
 cat > "$MOCKBIN/sitecustomize.py" <<'MOCK_ASA'
 import json
