@@ -29,6 +29,17 @@ def test_overview_has_total_and_only_west_east(monkeypatch):
     cursor.fetchone.side_effect = [(2025,), (None,)]
     cursor.fetchall.return_value = []
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+    monkeypatch.setattr(screens, "_calendar_data", lambda cursor: {
+        "selected_phase": {
+            "season_key": "2026",
+            "phase_name": "Regular Season",
+            "rules": {"standings_mode": "conference"},
+        },
+        "selection_status": "active",
+    })
+    monkeypatch.setattr(screens, "_available_group_names", lambda cursor, season: [
+        "Western Conference", "Eastern Conference"
+    ])
     response = client.get("/api/v1/mls/overview")
     payload = response.json()
     assert payload["data"]["lambda_total"] == "—"
@@ -89,9 +100,17 @@ def test_east_standings_uses_eastern_conference(monkeypatch):
     assert cursor.execute.call_args_list[1].args[1] == (253, 2025, "Eastern Conference")
 
 
-def test_unknown_conference_is_explicit():
+def test_unknown_standings_group_is_explicit(monkeypatch):
+    from backend.leagues.mls import screens
+    connection = MagicMock()
+    connection.closed = False
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+    monkeypatch.setattr(screens, "_latest_season", lambda cursor: 2025)
+    monkeypatch.setattr(screens, "_resolve_group_name", lambda cursor, group, season: None)
     response = client.get("/api/v1/mls/standings/north")
-    assert response.json()["error"] == "unknown_conference"
+    assert response.json()["error"] == "unknown_standings_group"
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()
 
 
 def test_team_screen_reports_generic_fixture_error_as_unavailable(monkeypatch):
@@ -143,7 +162,11 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "Lambda total MLS" not in html
     assert 'id="usaCard"' in html
     assert 'id="usaPanel"' in html
-    assert 'id="openWest"' in html and 'id="openEast"' in html
+    assert "button.id=section.id==='west'?'openWest'" in html
+    assert "button.id=section.id==='east'?'openEast'" in html
+    assert "const logo=document.createElement('img')" in html
+    assert "logo.src=MLS_LOGO_URL" in html
+    assert "const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png'" in html
     assert "team_logo" in html
     assert "Următoarele 3 meciuri" in html
     assert "Ultimele 5 meciuri" in html

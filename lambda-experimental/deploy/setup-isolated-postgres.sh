@@ -195,8 +195,12 @@ chown -R root:"$WEB_USER" "$STAGE"
 find "$STAGE" -type d -exec chmod 0750 {} +
 find "$STAGE" -type f -exec chmod 0640 {} +
 
-PGPASSFILE="$SECRETS/lambda-sync.pgpass" psql -X -h 127.0.0.1 -p "$PG_PORT" -U "$SYNC_ROLE" -d lambda \
-    -v ON_ERROR_STOP=1 -f "$PROJECT/deploy/sql/001-lambda-schema.sql"
+for migration in "$PROJECT"/deploy/sql/[0-9][0-9][0-9]-*.sql; do
+    [[ -f "$migration" ]] || continue
+    PGPASSFILE="$SECRETS/lambda-sync.pgpass" psql -X -h 127.0.0.1 -p "$PG_PORT" -U "$SYNC_ROLE" -d lambda \
+        -v ON_ERROR_STOP=1 -f "$migration" \
+        || fail "Lambda database migration failed: $(basename "$migration")."
+done
 
 runuser -u "$SYNC_USER" -- env \
     LAMBDA_SOURCE_PGPASSFILE="$SECRETS/source.pgpass" \

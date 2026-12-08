@@ -67,7 +67,7 @@ def test_setup_and_updater_apply_ordered_idempotent_migrations_only_to_lambda_db
     setup = (DEPLOY / "setup-isolated-postgres.sh").read_text()
     updater = (DEPLOY / "update-existing-install.sh").read_text()
     migration_glob = '[0-9][0-9][0-9]-*.sql'
-    assert f'"$STAGE"/lambda-experimental/deploy/sql/{migration_glob}' in setup
+    assert f'"$PROJECT"/deploy/sql/{migration_glob}' in setup
     assert f'"$RELEASE"/deploy/sql/{migration_glob}' in updater
     assert '-p "$LAMBDA_PORT" -d lambda -f "$migration"' in setup
     assert "-p 5433 -d lambda -f \"$migration\"" in updater

@@ -118,6 +118,20 @@ def test_venue_mapping_preserves_coordinates_altitude_and_raw_payload():
 
 
 
-def test_standings_sync_accepts_future_division_group_names():
-    assert "group_name IN ('Western Conference', 'Eastern Conference')" not in STANDINGS_SQL
-    assert "WHERE league_id = %s" in STANDINGS_SQL
+def test_standings_sync_preserves_future_division_group_names():
+    retrieved = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    row = _standing_row({
+        "league_id": 253,
+        "season": 2027,
+        "group_name": "Northeast Division",
+        "team_id": 301,
+        "team_name": "Future Division FC",
+        "rank": 4,
+    }, retrieved)
+    assert row == (
+        253, 2027, "Northeast Division", 301,
+        "Future Division FC", 4, retrieved,
+    )
+    assert "group_name" in STANDINGS_SQL
+    assert "ON CONFLICT (league_id, season, group_name, team_id)" in STANDINGS_SQL
+    assert "WHERE group_name IN" not in STANDINGS_SQL
