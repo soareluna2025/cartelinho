@@ -149,7 +149,7 @@ async function loadTeam(id,name){selectedTeamId=id;teamReturn='conference';$('te
  const upcoming=$('upcoming');upcoming.replaceChildren();if(!d.next_three?.length){empty(upcoming,d.schedule_message??'Programul nu este disponibil încă')}else d.next_three.forEach(m=>upcoming.append(matchCard(m,true)));
  const played=$('played');played.replaceChildren();if(!d.last_five?.length){empty(played,'Meciurile nu sunt disponibile momentan.')}else d.last_five.forEach(m=>played.append(matchCard(m,false)));
 }
-$('enterLambda').addEventListener('click',()=>show('home'));
+$('enterLambda').addEventListener('click',async()=>{show('home');await loadOverview()});
 $('usaToggle').addEventListener('click',async()=>{const open=$('usaToggle').getAttribute('aria-expanded')!=='true';$('usaToggle').setAttribute('aria-expanded',String(open));$('usaArrow').textContent=open?'▴':'▾';$('usaPanel').hidden=!open;if(open)await loadOverview()});
 document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.back)));
 
