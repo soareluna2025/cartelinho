@@ -1276,13 +1276,13 @@ def sync_mls() -> dict[str, Any]:
         rows_written += _sync_source_table(
             source_connection, target_connection,
             f"""
-            SELECT fixture_id, league_id, season, match_date, home_team_id,
-                   home_team_name, away_team_id, away_team_name,
-                   venue_id, venue_name, venue_city, status_short, status_long,
+            SELECT f.fixture_id, f.league_id, f.season, f.match_date, f.home_team_id,
+                   f.home_team_name, f.away_team_id, f.away_team_name,
+                   f.venue_id, f.venue_name, f.venue_city, f.status_short, f.status_long,
                    {schedule_round_expression} AS round
-            FROM public.fixtures
-            WHERE league_id = %s
-            ORDER BY fixture_id
+            FROM public.fixtures AS f
+            WHERE f.league_id = %s
+            ORDER BY f.fixture_id
             """,
             (LEAGUE_ID,), "lambda_schedule", "fixtures", "fixture_id",
             _schedule_row, SCHEDULE_SQL,
