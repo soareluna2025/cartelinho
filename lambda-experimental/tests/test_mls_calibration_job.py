@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import MagicMock
 
 from backend.leagues.mls import calibration_job
 from backend.leagues.mls.engine import ACTIVE_CONFIG
@@ -11,6 +12,7 @@ def test_run_calibration_persists_report_without_promoting_formula(tmp_path, mon
     chronological = {"status": "completed", "results": [{"season": 2024}]}
     features = {"status": "completed", "eligible_features": []}
     monkeypatch.setattr(calibration_job, "_report_dir", lambda: tmp_path)
+    monkeypatch.setattr(calibration_job, "connect_lambda_writer", lambda: MagicMock())
     monkeypatch.setattr(calibration_job, "run_database_benchmarks", lambda: chronological)
     monkeypatch.setattr(calibration_job, "run_database_feature_benchmarks", lambda: features)
 
