@@ -62,9 +62,11 @@ jobs:
           SOURCE_POSTGRES_PASSWORD: source-ci-password
           LAMBDA_POSTGRES_PASSWORD: lambda-ci-password
         run: |
+          CI_PYTHON="$(command -v python)"
           sudo env \
             GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
             SOURCE_POSTGRES_PASSWORD="$SOURCE_POSTGRES_PASSWORD" \
             LAMBDA_POSTGRES_PASSWORD="$LAMBDA_POSTGRES_PASSWORD" \
+            LAMBDA_CI_PYTHON="$CI_PYTHON" \
             PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
             bash "$GITHUB_WORKSPACE/lambda-experimental/tests/ci/update_existing_install_twice.sh"

@@ -11,6 +11,7 @@ WEB_PASSWORD=web-ci-password
 SOURCE_POSTGRES_PASSWORD=${SOURCE_POSTGRES_PASSWORD:?missing source postgres password}
 LAMBDA_POSTGRES_PASSWORD=${LAMBDA_POSTGRES_PASSWORD:?missing lambda postgres password}
 GITHUB_WORKSPACE=${GITHUB_WORKSPACE:?missing workspace}
+LAMBDA_CI_PYTHON=${LAMBDA_CI_PYTHON:?missing CI Python executable}
 
 [[ "$EUID" -eq 0 ]] || { echo "Run this integration test as root." >&2; exit 1; }
 command -v psql >/dev/null
@@ -192,7 +193,7 @@ for cycle in 1 2; do
   git clone --shared --branch "$BRANCH" "$GITHUB_WORKSPACE" "$ROOT"
   git -C "$ROOT" remote set-url origin "$GITHUB_WORKSPACE"
   mkdir -p "$ROOT/releases" "$ROOT/data" "$ROOT/secrets" "$ROOT/update-backups" "$ROOT/.venv/bin"
-  ln -s "$(command -v python)" "$ROOT/.venv/bin/python"
+  ln -s "$LAMBDA_CI_PYTHON" "$ROOT/.venv/bin/python"
   stage=$(mktemp -d "$ROOT/.baseline.XXXXXX")
   git -C "$ROOT" archive 89ed0cd lambda-experimental | tar -x -C "$stage"
   mv "$stage/lambda-experimental" "$ROOT/releases/legacy-89ed0cd"
