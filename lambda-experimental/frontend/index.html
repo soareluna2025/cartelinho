@@ -76,6 +76,14 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 .match-stat-row:last-child{border-bottom:0}
 .match-stat-row span:first-child{color:var(--mu2)}
 .match-stat-row b{font-size:10px;text-align:right;overflow-wrap:anywhere}
+.match-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.match-form-side{min-width:0;background:var(--sur2);border-radius:10px;padding:9px}
+.match-form-side h3{font-size:10px;color:var(--ac);margin:0 0 8px;text-align:center}
+.match-form-row{font-size:10px;line-height:1.45;padding:5px 0;border-bottom:1px solid var(--bor)}
+.match-form-row:last-child{border-bottom:0}
+.match-form-row b{color:var(--ac)}
+.match-h2h-row{font-size:10px;line-height:1.5;padding:6px 0;border-bottom:1px solid var(--bor)}
+.match-h2h-row:last-child{border-bottom:0}
 .empty{padding:16px 14px;color:var(--mu2);font-size:13px;line-height:1.5}
 .source-footer{padding:12px 6px 4px;color:var(--mu);font-size:11px;line-height:1.5;text-align:center}
 .hidden{display:none!important}
@@ -250,6 +258,21 @@ async function openMatch(fixtureId){
    grid.append(box);
   }
   if(grid.childElementCount)root.append(matchSection('Statistici meci',grid));
+ }
+ if(d.form){
+  const grid=document.createElement('div');grid.className='match-form-grid';
+  for(const [key,label] of [['home_team',d.home?.name??'Gazde'],['away_team',d.away?.name??'Oaspeți']]){
+   const rows=d.form[key]??[];if(!rows.length)continue;
+   const box=document.createElement('div');box.className='match-form-side';box.append(text('h3','',label));
+   rows.forEach(item=>{const line=document.createElement('div');line.className='match-form-row';line.append(text('b','',item.result+' '+item.score),text('span','', ' · '+item.opponent+' · '+item.date));box.append(line)});
+   grid.append(box);
+  }
+  if(grid.childElementCount)root.append(matchSection('Formă recentă · ultimele 5',grid));
+  if(d.form.head_to_head?.length){
+   const list=document.createElement('div');
+   d.form.head_to_head.forEach(item=>list.append(text('div','match-h2h-row',item.date+' · '+item.home+' '+item.score+' '+item.away)));
+   root.append(matchSection('Meciuri directe',list));
+  }
  }
  if(d.lambda?.formula_version)root.append(matchSection('Formula Lambda',text('div','match-meta',d.lambda.formula_version)));
 }
