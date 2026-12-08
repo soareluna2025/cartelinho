@@ -476,8 +476,13 @@ def match_stats_source_status() -> dict[str, Any]:
             "matched_fixture_groups": matched,
             "partial_fixture_groups": partial,
             "unmatched_fixture_groups": unmatched,
+            "missing_xg_fixture_groups": unmatched,
             "matched_coverage_pct": round(100 * matched / total, 2) if total else 0.0,
             "coverage_denominator": "fixture groups present in usa_mls.match_stats_xg; not all MLS history matches",
+            "coverage_note": (
+                "unmatched means both expected_goals values are missing; "
+                "the fixture/team ID mapping can still be valid"
+            ),
         }
     except Exception:
         return {
@@ -488,8 +493,13 @@ def match_stats_source_status() -> dict[str, Any]:
             "matched_fixture_groups": 0,
             "partial_fixture_groups": 0,
             "unmatched_fixture_groups": 0,
+            "missing_xg_fixture_groups": 0,
             "matched_coverage_pct": 0.0,
             "coverage_denominator": "fixture groups present in usa_mls.match_stats_xg; not all MLS history matches",
+            "coverage_note": (
+                "unmatched means both expected_goals values are missing; "
+                "the fixture/team ID mapping can still be valid"
+            ),
         }
     finally:
         if connection is not None and not connection.closed:
