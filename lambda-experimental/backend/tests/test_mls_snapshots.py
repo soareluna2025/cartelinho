@@ -53,3 +53,37 @@ def test_legacy_snapshot_import_rejects_non_calculated_or_invalid_lambda():
         "lambda": {"lambda_home": 1, "lambda_away": 1, "lambda_total": 2},
     }
     assert _snapshot_values(payload) is None
+
+
+
+def test_import_legacy_snapshot_writes_original_created_at_only_when_pre_kickoff(tmp_path):
+    import json
+    from unittest.mock import MagicMock
+
+    from backend.leagues.mls.snapshots import import_legacy_snapshots
+
+    scheduled = tmp_path / "mls-usa" / "lambda" / "scheduled"
+    scheduled.mkdir(parents=True)
+    created = "2025-06-01T17:15:00Z"
+    (scheduled / "12345.json").write_text(json.dumps({
+        "fixture_id": "12345",
+        "match_date": "2025-06-01T18:00:00Z",
+        "created_at": created,
+        "status": "calculated",
+        "formula_version": "legacy-v1",
+        "lambda": {"lambda_home": 1.2, "lambda_away": 1.4, "lambda_total": 2.6},
+    }), encoding="utf-8")
+    cursor = MagicMock()
+    cursor.rowcount = 1
+
+    report = import_legacy_snapshots(
+        cursor, tmp_path, datetime(2026, 12, 8, tzinfo=timezone.utc)
+    )
+
+    assert report == {"imported": 1, "already_present": 0, "rejected": 0}
+    sql, params = cursor.execute.call_args.args
+    assert "legacy_import" in sql
+    assert params[0] == 12345
+    assert params[2] == datetime(2025, 6, 1, 17, 15, tzinfo=timezone.utc)
+    assert params[7] == "{}"
+    assert params[8] == datetime(2025, 6, 1, 18, 0, tzinfo=timezone.utc)
