@@ -171,13 +171,16 @@ def database_feature_rows(max_season: int):
                 FEATURE_QUERY,
                 (LEAGUE_ID, max_season, LEAGUE_ID, max_season, LEAGUE_ID, max_season),
             )
+            batch = cursor.fetchmany(2000)
+            if not batch:
+                return
+            # psycopg2 named cursors may expose description only after the
+            # first fetch has caused the server-side cursor to return rows.
             columns = [column[0] for column in cursor.description]
-            while True:
-                batch = cursor.fetchmany(2000)
-                if not batch:
-                    break
+            while batch:
                 for values in batch:
                     yield add_derived_features(dict(zip(columns, values)))
+                batch = cursor.fetchmany(2000)
     finally:
         if not connection.closed:
             connection.rollback()

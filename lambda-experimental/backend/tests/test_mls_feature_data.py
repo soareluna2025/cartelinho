@@ -55,3 +55,79 @@ def test_availability_report_exposes_each_feature_coverage_separately():
     assert report["rest_days_complete"] == 1
     assert report["opponent_strength"].startswith("already_in_active_formula")
     assert report["active_formula_changed"] is False
+
+
+def test_database_feature_rows_fetches_before_reading_named_cursor_description():
+    from unittest.mock import MagicMock, call, patch
+    from backend.platform.benchmarks.mls_feature_data import database_feature_rows
+
+    connection = MagicMock()
+    connection.closed = 0
+    cursor = MagicMock()
+    cursor.description = None
+    cursor.fetchmany.side_effect = [
+        [(1, 2026, "2026-03-01", 10, 20, 1, 0, None, None, 1.2, 0.8,
+          None, None, None, None, None, None, 5, 4)],
+        [],
+    ]
+    cursor_context = MagicMock()
+    cursor_context.__enter__.return_value = cursor
+    connection.cursor.return_value = cursor_context
+    columns = [
+        ("fixture_id",), ("season",), ("match_day",), ("home_team_id",),
+        ("away_team_id",), ("home_goals",), ("away_goals",),
+        ("match_stats_home_xg",), ("match_stats_away_xg",),
+        ("asa_home_xg",), ("asa_away_xg",), ("match_latitude",),
+        ("match_longitude",), ("match_altitude_m",), ("away_home_latitude",),
+        ("away_home_longitude",), ("away_home_altitude_m",),
+        ("home_rest_days",), ("away_rest_days",),
+    ]
+
+    batches = [
+        [(1, 2026, "2026-03-01", 10, 20, 1, 0, None, None, 1.2, 0.8,
+          None, None, None, None, None, None, 5, 4)],
+        [],
+    ]
+
+    def fetchmany(_size):
+        result = batches.pop(0)
+        if result:
+            cursor.description = columns
+        return result
+
+    cursor.fetchmany.side_effect = fetchmany
+    with patch(
+        "backend.platform.benchmarks.mls_feature_data.connect_lambda_writer",
+        return_value=connection,
+    ):
+        rows = list(database_feature_rows(2026))
+
+    assert len(rows) == 1
+    assert rows[0]["fixture_id"] == 1
+    assert rows[0]["asa_xg_total"] == 2.0
+    assert connection.mock_calls[0] == call.set_session(readonly=True)
+    assert connection.rollback.called
+    assert connection.close.called
+
+
+def test_database_feature_rows_handles_empty_named_cursor_without_description():
+    from unittest.mock import MagicMock, patch
+    from backend.platform.benchmarks.mls_feature_data import database_feature_rows
+
+    connection = MagicMock()
+    connection.closed = 0
+    cursor = MagicMock()
+    cursor.description = None
+    cursor.fetchmany.return_value = []
+    cursor_context = MagicMock()
+    cursor_context.__enter__.return_value = cursor
+    connection.cursor.return_value = cursor_context
+
+    with patch(
+        "backend.platform.benchmarks.mls_feature_data.connect_lambda_writer",
+        return_value=connection,
+    ):
+        assert list(database_feature_rows(2026)) == []
+
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()
