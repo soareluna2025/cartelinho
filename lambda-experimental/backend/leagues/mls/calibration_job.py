@@ -64,8 +64,7 @@ def _record_status(report: dict[str, Any]) -> None:
                                            THEN clock_timestamp()
                                            ELSE common.job_status.last_success_at END,
                     last_finished_at = clock_timestamp(),
-                    status = CASE WHEN EXCLUDED.status = 'completed'
-                                  THEN 'success' ELSE 'partial' END,
+                    status = EXCLUDED.status,
                     result = EXCLUDED.result,
                     error_message = NULL,
                     updated_at = clock_timestamp()
