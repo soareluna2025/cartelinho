@@ -72,7 +72,7 @@ def test_repository_has_no_common_committed_secret_formats():
     violations = []
     for path, content in repository_text_files():
         # The CI PostgreSQL service uses a documented disposable test password.
-        test_dsn = "postgresql://" + "lambda_test:lambda_test@"
+        test_dsn = "postgresql://" + "lambda_test:lambda_test_ci_password@"
         content = content.replace(test_dsn, "postgresql://lambda_test@")
         for pattern in SECRET_PATTERNS:
             if pattern.search(content):
