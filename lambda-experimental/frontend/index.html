@@ -329,7 +329,7 @@ async function openMatch(fixtureId){
  root.append(hero);
 
  if(d.lambda){
-  const values=document.createElement('div');values.className='card match-lambda';
+  const values=document.createElement('div');values.className='match-lambda';
   [['Λ gazde',d.lambda.home],['Λ total',d.lambda.total],['Λ oaspeți',d.lambda.away]].forEach(([label,value])=>{
    const cell=document.createElement('div');cell.append(text('span','lbl',label),text('b','',matchNumber(value)));values.append(cell)
   });
