@@ -558,7 +558,8 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
                 FROM match_record AS m
                 LEFT JOIN usa_mls.teams AS home ON home.team_id = m.home_team_id
                 LEFT JOIN usa_mls.teams AS away ON away.team_id = m.away_team_id
-                LEFT JOIN usa_mls.venues AS v ON v.venue_id = m.venue_id
+                LEFT JOIN usa_mls.venues AS v
+                  ON v.venue_id = COALESCE(m.venue_id, home.venue_id)
                 """,
                 (MLS_LEAGUE_ID, numeric_fixture_id, MLS_LEAGUE_ID, numeric_fixture_id),
             )
