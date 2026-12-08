@@ -196,3 +196,68 @@ def test_asa_stability_report_handles_no_test_samples():
     assert result["selection_consistent_across_seasons"] is False
     assert result["fixed_parameter_sensitivity"]["0.25"]["pooled_test"]["evaluated_matches"] == 0
     assert result["fixed_parameter_sensitivity"]["0.75"]["pooled_test"]["model_poisson_deviance_per_match"] is None
+
+
+def _opponent_strength_rows():
+    rows = []
+    fixture_id = 10000
+    for season in (2022, 2023, 2024, 2025):
+        start = date(season, 3, 1)
+        for index in range(120):
+            home = (index % 4) + 1
+            away = ((index + 1 + (index // 4)) % 4) + 1
+            if away == home:
+                away = (away % 4) + 1
+            rows.append({
+                "fixture_id": fixture_id,
+                "season": season,
+                "match_date": (start + timedelta(days=index * 2)).isoformat(),
+                "home_team_id": home,
+                "away_team_id": away,
+                "home_goals": 2 if home == 1 else (1 if index % 3 else 0),
+                "away_goals": 1 if away == 2 else (0 if index % 2 else 1),
+            })
+            fixture_id += 1
+    return rows
+
+
+def test_opponent_strength_fit_returns_shrunk_finite_attack_and_defence_ratings():
+    from backend.platform.benchmarks.mls_feature_candidates import _fit_opponent_strength
+
+    rows = _opponent_strength_rows()[:240]
+    ratings = _fit_opponent_strength(rows, 1.45, 1.20, 0.95, 8.0)
+    assert ratings is not None
+    attack, defence = ratings
+    assert set(attack) == {"1", "2", "3", "4"}
+    assert set(defence) == {"1", "2", "3", "4"}
+    assert all(value > 0 and value < 10 for value in attack.values())
+    assert all(value > 0 and value < 10 for value in defence.values())
+
+
+def test_opponent_strength_experiment_uses_only_previous_season_for_selection():
+    from backend.platform.benchmarks.mls_feature_candidates import evaluate_opponent_strength_season
+
+    rows = _opponent_strength_rows()
+    normal = evaluate_opponent_strength_season(
+        lambda maximum: [row for row in rows if row["season"] <= maximum], 2025
+    )
+    changed_rows = []
+    for row in rows:
+        changed = dict(row)
+        if changed["season"] == 2025:
+            changed["home_goals"] = 7
+            changed["away_goals"] = 6
+        changed_rows.append(changed)
+    changed = evaluate_opponent_strength_season(
+        lambda maximum: [row for row in changed_rows if row["season"] <= maximum], 2025
+    )
+    assert normal["data_leakage"] is False
+    assert normal["training_cutoff"] == "2024-10-26"
+    assert normal["training_cutoff"] < normal["evaluation_start"]
+    assert normal["league_base"] == "12_months_home_and_away_separately"
+    assert normal["active_formula_changed"] is False
+    assert normal["formula_approval_required_before_promotion"] is True
+    assert normal["selected_parameters"] == changed["selected_parameters"]
+    assert normal["validation"] == changed["validation"]
+    assert len(normal["candidates"]) == 9
+    assert all(item["test"]["evaluated_matches"] > 0 for item in normal["candidates"])
