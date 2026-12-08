@@ -3,9 +3,9 @@ set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export LC_ALL=C
 
-matches=$(/usr/bin/journalctl -u lambda-mls-web.service --since "2 hours ago" --no-pager -o cat 2>&1 | /usr/bin/grep -Ei 'UndefinedColumn|column .+ does not exist|psycopg2\.errors|ProgrammingError' | /usr/bin/tail -n 40 || true)
+matches=$(/usr/bin/journalctl -u lambda-mls-web.service --since "24 hours ago" --no-pager -o cat 2>&1 | /usr/bin/grep -Ei 'UndefinedColumn|column .+ does not exist|psycopg|Traceback|Exception|ERROR|asa/reconciliation|HTTP/[0-9.]+" 5[0-9][0-9]' | /usr/bin/tail -n 100 || true)
 if [ -n "$matches" ]; then
   printf '%s\n' "$matches"
 else
-  printf '%s\n' 'NO_MATCHING_DATABASE_COLUMN_ERRORS_IN_LAST_2_HOURS'
+  printf '%s\n' 'NO_RELEVANT_ERRORS_IN_LAST_24_HOURS'
 fi
