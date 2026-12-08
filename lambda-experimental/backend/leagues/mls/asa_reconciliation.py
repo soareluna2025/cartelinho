@@ -309,6 +309,8 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
     return {
         "source": asa_source.SOURCE_NAME,
         "season": season,
+        "status": "available",
+        "database": "lambda_read_only",
         "license": asa_source.SOURCE_LICENSE,
         "attribution": asa_source.SOURCE_ATTRIBUTION,
         "timezone_policy": "All ASA and PostgreSQL kickoff timestamps are normalized to UTC before comparison.",
