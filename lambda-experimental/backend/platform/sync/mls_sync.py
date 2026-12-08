@@ -340,7 +340,7 @@ ON CONFLICT (fixture_id, event_key) DO UPDATE SET
 """
 
 
-def _match_event_row(row: dict[str, Any], retrieved: datetime) -> tuple:
+def _map_match_event_row(row: dict[str, Any], retrieved: datetime) -> tuple:
     """Map one source event and preserve its complete source payload."""
     return (
         row["fixture_id"], row["source_event_key"], row.get("season"),
