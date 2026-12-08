@@ -349,42 +349,67 @@ def overview() -> dict[str, Any]:
     try:
         connection = connect_read_only()
         with connection.cursor() as cursor:
+            # Core league data must remain available even if optional metadata is absent.
             season = _latest_season(cursor)
-            calendar_data = _calendar_data(cursor)
             available_groups = _available_group_names(cursor, season)
-            if season is None:
-                total = None
-            else:
+            try:
+                calendar_data = _calendar_data(cursor)
+            except Exception:
+                calendar_data = {
+                    "selected_phase": None,
+                    "selection_status": "unavailable",
+                }
+
+            total = None
+            if season is not None:
+                try:
+                    cursor.execute(
+                        """
+                        SELECT AVG(home_goals) + AVG(away_goals)
+                        FROM usa_mls.matches
+                        WHERE league_id = %s AND status_short = 'FT'
+                          AND match_date >= NOW() - INTERVAL '12 months'
+                          AND match_date <= NOW()
+                          AND home_goals IS NOT NULL AND away_goals IS NOT NULL
+                        """,
+                        (MLS_LEAGUE_ID,),
+                    )
+                    aggregate = cursor.fetchone()
+                    total = float(aggregate[0]) if aggregate and aggregate[0] is not None else None
+                except Exception:
+                    total = None
+
+            phase = calendar_data.get("selected_phase")
+            sections = _sections_from_phase(phase, available_groups)
+
+            # Job telemetry is supplementary; its failure must never hide league sections.
+            job_state: dict[str, dict[str, Any]] = {}
+            try:
                 cursor.execute(
                     """
-                    SELECT AVG(home_goals) + AVG(away_goals)
-                    FROM usa_mls.matches
-                    WHERE league_id = %s AND status_short = 'FT'
-                      AND match_date >= NOW() - INTERVAL '12 months'
-                      AND match_date <= NOW()
-                      AND home_goals IS NOT NULL AND away_goals IS NOT NULL
-                    """,
-                    (MLS_LEAGUE_ID,),
+                    SELECT job_name, last_success_at, last_finished_at, status, result
+                    FROM common.job_status
+                    WHERE job_name IN ('mls_sync', 'mls_calibration')
+                    """
                 )
-                aggregate = cursor.fetchone()
-                total = float(aggregate[0]) if aggregate and aggregate[0] is not None else None
-            phase = calendar_data["selected_phase"]
-            sections = _sections_from_phase(phase, available_groups)
-            cursor.execute(
-                """
-                SELECT job_name, last_success_at, last_finished_at, status, result
-                FROM common.job_status
-                WHERE job_name IN ('mls_sync', 'mls_calibration')
-                """
-            )
-            job_rows = cursor.fetchall()
-            job_state = {row[0]: {"last_success_at": row[1], "last_finished_at": row[2],
-                                  "status": row[3], "result": row[4] or {}}
-                         for row in job_rows}
+                job_rows = cursor.fetchall()
+                job_state = {
+                    row[0]: {
+                        "last_success_at": row[1],
+                        "last_finished_at": row[2],
+                        "status": row[3],
+                        "result": row[4] or {},
+                    }
+                    for row in job_rows
+                }
+            except Exception:
+                job_state = {}
+
             sync_state = job_state.get("mls_sync", {})
             calibration_state = job_state.get("mls_calibration", {})
             calibration_result = calibration_state.get("result") or {}
             calibration_candidates = calibration_result.get("eligible_candidates") or []
+
         return {
             "data": {
                 "league": LEAGUE,
@@ -401,7 +426,7 @@ def overview() -> dict[str, Any]:
                     "phase_name": phase.get("phase_name") if phase else None,
                     "format_key": (phase.get("rules") or {}).get("format_key") if phase else None,
                     "standings_mode": (phase.get("rules") or {}).get("standings_mode") if phase else None,
-                    "selection_status": calendar_data["selection_status"],
+                    "selection_status": calendar_data.get("selection_status", "unavailable"),
                 },
                 "sections": sections,
             },
@@ -409,9 +434,13 @@ def overview() -> dict[str, Any]:
         }
     except Exception:
         return {
-            "data": {"league": LEAGUE, "season": None, "lambda_total": "—",
-                     "format": {"standings_mode": None, "selection_status": "unavailable"},
-                     "sections": []},
+            "data": {
+                "league": LEAGUE,
+                "season": None,
+                "lambda_total": "—",
+                "format": {"standings_mode": None, "selection_status": "unavailable"},
+                "sections": [],
+            },
             "database": "unavailable",
         }
     finally:
