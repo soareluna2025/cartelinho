@@ -52,6 +52,9 @@ def test_updater_preserves_service_user_port_and_systemd_sandbox():
     assert "CALIBRATION_TIMER=lambda-mls-calibration.timer" in updater
     assert "systemctl enable --now \"$CALIBRATION_TIMER\"" in updater
     assert "calibration-service.absent" in updater
+    assert "--property=CPUQuota=50%" in updater
+    assert "--property=MemoryMax=768M" in updater
+    assert "--setenv=LAMBDA_MLS_CALIBRATION_WEEKLY_ONLY=0" in updater
     assert "restore_calibration_timer_state" in updater
     assert 'systemctl restart "$LEARNING_SERVICE"' in updater
     assert "LAMBDA_WEB_PGPASSFILE=$PASSFILE" in updater
