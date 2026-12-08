@@ -3,9 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 import json
-import os
 import re
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter
@@ -16,7 +14,7 @@ from backend.leagues.mls.engine import (
     calculate_team_lambda,
     run_chronological_engine,
 )
-from backend.leagues.mls.snapshots import persist_pre_match_snapshots, read_pre_match_snapshot
+from backend.leagues.mls.snapshots import read_database_snapshot
 
 router = APIRouter(prefix="/api/v1", tags=["League screens"])
 LEAGUE = {"id": "mls", "name": "Major League Soccer", "country": "USA"}
@@ -505,19 +503,42 @@ def team(team_id: str) -> dict[str, Any]:
                 (MLS_LEAGUE_ID, season, numeric_team_id),
             )
             name_row = cursor.fetchone()
+            team_history = [r for r in history
+                            if str(r["home_team_id"]) == str(numeric_team_id)
+                            or str(r["away_team_id"]) == str(numeric_team_id)]
+            team_history.sort(key=lambda r: (str(r["match_date"]), str(r["fixture_id"])), reverse=True)
+            historical_ids = [int(row["fixture_id"]) for row in team_history[:5]]
+            cursor.execute(
+                """
+                SELECT fixture_id, lambda_home, lambda_away, lambda_total,
+                       formula_version, calculated_at, frozen_at, legacy_import
+                FROM usa_mls.lambda_snapshots
+                WHERE fixture_id = ANY(%s::bigint[])
+                """,
+                (historical_ids,),
+            )
+            snapshot_rows = cursor.fetchall()
+            frozen_by_id = {
+                str(row[0]): {
+                    "lambda_home": float(row[1]), "lambda_away": float(row[2]),
+                    "lambda_total": float(row[3]), "formula_version": row[4],
+                    "calculated_at": row[5], "frozen_at": row[6],
+                    "legacy_import": bool(row[7]),
+                }
+                for row in snapshot_rows
+            }
         team_name = name_row[0] if name_row else "—"
         historical = run_chronological_engine(history, ACTIVE_CONFIG)
         historical_by_id = {str(item["fixture_id"]): item
                             for item in historical.get("lambda_rows", [])}
-        team_history = [r for r in history
-                        if str(r["home_team_id"]) == str(numeric_team_id)
-                        or str(r["away_team_id"]) == str(numeric_team_id)]
-        team_history.sort(key=lambda r: (str(r["match_date"]), str(r["fixture_id"])), reverse=True)
         last_five = []
         for row in team_history[:5]:
             is_home = str(row["home_team_id"]) == str(numeric_team_id)
             opponent_id = str(row["away_team_id"] if is_home else row["home_team_id"])
-            item = historical_by_id.get(str(row["fixture_id"]))
+            item = frozen_by_id.get(str(row["fixture_id"]))
+            retroactive = item is None
+            if item is None:
+                item = historical_by_id.get(str(row["fixture_id"]))
             own_match_lambda, opponent_match_lambda, match_total = _team_oriented_lambdas(item, is_home)
             last_five.append({
                 "fixture_id": str(row["fixture_id"]),
@@ -531,6 +552,7 @@ def team(team_id: str) -> dict[str, Any]:
                 "lambda_team": _format_lambda(own_match_lambda),
                 "lambda_opponent": _format_lambda(opponent_match_lambda),
                 "lambda_total": _format_lambda(match_total),
+                "lambda_source": "retroactiv" if retroactive else "snapshot",
             })
         team_lambda = calculate_team_lambda(history, numeric_team_id)
     except Exception:
@@ -546,18 +568,37 @@ def team(team_id: str) -> dict[str, Any]:
 
     future, fixtures_access = _read_future_fixtures(numeric_team_id)
     snapshot_status = "available"
-    try:
-        persist_pre_match_snapshots(history, future, _snapshot_dir())
-    except Exception:
-        snapshot_status = "unavailable"
+    future_snapshots: dict[str, dict[str, Any]] = {}
+    if future:
+        snapshot_connection = None
+        try:
+            snapshot_connection = connect_read_only()
+            with snapshot_connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT fixture_id, lambda_home, lambda_away, lambda_total,
+                           formula_version, calculated_at, frozen_at, legacy_import
+                    FROM usa_mls.lambda_snapshots
+                    WHERE fixture_id = ANY(%s::bigint[])
+                    """,
+                    ([int(item["fixture_id"]) for item in future],),
+                )
+                for row in cursor.fetchall():
+                    future_snapshots[str(row[0])] = {
+                        "lambda_home": float(row[1]), "lambda_away": float(row[2]),
+                        "lambda_total": float(row[3]), "formula_version": row[4],
+                        "calculated_at": row[5], "frozen_at": row[6],
+                        "legacy_import": bool(row[7]),
+                    }
+        except Exception:
+            snapshot_status = "unavailable"
+        finally:
+            if snapshot_connection is not None and not snapshot_connection.closed:
+                snapshot_connection.rollback()
+                snapshot_connection.close()
     next_three = []
     for fixture in future:
-        snapshot = read_pre_match_snapshot(_snapshot_dir(), fixture["fixture_id"])
-        value = (snapshot or {}).get("lambda") if snapshot else None
-        if value and isinstance(value, dict) and value.get("status"):
-            value = value if snapshot.get("status") == "calculated" else None
-        if value is None:
-            value = None
+        value = future_snapshots.get(str(fixture["fixture_id"]))
         is_home = str(fixture["home_team_id"]) == str(numeric_team_id)
         own, opponent, match_total = _team_oriented_lambdas(value, is_home)
         next_three.append({
@@ -572,6 +613,7 @@ def team(team_id: str) -> dict[str, Any]:
             "lambda_home": _format_lambda(value.get("lambda_home") if value else None),
             "lambda_away": _format_lambda(value.get("lambda_away") if value else None),
             "lambda_total": _format_lambda(match_total),
+            "lambda_source": "snapshot" if value else "indisponibil",
         })
     return {
         "data": {
