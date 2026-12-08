@@ -1,10 +1,9 @@
 [Unit]
-Description=Run isolated MLS calibration experiments weekly
+Description=Weekly MLS calibration after daily synchronization, recalculation and backup
 
 [Timer]
-OnCalendar=Mon *-*-* 05:15:00
+OnCalendar=Mon *-*-* 08:00:00 UTC
 Persistent=true
-RandomizedDelaySec=180
 Unit=lambda-mls-calibration.service
 
 [Install]
