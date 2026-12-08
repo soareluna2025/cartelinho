@@ -230,3 +230,23 @@ def test_existing_updater_grants_only_required_match_event_columns_before_update
     assert updater.index("ON TABLE public.match_events TO cartelinho_reader;") < updater.index('git -C "$ROOT" fetch')
     assert updater.index("ON TABLE public.match_events TO cartelinho_reader;") < updater.index('systemctl enable --now "$SYNC_TIMER"')
 
+
+def test_frontend_only_updater_isolated_from_database_services_and_release_switch():
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
+    start = updater.index('if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then')
+    end = updater.index('\nfi\n[[ -x "$VENV/bin/python" ]]', start)
+    frontend_only = updater[start:end]
+
+    assert updater.index('git -C "$ROOT" fetch', start) < updater.index('for unit in "$WEB_SERVICE"', end)
+    assert 'git -C "$ROOT" show "$COMMIT:lambda-experimental/frontend/index.html"' in frontend_only
+    assert 'grep -Fq \'selectedAway\'' in frontend_only
+    assert 'grid.append(homeSide,center,awaySide)' in frontend_only
+    assert 'xG: American Soccer Analysis, CC BY-SA 4.0' in frontend_only
+    assert 'chown --reference="$LIVE_HTML"' in frontend_only
+    assert 'chmod --reference="$LIVE_HTML"' in frontend_only
+    assert 'mv -f "$TMP_HTML" "$LIVE_HTML"' in frontend_only
+    assert 'curl --silent --show-error --fail --max-time 20 http://127.0.0.1:8502/' in frontend_only
+    for forbidden in ("systemctl", "psql", "pg_isready", "runuser", "systemd-run", "lambda-sync", "lambda-web"):
+        assert forbidden not in frontend_only
+    assert frontend_only.index('git -C "$ROOT" fetch') < frontend_only.index('mv -f "$TMP_HTML" "$LIVE_HTML"')
+    assert frontend_only.index('mv -f "$TMP_HTML" "$LIVE_HTML"') < frontend_only.index('curl --silent')
