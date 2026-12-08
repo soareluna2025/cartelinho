@@ -72,6 +72,9 @@ restore_calibration_units() {
     else
         return 1
     fi
+}
+
+restore_calibration_timer_state() {
     if [[ "$(cat "$BACKUP_DIR/calibration-timer-was-enabled")" == 1 ]]; then
         systemctl enable "$CALIBRATION_TIMER"
     else
@@ -111,6 +114,7 @@ rollback_now() {
     restore_calibration_units || return 1
     restore_current || return 1
     systemctl daemon-reload
+    restore_calibration_timer_state
     if [[ "$(cat "$BACKUP_DIR/web-was-active")" == 1 ]]; then
         systemctl restart "$WEB_SERVICE"
     else
