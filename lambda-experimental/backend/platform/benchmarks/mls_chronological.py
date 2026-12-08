@@ -36,6 +36,7 @@ MIN_VALIDATION_MATCHES = 30
 @dataclass
 class _State:
     config: LambdaConfig
+    baseline_mode: str = "12m"
     history: dict[tuple[str, str], deque] = field(default_factory=dict)
     totals: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
     validation_model_sum: float = 0.0
@@ -83,14 +84,12 @@ class _Baseline:
 
 
 def candidate_configs() -> list[LambdaConfig]:
+    """12-month league-base candidates across every window/prior combination."""
     configs = []
     for window in WINDOW_CANDIDATES:
         for prior in PRIOR_CANDIDATES:
-            if window == ACTIVE_CONFIG.window and prior == ACTIVE_CONFIG.prior_matches:
-                version = ACTIVE_CONFIG.version
-            else:
-                prior_label = str(int(prior)) if float(prior).is_integer() else str(prior)
-                version = f"mls-lambda-w{window}-p{prior_label}-experiment"
+            prior_label = str(int(prior)) if float(prior).is_integer() else str(prior)
+            version = f"mls-lambda-12m-w{window}-p{prior_label}-experiment"
             configs.append(LambdaConfig(version=version, window=window, prior_matches=prior))
     return configs
 
@@ -142,8 +141,11 @@ def _evaluate_batch(state: _State, batch: list[dict[str, Any]],
     if count < 30:
         state.warmup_excluded += len(batch)
         return
-    league_home = state.totals[0] / count
-    league_away = state.totals[1] / count
+    if state.baseline_mode == "12m":
+        league_home, league_away = baseline
+    else:
+        league_home = state.totals[0] / count
+        league_away = state.totals[1] / count
     for row in batch:
         prediction = _calculate_from_state(
             row, state.history, league_home, league_away, state.config
@@ -189,9 +191,7 @@ def _metrics(model_sum: float, baseline_sum: float, count: int) -> dict[str, Any
 def _choose_state(states: list[_State]) -> tuple[_State, str, list[dict[str, Any]]]:
     candidate_reports = []
     eligible: list[tuple[float, _State]] = []
-    active_state = next(
-        state for state in states if state.config.version == ACTIVE_CONFIG.version
-    )
+    active_state = next(state for state in states if state.baseline_mode == "all_history")
     for state in states:
         metrics = _metrics(
             state.validation_model_sum,
@@ -202,6 +202,7 @@ def _choose_state(states: list[_State]) -> tuple[_State, str, list[dict[str, Any
             "formula_version": state.config.version,
             "window": state.config.window,
             "prior_matches": state.config.prior_matches,
+            "league_base": state.baseline_mode,
             **metrics,
         })
         improvement = metrics["improvement_vs_12m_baseline_pct"]
@@ -217,7 +218,10 @@ def evaluate_season(row_factory: Callable[[int], Iterable[dict[str, Any]]],
                     test_season: int) -> dict[str, Any]:
     """Evaluate one season; validation and training data are strictly earlier."""
     validation_season = test_season - 1
-    states = [_State(config) for config in candidate_configs()]
+    states = [_State(config, "12m") for config in candidate_configs()]
+    # Exact production formula retained as a distinct comparator using its
+    # current full-history league base. No active setting is changed here.
+    states.append(_State(ACTIVE_CONFIG, "all_history"))
     baseline = _Baseline()
     selected_state: _State | None = None
     selection_status = "not_selected"
@@ -289,14 +293,28 @@ def evaluate_season(row_factory: Callable[[int], Iterable[dict[str, Any]]],
             "formula_version": selected_state.config.version,
             "window": selected_state.config.window,
             "prior_matches": selected_state.config.prior_matches,
+            "league_base": selected_state.baseline_mode,
         },
         "validation": validation_metrics,
         "test": test_metrics,
+        "active_formula_validation": _metrics(
+            next(state for state in states if state.baseline_mode == "all_history").validation_model_sum,
+            next(state for state in states if state.baseline_mode == "all_history").validation_baseline_sum,
+            next(state for state in states if state.baseline_mode == "all_history").validation_matches,
+        ),
+        "active_formula_test": _metrics(
+            next(state for state in states if state.baseline_mode == "all_history").test_model_sum,
+            next(state for state in states if state.baseline_mode == "all_history").test_baseline_sum,
+            next(state for state in states if state.baseline_mode == "all_history").test_matches,
+        ),
         "candidate_validation": candidate_reports,
         "source_rows_in_validation_season": validation_seen,
         "source_rows_in_test_season": test_seen,
         "warmup_excluded": selected_state.warmup_excluded,
         "baseline_window": "previous_12_calendar_months",
+        "baseline_home_away_separate": True,
+        "candidate_league_base": "previous_12_calendar_months",
+        "active_formula_league_base": "full_available_history",
         "data_leakage": False,
         "active_formula_changed": False,
         "formula_approval_required_before_promotion": True,
