@@ -5,3 +5,4 @@ playwright>=1.50,<2.0
 # Keep CI warning-free until upstream Starlette/httpx2 and OpenTelemetry migrations are complete.
 starlette>=0.46,<1.0
 opentelemetry-api>=1.40,<1.46
+anyio>=4.8,<4.11
