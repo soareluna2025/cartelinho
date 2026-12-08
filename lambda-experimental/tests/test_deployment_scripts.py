@@ -130,6 +130,7 @@ def test_utc_sync_recalculation_backup_and_weekly_calibration_chain():
     sync_service = (DEPLOY / "systemd" / "lambda-sync.service").read_text()
     learning_service = (DEPLOY / "systemd" / "lambda-mls-learning.service").read_text()
     backup_service = (DEPLOY / "systemd" / "lambda-db-backup.service").read_text()
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
 
     assert "OnCalendar=*-*-* 06:30:00 UTC" in sync_timer
     assert "OnCalendar=Mon *-*-* 08:00:00 UTC" in calibration_timer
