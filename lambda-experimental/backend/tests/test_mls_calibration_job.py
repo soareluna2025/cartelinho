@@ -28,6 +28,7 @@ def test_run_calibration_persists_report_without_changing_active_formula(monkeyp
 
 def test_run_calibration_reports_partial_when_experiment_is_incomplete(monkeypatch, tmp_path):
     monkeypatch.setenv("LAMBDA_MLS_CALIBRATION_REPORT_DIR", str(tmp_path))
+    monkeypatch.setattr(calibration_job, "connect_lambda_writer", lambda: MagicMock())
     monkeypatch.setattr(calibration_job, "run_database_benchmarks", lambda: {
         "status": "completed",
     })
