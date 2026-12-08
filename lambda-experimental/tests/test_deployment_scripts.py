@@ -101,7 +101,7 @@ def test_weekly_calibration_units_run_as_sync_role_without_formula_promotion():
     assert "LAMBDA_SYNC_PGPASSFILE=" in service
     assert "StateDirectory=lambda-mls-calibration" in service
     assert "backend.leagues.mls.calibration_job" in service
-    assert "OnCalendar=Mon *-*-* 05:15:00" in timer
+    assert "OnCalendar=Mon *-*-* 08:00:00 UTC" in timer
     assert "run_database_benchmarks()" in job
     assert "run_database_feature_benchmarks()" in job
     assert '"active_formula_changed": False' in job
