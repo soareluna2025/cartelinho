@@ -2,6 +2,7 @@
 Description=Daily backup of the isolated Lambda PostgreSQL database
 Requires=postgresql@14-lambda.service
 After=postgresql@14-lambda.service
+OnSuccess=lambda-mls-calibration.service
 
 [Service]
 Type=oneshot
