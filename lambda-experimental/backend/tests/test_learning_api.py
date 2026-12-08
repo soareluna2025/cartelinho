@@ -23,6 +23,8 @@ def test_upcoming_schedule_reads_latest_season_from_lambda_writer(monkeypatch):
     assert "group_name" not in statements[0]
     assert cursor.execute.call_args_list[0].args[1] == (253,)
     assert cursor.execute.call_args_list[1].args[1] == (253, 2027)
+    assert "status_short" in statements[1]
+    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')" in statements[1]
 
 
 def test_web_recalculation_endpoint_is_disabled():
