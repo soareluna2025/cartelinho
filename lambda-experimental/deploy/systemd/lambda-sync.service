@@ -1,5 +1,6 @@
 [Unit]
 Description=Daily MLS source synchronization into the isolated Lambda database
+OnSuccess=lambda-mls-learning.service
 Requires=postgresql@14-lambda.service
 After=network-online.target postgresql@14-lambda.service
 
