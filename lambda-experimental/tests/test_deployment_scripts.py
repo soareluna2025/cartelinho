@@ -234,7 +234,7 @@ def test_existing_updater_grants_only_required_match_event_columns_before_update
 def test_frontend_only_updater_isolated_from_database_services_and_release_switch():
     updater = (DEPLOY / "update-existing-install.sh").read_text()
     start = updater.index('if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then')
-    end = updater.index('\\nfi\\n\\n[[ -x "$VENV/bin/python" ]]', start)
+        end = updater.index('\nfi\n\n[[ -x "$VENV/bin/python" ]]', start)
     frontend_only = updater[start:end]
 
     assert updater.index('git -C "$ROOT" fetch', start) < updater.index('for unit in "$WEB_SERVICE"', end)
