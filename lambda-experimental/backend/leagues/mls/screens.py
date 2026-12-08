@@ -366,6 +366,7 @@ def overview() -> dict[str, Any]:
                 "last_calibration_at": calibration_state.get("last_finished_at"),
                 "last_calibration_status": calibration_state.get("status", "never_run"),
                 "calibration_has_candidate": bool(calibration_candidates),
+                "calibration_candidates": calibration_candidates,
                 "format": {
                     "season_key": phase.get("season_key") if phase else None,
                     "phase_name": phase.get("phase_name") if phase else None,
