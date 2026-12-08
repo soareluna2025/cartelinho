@@ -218,7 +218,7 @@ def test_match_detail_omits_missing_xg_lambda_and_stadium(monkeypatch):
     cursor.fetchone.side_effect = [
         (9002, "2026-12-07T19:00:00+00:00", "NS",
          101, "Home FC", None, 202, "Away FC", None,
-         None, None, None, None, None, None),
+         None, None, None, None, None, None, None),
         None, None, None,
     ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
