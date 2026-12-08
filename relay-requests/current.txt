@@ -1,1 +1,1 @@
-host-health
+lambda-service-status
