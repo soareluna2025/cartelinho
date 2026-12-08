@@ -49,6 +49,7 @@ def _read_mls_history(cursor: Any) -> list[dict[str, Any]]:
                home_goals, away_goals
         FROM usa_mls.matches
         WHERE league_id = %s AND status_short = 'FT'
+          AND competition_phase = 'regular_season'
           AND match_date IS NOT NULL
           AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
           AND home_goals IS NOT NULL AND away_goals IS NOT NULL
@@ -73,7 +74,8 @@ def _read_upcoming_fixtures(cursor: Any) -> tuple[list[dict[str, Any]], str]:
                home_team_id::text AS home_team_id,
                away_team_id::text AS away_team_id
         FROM usa_mls.schedule
-        WHERE league_id = %s AND match_date > NOW()
+        WHERE league_id = %s AND competition_phase = 'regular_season'
+          AND match_date > NOW()
           AND UPPER(BTRIM(COALESCE(status_short, 'NS'))) NOT IN
               ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')
         ORDER BY match_date ASC, fixture_id ASC

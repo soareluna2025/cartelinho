@@ -15,11 +15,13 @@ WITH team_matches AS (
     SELECT home_team_id AS team_id, match_date::date AS match_day
     FROM usa_mls.matches
     WHERE league_id = %s AND status_short = 'FT'
+      AND competition_phase = 'regular_season'
       AND season <= %s AND match_date IS NOT NULL
     UNION ALL
     SELECT away_team_id AS team_id, match_date::date AS match_day
     FROM usa_mls.matches
     WHERE league_id = %s AND status_short = 'FT'
+      AND competition_phase = 'regular_season'
       AND season <= %s AND match_date IS NOT NULL
 ),
 team_days AS (
@@ -75,6 +77,7 @@ LEFT JOIN team_rest away_rest
        ON away_rest.team_id = m.away_team_id
       AND away_rest.match_day = m.match_date::date
 WHERE m.league_id = %s AND m.status_short = 'FT'
+  AND m.competition_phase = 'regular_season'
   AND m.season <= %s AND m.match_date IS NOT NULL
 ORDER BY m.match_date, m.fixture_id
 """

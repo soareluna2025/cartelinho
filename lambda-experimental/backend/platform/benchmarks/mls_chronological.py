@@ -380,6 +380,7 @@ def _database_rows(max_season: int):
                        away_team_id, away_team_name, home_goals, away_goals
                 FROM usa_mls.matches
                 WHERE league_id = %s AND status_short = 'FT'
+                  AND competition_phase = 'regular_season'
                   AND season <= %s AND match_date IS NOT NULL
                 ORDER BY match_date, fixture_id
                 """,

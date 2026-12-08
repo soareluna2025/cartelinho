@@ -7,7 +7,15 @@ Scope: exclusiv `lambda-experimental/` și workflow-urile Lambda.
 
 ## E1 — Reprogramări și rollback
 
-Stare: în lucru; nu declara etapa gata până când ambele workflow-uri CI sunt verzi pe același commit.
+Stare: GATA. Ambele workflow-uri CI sunt verzi pe commitul `32999c1b3c4707b534f56bec951a05dc3759544e`:
+- Lambda Experimental CI: SUCCESS (`48150834542`).
+- Lambda Existing Install Updater Integration CI: SUCCESS (`48150834584`).
+- Două cicluri de update + rollback au restaurat release-ul `3556fef`; codul lui a citit baza după migrarea 005.
+- AlohaScan și baza sursă nu au fost modificate; instalarea pe server nu a fost executată.
+
+## E2 — Excluderea cupelor și playoff-ului
+
+Stare: în lucru pe branch-ul izolat. Clasificarea va folosi exclusiv câmpul sursă `round`; necunoscutele sunt excluse din model, nu deduse din dată. Ecranele de rezultate rămân neschimbate.
 
 ### Probleme identificate în CI pe f0626810e3f7efda9a773d7c4ed92d481067141a
 - Testul PostgreSQL încerca să păstreze două rânduri în `lambda_snapshots`, deși schema de producție păstrează PK `(fixture_id)`; reprogramarea trebuie să actualizeze rândul curent.

@@ -32,6 +32,9 @@ def _valid_match(row: dict[str, Any]) -> bool:
     try:
         home, away = _team_id(row, "home"), _team_id(row, "away")
         hg, ag = row["home_goals"], row["away_goals"]
+        phase = row.get("competition_phase")
+        if phase is not None and phase != "regular_season":
+            return False
         return bool(home and away and home != away and _day(row)
                     and isinstance(hg, int) and not isinstance(hg, bool) and hg >= 0
                     and isinstance(ag, int) and not isinstance(ag, bool) and ag >= 0)

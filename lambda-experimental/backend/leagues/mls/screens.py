@@ -188,6 +188,7 @@ def _read_history(cursor) -> list[dict[str, Any]]:
         FROM usa_mls.matches
         WHERE league_id = %s
           AND status_short = 'FT'
+          AND competition_phase = 'regular_season'
           AND home_team_id IS NOT NULL
           AND away_team_id IS NOT NULL
           AND home_goals IS NOT NULL
@@ -237,6 +238,7 @@ def _read_historical_goals_12m(cursor) -> dict[str, Any]:
                AVG(away_goals)
         FROM usa_mls.matches
         WHERE league_id = %s AND status_short = 'FT'
+          AND competition_phase = 'regular_season'
           AND match_date >= NOW() - INTERVAL '12 months'
           AND match_date <= NOW()
           AND home_goals IS NOT NULL AND away_goals IS NOT NULL
@@ -276,6 +278,7 @@ def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
               AND s.frozen_at IS NULL
               AND s.formula_version = %s
         WHERE f.league_id = %s
+          AND f.competition_phase = 'regular_season'
           AND f.match_date > NOW()
           AND f.match_date <= NOW() + INTERVAL '30 days'
           AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN

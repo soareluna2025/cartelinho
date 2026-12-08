@@ -12,6 +12,7 @@ CALENDAR_SQL = PROJECT / "deploy" / "sql" / "002-mls-calendar-2027.sql"
 SNAPSHOT_STATUS_SQL = PROJECT / "deploy" / "sql" / "003-mls-snapshot-job-status.sql"
 MATCH_EVENTS_SQL = PROJECT / "deploy" / "sql" / "004-mls-match-events.sql"
 SNAPSHOT_RESCHEDULE_SQL = PROJECT / "deploy" / "sql" / "005-mls-rescheduled-snapshots.sql"
+COMPETITION_ROUNDS_SQL = PROJECT / "deploy" / "sql" / "006-mls-competition-rounds.sql"
 
 
 def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
@@ -56,6 +57,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             cur.execute(MATCH_EVENTS_SQL.read_text(encoding="utf-8"))
             cur.execute(SNAPSHOT_RESCHEDULE_SQL.read_text(encoding="utf-8"))
             cur.execute(SNAPSHOT_RESCHEDULE_SQL.read_text(encoding="utf-8"))
+            cur.execute(COMPETITION_ROUNDS_SQL.read_text(encoding="utf-8"))
+            cur.execute(COMPETITION_ROUNDS_SQL.read_text(encoding="utf-8"))
             cur.execute("RESET ROLE")
             cur.execute("SELECT has_function_privilege('lambda_web', 'usa_mls.guard_lambda_snapshot_immutability()', 'EXECUTE')")
             assert cur.fetchone()[0] is False
@@ -135,6 +138,15 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_column_privilege('lambda_web', 'usa_mls.schedule', 'status_short', 'SELECT')")
             assert cur.fetchone()[0] is True
+            cur.execute("""
+                INSERT INTO usa_mls.matches
+                    (fixture_id, league_id, season, match_date, status_short,
+                     home_team_id, away_team_id, home_goals, away_goals, round, competition_phase)
+                VALUES (900006, 253, 2026, now() - interval '1 day', 'FT',
+                        1, 2, 1, 0, 'Regular Season - 1', 'regular_season')
+            """)
+            cur.execute("SELECT round, competition_phase FROM usa_mls.matches WHERE fixture_id=900006")
+            assert cur.fetchone() == ("Regular Season - 1", "regular_season")
             cur.execute("""
                 INSERT INTO usa_mls.lambda_snapshots
                     (fixture_id, match_start, calculated_at, lambda_home,

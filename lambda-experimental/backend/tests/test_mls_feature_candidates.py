@@ -311,3 +311,9 @@ def test_database_benchmark_persists_opponent_strength_before_closing_writer(mon
     assert "INSERT INTO usa_mls.test_results" in sql
     writer.commit.assert_called_once()
     writer.close.assert_called_once()
+
+
+
+def test_feature_query_uses_regular_season_only():
+    from backend.platform.benchmarks.mls_feature_data import FEATURE_QUERY
+    assert FEATURE_QUERY.count("competition_phase = 'regular_season'") == 3

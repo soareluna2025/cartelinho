@@ -136,3 +136,13 @@ def test_database_snapshot_refreshes_before_kickoff_and_freezes_after():
     assert third["created_or_refreshed"] == 0
     assert third["skipped"] == 1
     assert len([sql for sql, _ in cursor.statements if "INSERT INTO usa_mls.lambda_snapshots" in sql]) == 2
+
+
+
+def test_non_regular_competitions_are_excluded_from_engine_calculations():
+    rows = make_rows()
+    rows[0]["competition_phase"] = "playoff"
+    rows[1]["competition_phase"] = "cup"
+    rows[2]["competition_phase"] = "unknown"
+    result = run_chronological_engine(rows)
+    assert result["matches_loaded"] == len(rows) - 3

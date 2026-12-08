@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
+from backend.leagues.mls.competition import classify_competition_round
 from backend.platform.sync.mls_sync import (
     MATCH_EVENTS_COLUMNS, MATCH_EVENTS_SQL, STANDINGS_SQL, _asa_xg_rows,
     _assert_history_fixture_ids_match, _history_row,
@@ -19,12 +20,14 @@ def test_history_mapping_preserves_fixture_identity_and_nullable_values():
         "home_goals": 2, "away_goals": 1, "home_ht": 1, "away_ht": 0,
         "referee": "Test Referee", "venue_id": 7,
         "venue_name": "Stadium", "venue_city": "Denver",
+        "round": "Regular Season - 1",
     }
     mapped = _history_row(row, retrieved)
     assert mapped[0:5] == (101, 253, 2026, None, "FT")
     assert mapped[5:11] == (1, "Home", 2, "Away", 2, 1)
     assert mapped[11:14] == (1, 0, "Test Referee")
     assert mapped[14:17] == (7, "Stadium", "Denver")
+    assert mapped[17:19] == ("Regular Season - 1", "regular_season")
     assert mapped[-2:] == ("elefant", retrieved)
 
 
@@ -36,6 +39,7 @@ def test_schedule_standings_and_team_mappings_keep_source_ids():
         "away_team_id": 2, "away_team_name": "Away",
         "venue_id": 7, "venue_name": "Stadium", "venue_city": "Denver",
         "status_short": "PST", "status_long": "Match postponed",
+        "round": "MLS Cup - Play Offs - Final",
     }
     standing = {
         "league_id": 253, "season": 2026, "group_name": "Western Conference",
@@ -46,6 +50,7 @@ def test_schedule_standings_and_team_mappings_keep_source_ids():
     mapped_schedule = _schedule_row(fixture, retrieved)
     assert mapped_schedule[8:11] == (7, "Stadium", "Denver")
     assert mapped_schedule[11:13] == ("PST", "Match postponed")
+    assert mapped_schedule[13:15] == ("MLS Cup - Play Offs - Final", "playoff")
     assert _standing_row(standing, retrieved)[0:6] == (
         253, 2026, "Western Conference", 1, "Home", 4
     )
@@ -452,3 +457,13 @@ def test_history_identity_check_rejects_duplicate_source_fixture_ids():
     import pytest
     with pytest.raises(RuntimeError, match="source_duplicates_sample=\\[101\\]"):
         _assert_history_fixture_ids_match(source, target)
+
+
+
+def test_competition_round_classification_uses_round_text_not_dates():
+    assert classify_competition_round("Regular Season - 1") == "regular_season"
+    assert classify_competition_round("MLS Regular Season - 34") == "regular_season"
+    assert classify_competition_round("MLS Cup - Play Offs - 1/8-finals") == "playoff"
+    assert classify_competition_round("US Open Cup - Quarter-finals") == "cup"
+    assert classify_competition_round(None) == "unknown"
+    assert classify_competition_round("Friendly") == "unknown"

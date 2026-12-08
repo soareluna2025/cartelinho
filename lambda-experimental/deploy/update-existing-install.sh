@@ -286,6 +286,26 @@ $grant$;
 GRANT SELECT (fixture_id, elapsed, elapsed_extra, team_id, player_id, player_name,
               assist_id, assist_name, type, detail, comments)
 ON TABLE public.match_events TO cartelinho_reader;
+
+DO $round_grant$
+DECLARE
+    required_tables TEXT[] := ARRAY['fixtures', 'fixtures_history'];
+    required_table TEXT;
+BEGIN
+    FOREACH required_table IN ARRAY required_tables LOOP
+        IF NOT EXISTS (
+            SELECT 1 FROM information_schema.columns AS source_column
+            WHERE source_column.table_schema = 'public'
+              AND source_column.table_name = required_table
+              AND source_column.column_name = 'round'
+        ) THEN
+            RAISE EXCEPTION 'Required public.% column round is missing', required_table;
+        END IF;
+    END LOOP;
+END
+$round_grant$;
+GRANT SELECT (round) ON TABLE public.fixtures TO cartelinho_reader;
+GRANT SELECT (round) ON TABLE public.fixtures_history TO cartelinho_reader;
 SQL
 
 
@@ -297,6 +317,7 @@ git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/db/lamb
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/sync/mls_sync.py" || fail "Update commit has no MLS synchronizer."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/sql/004-mls-match-events.sql" || fail "Update commit has no MLS match-events migration."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/sql/005-mls-rescheduled-snapshots.sql" || fail "Update commit has no additive MLS snapshot-rescheduling migration."
+git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/sql/006-mls-competition-rounds.sql" || fail "Update commit has no MLS competition-round classification migration."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/leagues/mls/calibration_job.py" || fail "Update commit has no MLS calibration job."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-calibration.service" || fail "Update commit has no MLS calibration service."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-calibration.timer" || fail "Update commit has no MLS calibration timer."

@@ -16,6 +16,7 @@ from psycopg2.extras import Json, execute_values
 from backend.core.read_only_db import connect_read_only
 from backend.leagues.mls import asa_source
 from backend.leagues.mls.asa_reconciliation import _match_games
+from backend.leagues.mls.competition import classify_competition_round
 from backend.platform.db.lambda_database import connect_lambda_writer
 
 LEAGUE_ID = 253
@@ -78,10 +79,10 @@ SOURCE_REQUIRED_COLUMNS = {
     "fixtures": {
         "fixture_id", "league_id", "season", "match_date",
         "home_team_id", "home_team_name", "away_team_id", "away_team_name",
-        "venue_id", "venue_name", "venue_city", "status_short", "status_long",
+        "venue_id", "venue_name", "venue_city", "status_short", "status_long", "round",
     },
     "fixtures_history": {
-        "fixture_id", "league_id", "season", "match_date", "status_short",
+        "fixture_id", "league_id", "season", "match_date", "status_short", "round",
         "home_team_id", "home_team_name", "away_team_id", "away_team_name",
         "home_goals", "away_goals", "home_ht", "away_ht", "referee",
     },
@@ -300,7 +301,8 @@ def _history_row(row: dict[str, Any], retrieved: datetime) -> tuple:
         row.get("away_team_id"), row.get("away_team_name"), row.get("home_goals"),
         row.get("away_goals"), row.get("home_ht"), row.get("away_ht"),
         row.get("referee"), row.get("venue_id"), row.get("venue_name"),
-        row.get("venue_city"), "elefant", retrieved,
+        row.get("venue_city"), row.get("round"),
+        classify_competition_round(row.get("round")), "elefant", retrieved,
     )
 
 
@@ -310,7 +312,8 @@ def _schedule_row(row: dict[str, Any], retrieved: datetime) -> tuple:
         row.get("home_team_id"), row.get("home_team_name"), row.get("away_team_id"),
         row.get("away_team_name"), row.get("venue_id"), row.get("venue_name"),
         row.get("venue_city"), row.get("status_short") or "NS",
-        row.get("status_long"), "elefant", retrieved,
+        row.get("status_long"), row.get("round"),
+        classify_competition_round(row.get("round")), "elefant", retrieved,
     )
 
 
@@ -381,7 +384,8 @@ HISTORY_SQL = """
 INSERT INTO usa_mls.matches
     (fixture_id, league_id, season, match_date, status_short, home_team_id,
      home_team_name, away_team_id, away_team_name, home_goals, away_goals,
-     home_ht, away_ht, referee, venue_id, venue_name, venue_city, source_name, retrieved_at)
+     home_ht, away_ht, referee, venue_id, venue_name, venue_city,
+     round, competition_phase, source_name, retrieved_at)
 VALUES %s
 ON CONFLICT (fixture_id) DO UPDATE SET
     league_id = EXCLUDED.league_id, season = EXCLUDED.season,
@@ -392,15 +396,16 @@ ON CONFLICT (fixture_id) DO UPDATE SET
     home_ht = EXCLUDED.home_ht, away_ht = EXCLUDED.away_ht,
     referee = EXCLUDED.referee,
     venue_id = EXCLUDED.venue_id, venue_name = EXCLUDED.venue_name,
-    venue_city = EXCLUDED.venue_city, source_name = EXCLUDED.source_name,
-    retrieved_at = EXCLUDED.retrieved_at
+    venue_city = EXCLUDED.venue_city, round = EXCLUDED.round,
+    competition_phase = EXCLUDED.competition_phase,
+    source_name = EXCLUDED.source_name, retrieved_at = EXCLUDED.retrieved_at
 """
 
 SCHEDULE_SQL = """
 INSERT INTO usa_mls.schedule
     (fixture_id, league_id, season, match_date, home_team_id, home_team_name,
      away_team_id, away_team_name, venue_id, venue_name, venue_city, status_short, status_long,
-     source_name, retrieved_at)
+     round, competition_phase, source_name, retrieved_at)
 VALUES %s
 ON CONFLICT (fixture_id) DO UPDATE SET
     league_id = EXCLUDED.league_id, season = EXCLUDED.season,
@@ -409,6 +414,7 @@ ON CONFLICT (fixture_id) DO UPDATE SET
     away_team_name = EXCLUDED.away_team_name, venue_id = EXCLUDED.venue_id,
     venue_name = EXCLUDED.venue_name, venue_city = EXCLUDED.venue_city,
     status_short = EXCLUDED.status_short, status_long = EXCLUDED.status_long,
+    round = EXCLUDED.round, competition_phase = EXCLUDED.competition_phase,
     source_name = EXCLUDED.source_name, retrieved_at = EXCLUDED.retrieved_at
 """
 
@@ -1029,6 +1035,97 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
 
 
 
+def _season_coverage_report(target_connection: Any) -> dict[str, Any]:
+    """Report regular-season coverage; unavailable sources stay explicitly unavailable."""
+    with target_connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT m.season,
+                   COUNT(DISTINCT m.fixture_id)::int AS all_mls_matches,
+                   COUNT(DISTINCT m.fixture_id) FILTER
+                       (WHERE m.competition_phase = 'regular_season')::int AS regular_season_matches,
+                   COUNT(DISTINCT m.fixture_id) FILTER
+                       (WHERE m.competition_phase = 'playoff')::int AS playoff_matches,
+                   COUNT(DISTINCT m.fixture_id) FILTER
+                       (WHERE m.competition_phase = 'cup')::int AS cup_matches,
+                   COUNT(DISTINCT m.fixture_id) FILTER
+                       (WHERE m.competition_phase = 'unknown')::int AS unknown_round_matches,
+                   COUNT(DISTINCT m.fixture_id) FILTER
+                       (WHERE m.competition_phase = 'regular_season'
+                         AND aloha.reconciliation_status = 'matched'
+                         AND aloha.home_xg IS NOT NULL AND aloha.away_xg IS NOT NULL)::int
+                       AS aloha_xg_matches,
+                   COUNT(DISTINCT m.fixture_id) FILTER
+                       (WHERE m.competition_phase = 'regular_season'
+                         AND asa.fixture_id IS NOT NULL)::int AS asa_xg_matches
+            FROM usa_mls.matches AS m
+            LEFT JOIN usa_mls.match_stats_xg AS aloha
+                   ON aloha.fixture_id = m.fixture_id
+            LEFT JOIN LATERAL (
+                SELECT matched.fixture_id
+                FROM usa_mls.match_xg AS matched
+                WHERE matched.fixture_id = m.fixture_id
+                  AND matched.reconciliation_status = 'matched'
+                  AND matched.home_xg IS NOT NULL
+                  AND matched.away_xg IS NOT NULL
+                ORDER BY matched.retrieved_at DESC, matched.asa_game_id
+                LIMIT 1
+            ) AS asa ON TRUE
+            WHERE m.league_id = %s
+            GROUP BY m.season
+            ORDER BY m.season
+            """,
+            (LEAGUE_ID,),
+        )
+        rows = cursor.fetchall()
+    seasons = []
+    unknown_total = 0
+    regular_total = 0
+    for row in rows:
+        season, all_matches, regular, playoff, cup, unknown, aloha, asa = row
+        regular = int(regular or 0)
+        unknown = int(unknown or 0)
+        unknown_total += unknown
+        regular_total += regular
+        seasons.append({
+            "season": int(season) if season is not None else None,
+            "all_mls_matches": int(all_matches or 0),
+            "matches": regular,
+            "competition_classification": {
+                "regular_season": regular,
+                "playoff": int(playoff or 0),
+                "cup": int(cup or 0),
+                "unknown": unknown,
+            },
+            "xg_aloha": {
+                "matches": int(aloha or 0),
+                "coverage_pct": round(100.0 * int(aloha or 0) / regular, 2) if regular else None,
+            },
+            "xg_asa": {
+                "matches": int(asa or 0),
+                "coverage_pct": round(100.0 * int(asa or 0) / regular, 2) if regular else None,
+            },
+            "absences": {
+                "status": "not_collected", "matches": None, "coverage_pct": None,
+            },
+            "odds": {
+                "status": "not_collected", "matches": None, "coverage_pct": None,
+            },
+        })
+    return {
+        "status": "available" if regular_total and not unknown_total else (
+            "partial" if regular_total or unknown_total else "unavailable"
+        ),
+        "source_field": "Elefant round",
+        "classification_method": "explicit_round_allowlist_and_competition_tokens_no_date_heuristics",
+        "regular_season_matches": regular_total,
+        "unknown_round_matches": unknown_total,
+        "by_season": seasons,
+        "absences_status": "not_collected",
+        "odds_status": "not_collected",
+    }
+
+
 def _record_sync_status(target_connection: Any, status: str,
                         result: dict[str, Any], error: str | None = None) -> None:
     with target_connection.cursor() as cursor:
@@ -1084,7 +1181,7 @@ def sync_mls() -> dict[str, Any]:
             SELECT h.fixture_id, h.league_id, h.season, h.match_date, h.status_short,
                    h.home_team_id, h.home_team_name, h.away_team_id, h.away_team_name,
                    h.home_goals, h.away_goals, h.home_ht, h.away_ht, h.referee,
-                   f.venue_id, f.venue_name, f.venue_city
+                   f.venue_id, f.venue_name, f.venue_city, h.round
             FROM public.fixtures_history h
             LEFT JOIN public.fixtures f
               ON f.fixture_id = h.fixture_id AND f.league_id = h.league_id
@@ -1099,7 +1196,7 @@ def sync_mls() -> dict[str, Any]:
             """
             SELECT fixture_id, league_id, season, match_date, home_team_id,
                    home_team_name, away_team_id, away_team_name,
-                   venue_id, venue_name, venue_city, status_short, status_long
+                   venue_id, venue_name, venue_city, status_short, status_long, round
             FROM public.fixtures
             WHERE league_id = %s
             ORDER BY fixture_id
@@ -1140,13 +1237,17 @@ def sync_mls() -> dict[str, Any]:
         target_match_count = history_integrity["lambda_match_count"]
 
         asa_report = _sync_asa(target_connection)
+        competition_coverage = _season_coverage_report(target_connection)
         rows_written += (
             asa_report.get("teams_raw_rows", 0)
             + asa_report.get("games_raw_rows", 0)
             + asa_report.get("game_xg_rows", 0)
         )
         source_reports = (match_stats_report, venues_report, match_events_report, asa_report)
-        status = "completed" if all(item["status"] == "available" for item in source_reports) else "partial"
+        status = "completed" if (
+            all(item["status"] == "available" for item in source_reports)
+            and competition_coverage["status"] == "available"
+        ) else "partial"
         with target_connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -1168,6 +1269,7 @@ def sync_mls() -> dict[str, Any]:
                         "venues": venues_report,
                         "match_events": match_events_report,
                         "asa": asa_report,
+                        "competition_coverage": competition_coverage,
                     }),
                     sync_id,
                 ),
@@ -1184,6 +1286,7 @@ def sync_mls() -> dict[str, Any]:
             "venues": venues_report,
             "match_events": match_events_report,
             "asa": asa_report,
+            "competition_coverage": competition_coverage,
             "source_database_access": "SELECT_ONLY",
             "target_database_access": "lambda_sync",
         }

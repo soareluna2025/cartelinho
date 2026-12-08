@@ -209,3 +209,14 @@ def test_active_formula_is_scored_on_the_same_test_matches_as_selected_candidate
     assert paired["validation_same_sample"] is True
     assert len(set(paired["validation_match_counts"].values())) == 1
 
+
+
+
+def test_database_benchmark_query_filters_regular_season_only():
+    connection = MagicMock()
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchmany.side_effect = [[], []]
+    with patch("backend.platform.benchmarks.mls_chronological.connect_lambda_writer", return_value=connection):
+        list(_database_rows(2026))
+    query = cursor.execute.call_args.args[0]
+    assert "competition_phase = 'regular_season'" in query

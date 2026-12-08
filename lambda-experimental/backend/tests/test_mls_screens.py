@@ -198,3 +198,25 @@ def test_future_fixtures_exclude_terminal_and_cancelled_statuses(monkeypatch):
     assert "UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN" in connection.cursor_instance.query
     assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in connection.cursor_instance.query
     assert connection.cursor_instance.params == (screens.MLS_LEAGUE_ID, 123, 123)
+
+
+
+def test_calculation_history_queries_exclude_cups_and_playoffs():
+    from backend.leagues.mls.screens import _read_history, _read_historical_goals_12m, _read_forecast_lambda_30d
+
+    class Cursor:
+        description = [("fixture_id",)]
+        def __init__(self):
+            self.queries = []
+        def execute(self, query, params=None):
+            self.queries.append(query)
+        def fetchall(self):
+            return []
+        def fetchone(self):
+            return (0, None, None, None, None, None, None)
+
+    cursor = Cursor()
+    _read_history(cursor)
+    _read_historical_goals_12m(cursor)
+    _read_forecast_lambda_30d(cursor)
+    assert all("competition_phase = 'regular_season'" in query for query in cursor.queries)

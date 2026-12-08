@@ -227,14 +227,14 @@ CREATE TABLE IF NOT EXISTS public.fixtures (
   fixture_id BIGINT PRIMARY KEY, league_id INTEGER, season INTEGER,
   match_date TIMESTAMPTZ, home_team_id BIGINT, home_team_name TEXT,
   away_team_id BIGINT, away_team_name TEXT, venue_id BIGINT REFERENCES public.venues(venue_id),
-  venue_name TEXT, venue_city TEXT, status_short TEXT, status_long TEXT
+  venue_name TEXT, venue_city TEXT, status_short TEXT, status_long TEXT, round TEXT
 );
 CREATE TABLE IF NOT EXISTS public.fixtures_history (
   fixture_id BIGINT PRIMARY KEY, league_id INTEGER, season INTEGER,
   match_date TIMESTAMPTZ, status_short TEXT, home_team_id BIGINT,
   home_team_name TEXT, away_team_id BIGINT, away_team_name TEXT,
   home_goals INTEGER, away_goals INTEGER, home_ht INTEGER, away_ht INTEGER,
-  referee TEXT, venue_id BIGINT, venue_name TEXT, venue_city TEXT
+  referee TEXT, venue_id BIGINT, venue_name TEXT, venue_city TEXT, round TEXT
 );
 CREATE TABLE IF NOT EXISTS public.standings (
   league_id INTEGER, season INTEGER, group_name TEXT, team_id BIGINT,
@@ -258,11 +258,11 @@ TRUNCATE public.fixtures, public.fixtures_history, public.standings,
          public.teams, public.match_stats, public.venues, public.match_events;
 INSERT INTO public.venues VALUES (7,'Stadium','City','USA',1.0,2.0,3.0);
 INSERT INTO public.fixtures VALUES
-  (10001,253,2026,now()-interval '1 day',10,'Home',20,'Away',7,'Stadium','City','FT','Match Finished'),
-  (10002,253,2027,now()+interval '2 days',10,'Home',20,'Away',7,'Stadium','City','NS','Not Started');
+  (10001,253,2026,now()-interval '1 day',10,'Home',20,'Away',7,'Stadium','City','FT','Match Finished','Regular Season - 1'),
+  (10002,253,2027,now()+interval '2 days',10,'Home',20,'Away',7,'Stadium','City','NS','Not Started','Regular Season - 1');
 INSERT INTO public.fixtures_history VALUES
-  (10001,253,2026,now()-interval '1 day','FT',10,'Home',20,'Away',1,0,1,0,'Test Referee',7,'Stadium','City'),
-  (10003,253,2026,now()-interval '2 days','FT',10,'Home',20,'Away',0,0,0,0,'Test Referee',7,'Stadium','City');
+  (10001,253,2026,now()-interval '1 day','FT',10,'Home',20,'Away',1,0,1,0,'Test Referee',7,'Stadium','City','Regular Season - 1'),
+  (10003,253,2026,now()-interval '2 days','FT',10,'Home',20,'Away',0,0,0,0,'Test Referee',7,'Stadium','City','Regular Season - 2');
 INSERT INTO public.standings VALUES (253,2026,'Western Conference',10,'Home',1);
 INSERT INTO public.teams VALUES
   (10,'Home','https://example.test/home.png',7),
@@ -406,6 +406,21 @@ SQL
     "SELECT count(*) || ':' || min(detail) FROM usa_mls.match_events WHERE fixture_id=10003" | grep -qx '1:Sentinel'
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
     "SELECT count(*) FROM common.raw_source_records WHERE entity_type='match_events' AND payload->>'fixture_id'='10001'" | grep -qx 1
+  psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda <<'SQL'
+DO $competition$
+BEGIN
+  IF (SELECT count(*) FROM usa_mls.matches WHERE competition_phase='regular_season') <> 2 THEN
+    RAISE EXCEPTION 'MLS regular-season match classification did not sync';
+  END IF;
+  IF (SELECT count(*) FROM usa_mls.schedule WHERE competition_phase='regular_season') <> 2 THEN
+    RAISE EXCEPTION 'MLS regular-season schedule classification did not sync';
+  END IF;
+  IF EXISTS (SELECT 1 FROM usa_mls.matches WHERE round IS NULL OR competition_phase='unknown') THEN
+    RAISE EXCEPTION 'MLS historical rows have unknown competition rounds';
+  END IF;
+END
+$competition$;
+SQL
 
   # Correct the source event and run the complete sync_mls() again. The event
   # set for 10001 must be replaced, not appended; 10003 must remain untouched.
