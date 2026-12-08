@@ -83,7 +83,39 @@ def _record_status(report: dict[str, Any]) -> None:
 
 def run_calibration() -> dict[str, Any]:
     """Run season-separated base and feature experiments without promotion."""
-    generated_at = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc)
+    generated_at = now.isoformat()
+    if os.environ.get("LAMBDA_MLS_CALIBRATION_WEEKLY_ONLY") == "1":
+        if now.weekday() != 0:
+            return {
+                "engine_id": "mls-usa-automatic-calibration",
+                "generated_at": generated_at, "status": "skipped",
+                "test_seasons": [2024, 2025, 2026], "eligible_features": [],
+                "active_formula_version": ACTIVE_CONFIG.version,
+                "active_formula_changed": False, "automatic_promotion": False,
+                "formula_approval_required_before_promotion": True,
+                "skip_reason": "weekly_calibration_runs_on_monday_only",
+            }
+        connection = connect_lambda_writer()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT last_success_at FROM common.job_status WHERE job_name = 'mls_calibration'"
+                )
+                previous = cursor.fetchone()
+            connection.rollback()
+        finally:
+            connection.close()
+        if previous and previous[0] and previous[0].astimezone(timezone.utc).date() == now.date():
+            return {
+                "engine_id": "mls-usa-automatic-calibration",
+                "generated_at": generated_at, "status": "skipped",
+                "test_seasons": [2024, 2025, 2026], "eligible_features": [],
+                "active_formula_version": ACTIVE_CONFIG.version,
+                "active_formula_changed": False, "automatic_promotion": False,
+                "formula_approval_required_before_promotion": True,
+                "skip_reason": "calibration_already_succeeded_today",
+            }
     chronological = run_database_benchmarks()
     features = run_database_feature_benchmarks()
     completed = chronological.get("status") == "completed" and features.get("status") == "completed"
@@ -119,7 +151,7 @@ def main() -> int:
         "report_path": str(_report_dir() / "latest.json"),
     }
     print(json.dumps(summary, ensure_ascii=False))
-    return 0 if report["status"] == "completed" else 2
+    return 0 if report["status"] in {"completed", "skipped"} else 2
 
 
 if __name__ == "__main__":
