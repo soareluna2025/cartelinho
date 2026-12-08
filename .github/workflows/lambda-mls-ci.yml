@@ -60,7 +60,20 @@ jobs:
         working-directory: lambda-experimental
         env:
           PYTHONPATH: .:src
-        run: python -m pytest -q backend/tests tests
+        run: |
+          set +e
+          python -m pytest -q backend/tests tests 2>&1 | tee "$RUNNER_TEMP/lambda-pytest.log"
+          test_rc=${PIPESTATUS[0]}
+          if [ "$test_rc" -ne 0 ]; then
+            {
+              echo "## Pytest failure (exit $test_rc)"
+              echo 'Last 60 lines:'
+              echo '~~~text'
+              tail -n 60 "$RUNNER_TEMP/lambda-pytest.log"
+              echo '~~~'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$test_rc"
       - name: Upload iPhone-width screenshots
         if: always()
         uses: actions/upload-artifact@v6
