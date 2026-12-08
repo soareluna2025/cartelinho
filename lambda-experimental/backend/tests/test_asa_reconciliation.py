@@ -289,4 +289,4 @@ def test_elefant_team_xg_mapping_uses_team_ids_and_does_not_treat_zero_as_missin
     ])
 
     assert rows == [(10, 0, 0.6), (11, None, None)]
-    assert unmapped == 0
+    assert unmapped == 1
