@@ -185,7 +185,6 @@ def test_no_schedule_uses_exact_unavailable_message():
         ))
         page.set_content(html, wait_until="domcontentloaded")
         page.locator("#enterLambda").click()
-        page.locator("#usaToggle").click()
         page.locator("#openWest").click()
         page.locator("#teams button.team").click()
         expect(page.get_by_text("Programul nu este disponibil încă")).to_be_visible()
@@ -226,7 +225,6 @@ def test_2027_28_divisions_are_rendered_from_calendar_configuration():
         ))
         page.set_content(html, wait_until="domcontentloaded")
         page.locator("#enterLambda").click()
-        page.locator("#usaToggle").click()
         expect(page.locator("#openOverall")).to_be_visible()
         for section_id in ("Northeast", "Southeast", "Northwest", "Southwest", "Central"):
             logo = page.locator(f"#open{section_id} img")
