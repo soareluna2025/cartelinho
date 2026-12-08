@@ -213,6 +213,18 @@ def _read_logo_map(cursor, season: int) -> dict[str, str | None]:
     )
     return {str(row[0]): row[1] for row in cursor.fetchall()}
 
+def _read_all_logo_map(cursor) -> dict[str, str | None]:
+    """Read crests for every synced MLS team, including historical clubs."""
+    cursor.execute(
+        """
+        SELECT team_id::text AS team_id, logo
+        FROM usa_mls.teams
+        WHERE NULLIF(BTRIM(logo), '') IS NOT NULL
+        ORDER BY team_id
+        """
+    )
+    return {str(row[0]): row[1] for row in cursor.fetchall()}
+
 
 def _snapshot_dir() -> Path:
     default_root = Path(__file__).resolve().parents[3] / "data"
@@ -802,16 +814,14 @@ def team(team_id: str) -> dict[str, Any]:
         with connection.cursor() as cursor:
             season = _latest_season(cursor)
             history = _read_history(cursor)
-            logos = _read_logo_map(cursor, season) if season is not None else {}
+            logos = _read_all_logo_map(cursor)
             cursor.execute(
                 """
                 SELECT team_name
-                FROM usa_mls.standings
-                WHERE league_id = %s AND season = %s AND team_id = %s
-                ORDER BY rank ASC
-                LIMIT 1
+                FROM usa_mls.teams
+                WHERE team_id = %s
                 """,
-                (MLS_LEAGUE_ID, season, numeric_team_id),
+                (numeric_team_id,),
             )
             name_row = cursor.fetchone()
             team_history = [r for r in history
