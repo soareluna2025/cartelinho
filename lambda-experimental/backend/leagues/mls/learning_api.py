@@ -60,14 +60,11 @@ def _read_mls_history(cursor: Any) -> list[dict[str, Any]]:
 
 
 def _read_upcoming_fixtures(cursor: Any) -> tuple[list[dict[str, Any]], str]:
-    cursor.execute(
-        "SELECT MAX(season) FROM usa_mls.standings WHERE league_id = %s",
-        (_configured_league_id(),),
-    )
-    season_row = cursor.fetchone()
-    season = season_row[0] if season_row else None
-    if season is None:
-        return [], "no_current_season"
+    """Read every future MLS fixture, including next-season fixtures.
+
+    Standings only describe the latest published table and must not gate the
+    schedule horizon: the next season can be published before its standings.
+    """
     cursor.execute(
         """
         SELECT fixture_id::text AS fixture_id,
@@ -76,12 +73,12 @@ def _read_upcoming_fixtures(cursor: Any) -> tuple[list[dict[str, Any]], str]:
                home_team_id::text AS home_team_id,
                away_team_id::text AS away_team_id
         FROM usa_mls.schedule
-        WHERE league_id = %s AND season = %s AND match_date > NOW()
+        WHERE league_id = %s AND match_date > NOW()
           AND UPPER(BTRIM(COALESCE(status_short, 'NS'))) NOT IN
               ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')
         ORDER BY match_date ASC, fixture_id ASC
         """,
-        (_configured_league_id(), season),
+        (_configured_league_id(),),
     )
     return _rows(cursor), "available"
 
