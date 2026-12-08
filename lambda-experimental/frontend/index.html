@@ -101,10 +101,10 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
   <header class="hdr"><button class="back" data-back="splash" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
   <main>
     <section class="card" id="usaCard" aria-label="SUA">
-      <button class="usa-card-toggle" id="usaToggle" type="button" aria-expanded="false" aria-controls="usaPanel">
-        <span style="font-size:27px" aria-hidden="true">🇺🇸</span><span class="grow title">SUA</span><span class="chev" id="usaArrow" aria-hidden="true">▾</span>
+      <button class="usa-card-toggle" id="usaToggle" type="button" aria-expanded="true" aria-controls="usaPanel">
+        <span style="font-size:27px" aria-hidden="true">🇺🇸</span><span class="grow title">SUA</span><span class="chev" id="usaArrow" aria-hidden="true">▴</span>
       </button>
-      <div class="usa-card-content" id="usaPanel" hidden>
+      <div class="usa-card-content" id="usaPanel">
         <div class="row" style="border-top:1px solid var(--bor)">
           <img class="mls-logo" src="https://media.api-sports.io/football/leagues/253.png" alt="Sigla Major League Soccer">
           <span class="grow"><span class="title">Major League Soccer</span></span>
@@ -150,6 +150,7 @@ function empty(target,message){target.replaceChildren(text('div','empty',message
 const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png';
 function renderSections(sections){
  const container=$('standingsSections');container.replaceChildren();
+ if(!(sections??[]).length){empty(container,'Clasamentele MLS nu sunt disponibile momentan. Reîncearcă după sincronizarea datelor.');return}
  (sections??[]).forEach((section,index)=>{
   const button=document.createElement('button');button.className='row';button.type='button';
   button.id=section.id==='west'?'openWest':section.id==='east'?'openEast':'open'+section.id.split(/[-_]/).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join('');
@@ -175,7 +176,14 @@ function formatLocalDate(value){
 async function loadOverview(){
  const r=await api('/mls/overview');
  const data=r?.data??{};
- $('leagueLambda').textContent=data.lambda_total??'—';renderSections(data.sections??[]);
+ if(!r||r.database!=='connected_read_only'){
+  $('standingsSections').replaceChildren(text('div','empty','Nu pot citi baza de date MLS. Verifică serviciul și sincronizarea Lambda.'));
+  $('syncWarning').textContent='Datele campionatului nu au putut fi încărcate.';
+  $('syncWarning').classList.add('visible');
+ }else{
+  renderSections(data.sections??[]);
+ }
+ $('leagueLambda').textContent=data.lambda_total??'—';
  $('lastUpdated').textContent='Actualizat la '+formatLocalDate(data.last_sync_success_at);
  const syncTime=data.last_sync_success_at?new Date(data.last_sync_success_at).getTime():0;
  const stale=!syncTime||Date.now()-syncTime>36*60*60*1000;
