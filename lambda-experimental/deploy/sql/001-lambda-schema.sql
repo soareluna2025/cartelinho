@@ -53,6 +53,9 @@ CREATE TABLE IF NOT EXISTS usa_mls.matches (
     away_team_name TEXT,
     home_goals INTEGER CHECK (home_goals IS NULL OR home_goals >= 0),
     away_goals INTEGER CHECK (away_goals IS NULL OR away_goals >= 0),
+    home_ht INTEGER CHECK (home_ht IS NULL OR home_ht >= 0),
+    away_ht INTEGER CHECK (away_ht IS NULL OR away_ht >= 0),
+    referee TEXT,
     venue_id BIGINT,
     venue_name TEXT,
     venue_city TEXT,
@@ -61,6 +64,9 @@ CREATE TABLE IF NOT EXISTS usa_mls.matches (
 );
 
 ALTER TABLE usa_mls.teams ADD COLUMN IF NOT EXISTS venue_id BIGINT;
+ALTER TABLE usa_mls.matches ADD COLUMN IF NOT EXISTS home_ht INTEGER;
+ALTER TABLE usa_mls.matches ADD COLUMN IF NOT EXISTS away_ht INTEGER;
+ALTER TABLE usa_mls.matches ADD COLUMN IF NOT EXISTS referee TEXT;
 ALTER TABLE usa_mls.matches ADD COLUMN IF NOT EXISTS venue_id BIGINT;
 ALTER TABLE usa_mls.matches ADD COLUMN IF NOT EXISTS venue_name TEXT;
 ALTER TABLE usa_mls.matches ADD COLUMN IF NOT EXISTS venue_city TEXT;
