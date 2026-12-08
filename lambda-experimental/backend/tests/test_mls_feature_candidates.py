@@ -130,3 +130,69 @@ def test_recency_stability_report_handles_missing_test_samples():
         ]}}}])
     assert result["selection_consistent_across_seasons"] is False
     assert result["fixed_parameter_sensitivity"]["0.95"]["pooled_test"]["evaluated_matches"] == 0
+
+
+def test_asa_stability_report_aggregates_fixed_weights_and_ignores_missing_seasons():
+    from backend.platform.benchmarks.mls_feature_candidates import _asa_stability_report
+
+    reports = [
+        {"season": 2024, "validation_season": 2023, "features": {"asa_xg_blend": {
+            "selected_parameter": None, "eligible_in_test": False, "candidates": [
+                {"parameter": 0.25, "test": {"evaluated_matches": 0}},
+                {"parameter": 0.50, "test": {"evaluated_matches": 0}},
+                {"parameter": 0.75, "test": {"evaluated_matches": 0}},
+            ]}}},
+        {"season": 2025, "validation_season": 2024, "features": {"asa_xg_blend": {
+            "selected_parameter": 0.25, "eligible_in_test": True, "candidates": [
+                {"parameter": 0.25, "test": {"evaluated_matches": 527,
+                    "model_poisson_deviance_per_match": 2.40,
+                    "baseline_12m_poisson_deviance_per_match": 2.45,
+                    "active_formula_deviance_per_match": 2.43}},
+                {"parameter": 0.50, "test": {"evaluated_matches": 527,
+                    "model_poisson_deviance_per_match": 2.39,
+                    "baseline_12m_poisson_deviance_per_match": 2.45,
+                    "active_formula_deviance_per_match": 2.43}},
+                {"parameter": 0.75, "test": {"evaluated_matches": 527,
+                    "model_poisson_deviance_per_match": 2.41,
+                    "baseline_12m_poisson_deviance_per_match": 2.45,
+                    "active_formula_deviance_per_match": 2.43}},
+            ]}}},
+        {"season": 2026, "validation_season": 2025, "features": {"asa_xg_blend": {
+            "selected_parameter": 0.75, "eligible_in_test": True, "candidates": [
+                {"parameter": 0.25, "test": {"evaluated_matches": 533,
+                    "model_poisson_deviance_per_match": 2.30,
+                    "baseline_12m_poisson_deviance_per_match": 2.35,
+                    "active_formula_deviance_per_match": 2.34}},
+                {"parameter": 0.50, "test": {"evaluated_matches": 533,
+                    "model_poisson_deviance_per_match": 2.29,
+                    "baseline_12m_poisson_deviance_per_match": 2.35,
+                    "active_formula_deviance_per_match": 2.34}},
+                {"parameter": 0.75, "test": {"evaluated_matches": 533,
+                    "model_poisson_deviance_per_match": 2.28,
+                    "baseline_12m_poisson_deviance_per_match": 2.35,
+                    "active_formula_deviance_per_match": 2.34}},
+            ]}}},
+    ]
+    result = _asa_stability_report(reports)
+    assert result["selection_consistent_across_seasons"] is False
+    assert [row["selected_parameter"] for row in result["selected_parameter_by_season"]] == [None, 0.25, 0.75]
+    pooled = result["fixed_parameter_sensitivity"]["0.25"]["pooled_test"]
+    assert pooled["evaluated_matches"] == 1060
+    assert pooled["model_poisson_deviance_per_match"] == 2.35
+    assert result["fixed_parameter_sensitivity"]["0.5"]["pooled_test"]["evaluated_matches"] == 1060
+    assert result["test_metrics_used_for_parameter_selection"] is False
+    assert result["promotion_decision"] == "not_authorized"
+
+
+def test_asa_stability_report_handles_no_test_samples():
+    from backend.platform.benchmarks.mls_feature_candidates import _asa_stability_report
+
+    result = _asa_stability_report([{"season": 2024, "validation_season": 2023,
+        "features": {"asa_xg_blend": {"selected_parameter": None, "candidates": [
+            {"parameter": 0.25, "test": {"evaluated_matches": 0}},
+            {"parameter": 0.50, "test": {"evaluated_matches": 0}},
+            {"parameter": 0.75, "test": {"evaluated_matches": 0}},
+        ]}}}])
+    assert result["selection_consistent_across_seasons"] is False
+    assert result["fixed_parameter_sensitivity"]["0.25"]["pooled_test"]["evaluated_matches"] == 0
+    assert result["fixed_parameter_sensitivity"]["0.75"]["pooled_test"]["model_poisson_deviance_per_match"] is None
