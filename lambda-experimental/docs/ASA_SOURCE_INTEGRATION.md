@@ -9,6 +9,8 @@ Base URL: https://app.americansocceranalysis.com/api/v1/mls
 Implemented allow-listed endpoints:
 - `GET /games?season_name=YYYY`
 - `GET /games/xgoals?season_name=YYYY`
+
+Historical synchronization window: 2018–2026, fetched one season at a time for both `games` and `games/xgoals`. The historical competition phase comes from `games.knockout_game`; a matched game is regular when false and playoff when true. Unmatched Elefant fixtures are provisionally regular only when they occur no later than the final ASA regular-season kickoff and both teams appear in that season's ASA regular-season games. Every season must remain within a 2% regular-match count delta before the existing historical classifications are replaced. Future fixtures use Elefant `round` when present, otherwise regular-season provisionally until ASA reconciliation.
 - `GET /teams/xgoals?season_name=YYYY`
 - `GET /players/xgoals?season_name=YYYY`
 - `GET /games/shots?game_id=ASA_GAME_ID`

@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from backend.leagues.mls.competition import classify_competition_round
 from backend.platform.sync.mls_sync import (
-    MATCH_EVENTS_COLUMNS, MATCH_EVENTS_SQL, STANDINGS_SQL, _asa_xg_rows,
+    ASA_SYNC_SEASONS, HISTORY_SQL, MATCH_EVENTS_COLUMNS, MATCH_EVENTS_SQL, STANDINGS_SQL, _asa_xg_rows,
     _assert_history_fixture_ids_match, _history_row,
     _jsonable, _map_match_event_row, _map_match_stats_group, _map_venue_row,
     _match_events_query, _match_stats_query, _raw_values, _schedule_row,
@@ -27,7 +27,7 @@ def test_history_mapping_preserves_fixture_identity_and_nullable_values():
     assert mapped[5:11] == (1, "Home", 2, "Away", 2, 1)
     assert mapped[11:14] == (1, 0, "Test Referee")
     assert mapped[14:17] == (7, "Stadium", "Denver")
-    assert mapped[17:19] == ("Regular Season - 1", "regular_season")
+    assert mapped[17:19] == ("Regular Season - 1", "unknown")
     assert mapped[-2:] == ("elefant", retrieved)
 
 
@@ -54,6 +54,8 @@ def test_schedule_standings_and_team_mappings_keep_source_ids():
     assert _standing_row(standing, retrieved)[0:6] == (
         253, 2026, "Western Conference", 1, "Home", 4
     )
+    no_round = dict(fixture, round=None)
+    assert _schedule_row(no_round, retrieved)[14] == "regular_season"
     assert _team_row(team, retrieved) == (
         1, "Home", "https://example.test/logo.png", 7, "elefant", retrieved
     )
@@ -467,3 +469,21 @@ def test_competition_round_classification_uses_round_text_not_dates():
     assert classify_competition_round("US Open Cup - Quarter-finals") == "cup"
     assert classify_competition_round(None) == "unknown"
     assert classify_competition_round("Friendly") == "unknown"
+
+
+def test_asa_sync_window_is_bounded_to_2018_through_2026():
+    assert ASA_SYNC_SEASONS == tuple(range(2018, 2027))
+
+
+def test_historical_upsert_does_not_replace_asa_classification_with_round():
+    assert "competition_phase = EXCLUDED.competition_phase" not in HISTORY_SQL
+    assert "round = EXCLUDED.round" in HISTORY_SQL
+
+
+def test_source_round_columns_are_optional_for_future_schedule_compatibility():
+    from backend.platform.sync.mls_sync import SOURCE_OPTIONAL_COLUMNS, SOURCE_REQUIRED_COLUMNS
+
+    assert "round" not in SOURCE_REQUIRED_COLUMNS["fixtures"]
+    assert "round" not in SOURCE_REQUIRED_COLUMNS["fixtures_history"]
+    assert "round" in SOURCE_OPTIONAL_COLUMNS["fixtures"]
+    assert "round" in SOURCE_OPTIONAL_COLUMNS["fixtures_history"]

@@ -332,7 +332,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
     preflight_connection = psycopg2.connect(dsn, user="lambda_web", password=web_password)
     preflight_connection.autocommit = True
     report = run_lambda_preflight(lambda: preflight_connection)
-    assert report["ready"] is True
+    assert report["ready"] is True, report
     assert report["finished_matches"] == 1
 
     web = psycopg2.connect(dsn, user="lambda_web", password=web_password)

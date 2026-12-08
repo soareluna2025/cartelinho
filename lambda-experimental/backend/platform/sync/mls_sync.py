@@ -15,14 +15,17 @@ from psycopg2.extras import Json, execute_values
 
 from backend.core.read_only_db import connect_read_only
 from backend.leagues.mls import asa_source
-from backend.leagues.mls.asa_reconciliation import _match_games
-from backend.leagues.mls.competition import classify_competition_round
+from backend.leagues.mls.asa_reconciliation import ASA_TO_POSTGRES_TEAM, _match_games
+from backend.leagues.mls.competition import (
+    classify_asa_historical_fixtures,
+    classify_competition_round,
+)
 from backend.platform.db.lambda_database import connect_lambda_writer
 
 LEAGUE_ID = 253
 BATCH_SIZE = 1000
 WRITE_BATCH_SIZE = 500
-ASA_EVALUATION_SEASONS = (2024, 2025, 2026)
+ASA_SYNC_SEASONS = tuple(range(2018, 2027))
 
 
 def _jsonable(value: Any) -> Any:
@@ -79,10 +82,10 @@ SOURCE_REQUIRED_COLUMNS = {
     "fixtures": {
         "fixture_id", "league_id", "season", "match_date",
         "home_team_id", "home_team_name", "away_team_id", "away_team_name",
-        "venue_id", "venue_name", "venue_city", "status_short", "status_long", "round",
+        "venue_id", "venue_name", "venue_city", "status_short", "status_long",
     },
     "fixtures_history": {
-        "fixture_id", "league_id", "season", "match_date", "status_short", "round",
+        "fixture_id", "league_id", "season", "match_date", "status_short",
         "home_team_id", "home_team_name", "away_team_id", "away_team_name",
         "home_goals", "away_goals", "home_ht", "away_ht", "referee",
     },
@@ -95,6 +98,8 @@ SOURCE_REQUIRED_COLUMNS = {
     },
 }
 SOURCE_OPTIONAL_COLUMNS = {
+    "fixtures": {"round"},
+    "fixtures_history": {"round"},
     "match_stats": {
         "team_name", "created_at", "goals_prevented", "shots_on_goal",
         "shots_total", "blocked_shots", "shots_insidebox", "shots_outsidebox",
@@ -302,7 +307,7 @@ def _history_row(row: dict[str, Any], retrieved: datetime) -> tuple:
         row.get("away_goals"), row.get("home_ht"), row.get("away_ht"),
         row.get("referee"), row.get("venue_id"), row.get("venue_name"),
         row.get("venue_city"), row.get("round"),
-        classify_competition_round(row.get("round")), "elefant", retrieved,
+        "unknown", "elefant", retrieved,
     )
 
 
@@ -313,7 +318,8 @@ def _schedule_row(row: dict[str, Any], retrieved: datetime) -> tuple:
         row.get("away_team_name"), row.get("venue_id"), row.get("venue_name"),
         row.get("venue_city"), row.get("status_short") or "NS",
         row.get("status_long"), row.get("round"),
-        classify_competition_round(row.get("round")), "elefant", retrieved,
+        classify_competition_round(row.get("round")) if row.get("round") is not None and str(row.get("round")).strip() else "regular_season",
+        "elefant", retrieved,
     )
 
 
@@ -397,7 +403,6 @@ ON CONFLICT (fixture_id) DO UPDATE SET
     referee = EXCLUDED.referee,
     venue_id = EXCLUDED.venue_id, venue_name = EXCLUDED.venue_name,
     venue_city = EXCLUDED.venue_city, round = EXCLUDED.round,
-    competition_phase = EXCLUDED.competition_phase,
     source_name = EXCLUDED.source_name, retrieved_at = EXCLUDED.retrieved_at
 """
 
@@ -897,42 +902,52 @@ def _asa_xg_rows(
     return rows
 
 def _sync_asa(target_connection: Any) -> dict[str, Any]:
+    """Sync ASA games and game xG for 2018–2026, then atomically classify history."""
     retrieved_at = datetime.now(timezone.utc)
-    games_written = 0
-    xg_written = 0
+    games_written = xg_written = teams_written = 0
+    reconciled_matches = rejected_matches = ambiguous_matches = 0
     errors: list[dict[str, Any]] = []
-    teams_written = 0
-    reconciled_matches = 0
-    rejected_matches = 0
-    ambiguous_matches = 0
     reconciliation_by_season: list[dict[str, int]] = []
+    classification_by_season: list[dict[str, Any]] = []
+    classification_updates: list[tuple[int, str]] = []
     try:
         teams = [
             dict(item, team_id=item.get("team_id") or item.get("id"), season=0)
             for item in asa_source.get_teams()["items"]
         ]
+        if not teams:
+            raise RuntimeError("ASA teams endpoint returned no team records")
         raw_teams = _raw_values("ASA", "teams", teams, retrieved_at, "team_id")
-        if raw_teams:
-            with target_connection.cursor() as cursor:
-                execute_values(
-                    cursor,
-                    """
-                    INSERT INTO common.raw_source_records
-                        (source_name, entity_type, source_id, season, retrieved_at, payload)
-                    VALUES %s
-                    ON CONFLICT (source_name, entity_type, source_id, season)
-                    DO UPDATE SET retrieved_at = EXCLUDED.retrieved_at,
-                                  payload = EXCLUDED.payload
-                    """,
-                    raw_teams,
-                    page_size=WRITE_BATCH_SIZE,
-                )
-            target_connection.commit()
-            teams_written = len(raw_teams)
+        if not raw_teams:
+            raise RuntimeError("ASA teams payload contains no usable team IDs")
+        with target_connection.cursor() as cursor:
+            execute_values(
+                cursor,
+                """
+                INSERT INTO common.raw_source_records
+                    (source_name, entity_type, source_id, season, retrieved_at, payload)
+                VALUES %s
+                ON CONFLICT (source_name, entity_type, source_id, season)
+                DO UPDATE SET retrieved_at = EXCLUDED.retrieved_at,
+                              payload = EXCLUDED.payload
+                """,
+                raw_teams,
+                page_size=WRITE_BATCH_SIZE,
+            )
+        target_connection.commit()
+        teams_written = len(raw_teams)
     except Exception as exc:
         target_connection.rollback()
-        errors.append({"season": 0, "error_type": type(exc).__name__})
-    for season in ASA_EVALUATION_SEASONS:
+        errors.append({"season": 0, "error_type": type(exc).__name__, "message": str(exc)[:300]})
+        teams = []
+
+    team_names = {
+        str(item.get("team_id")): str(item.get("team_name"))
+        for item in teams
+        if item.get("team_id") is not None and item.get("team_name")
+    }
+
+    for season in ASA_SYNC_SEASONS:
         try:
             games = [
                 dict(item, season=season, game_id=item.get("game_id") or item.get("id"))
@@ -942,13 +957,13 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
                 dict(item, season=season, game_id=item.get("game_id") or item.get("id"))
                 for item in asa_source.get_game_xgoals(season)["items"]
             ]
+            if not games:
+                raise RuntimeError(f"ASA games endpoint returned no records for {season}")
+            if not xgoals:
+                raise RuntimeError(f"ASA game_xgoals endpoint returned no records for {season}")
             raw_games = _raw_values("ASA", "games", games, retrieved_at, "game_id")
             raw_xg = _raw_values("ASA", "game_xgoals", xgoals, retrieved_at, "game_id")
-            team_names = {
-                str(item.get("team_id")): str(item.get("team_name"))
-                for item in teams
-                if item.get("team_id") is not None and item.get("team_name")
-            }
+
             with target_connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -956,11 +971,23 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
                            status_short, home_goals, away_goals
                     FROM usa_mls.matches
                     WHERE league_id = %s AND season = %s
+                      AND status_short IN ('FT', 'AET', 'PEN')
+                    ORDER BY match_date, fixture_id
                     """,
                     (LEAGUE_ID, season),
                 )
                 match_rows = cursor.fetchall()
+
             reconciliation = _match_games(games, team_names, match_rows, 15)
+            classification, season_updates = classify_asa_historical_fixtures(
+                games, team_names, match_rows, reconciliation["matched"],
+                ASA_TO_POSTGRES_TEAM,
+            )
+            classification["season"] = season
+            classification_by_season.append(classification)
+            if classification["control_ok"]:
+                classification_updates.extend(season_updates)
+
             xg_rows = _asa_xg_rows(xgoals, reconciliation, season, retrieved_at)
             season_reconciliation = {
                 "season": season,
@@ -973,6 +1000,7 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
             reconciled_matches += season_reconciliation["matched"]
             rejected_matches += season_reconciliation["rejected"]
             ambiguous_matches += season_reconciliation["ambiguous"]
+
             with target_connection.cursor() as cursor:
                 if raw_games or raw_xg:
                     execute_values(
@@ -1011,29 +1039,74 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
                     )
             target_connection.commit()
             games_written += len(raw_games)
-            xg_written += len(xg_rows)
+            xg_written += len(raw_xg)
         except Exception as exc:
             target_connection.rollback()
-            errors.append({"season": season, "error_type": type(exc).__name__})
+            errors.append({"season": season, "error_type": type(exc).__name__, "message": str(exc)[:300]})
+
+    failed_controls = [item for item in classification_by_season if not item["control_ok"]]
+    if errors or failed_controls or len(classification_by_season) != len(ASA_SYNC_SEASONS):
+        target_connection.rollback()
+        reasons = []
+        if errors:
+            reasons.append("ASA sync errors: " + ", ".join(
+                f"{item['season']}:{item['error_type']}" for item in errors
+            ))
+        if failed_controls:
+            reasons.append("regular-season count outside 2%: " + ", ".join(
+                f"{item['season']} classified={item['regular']} ASA={item['asa_regular']} delta={item['regular_count_delta_pct']}%"
+                for item in failed_controls
+            ))
+        if len(classification_by_season) != len(ASA_SYNC_SEASONS):
+            reasons.append("one or more ASA seasons were not classified")
+        raise RuntimeError(
+            "ASA historical classification failed; existing competition_phase values were preserved. "
+            + "; ".join(reasons)
+        )
+
+    if not classification_updates:
+        raise RuntimeError("ASA classification produced no fixture updates; existing values were preserved")
+    try:
+        with target_connection.cursor() as cursor:
+            execute_values(
+                cursor,
+                """
+                UPDATE usa_mls.matches AS target
+                SET competition_phase = classified_rows.phase
+                FROM (VALUES %s) AS classified_rows(fixture_id, phase)
+                WHERE target.fixture_id = classified_rows.fixture_id
+                """,
+                classification_updates,
+                page_size=WRITE_BATCH_SIZE,
+            )
+        target_connection.commit()
+    except Exception:
+        target_connection.rollback()
+        raise
+
     return {
-        "status": "available" if not errors and teams_written and games_written and xg_written else (
-            "partial" if teams_written or games_written or xg_written else "unavailable"
-        ),
+        "status": "available",
         "teams_raw_rows": teams_written,
         "games_raw_rows": games_written,
         "game_xg_rows": xg_written,
+        "asa_seasons_synced": list(ASA_SYNC_SEASONS),
         "reconciliation": {
             "matched": reconciled_matches,
             "rejected": rejected_matches,
             "ambiguous": ambiguous_matches,
             "by_season": reconciliation_by_season,
         },
+        "classification": {
+            "status": "validated",
+            "source": "ASA.games.knockout_game",
+            "fallback": "unmatched fixture is regular only before or at the last ASA regular-season kickoff and when both teams appear in ASA regular-season games",
+            "control_tolerance_pct": 2.0,
+            "by_season": classification_by_season,
+        },
         "errors": errors,
         "license": asa_source.SOURCE_LICENSE,
         "attribution": asa_source.SOURCE_ATTRIBUTION,
     }
-
-
 
 def _season_coverage_report(target_connection: Any) -> dict[str, Any]:
     """Report regular-season coverage; unavailable sources stay explicitly unavailable."""
@@ -1049,7 +1122,7 @@ def _season_coverage_report(target_connection: Any) -> dict[str, Any]:
                    COUNT(DISTINCT m.fixture_id) FILTER
                        (WHERE m.competition_phase = 'cup')::int AS cup_matches,
                    COUNT(DISTINCT m.fixture_id) FILTER
-                       (WHERE m.competition_phase = 'unknown')::int AS unknown_round_matches,
+                       (WHERE m.competition_phase = 'unknown')::int AS excluded_matches,
                    COUNT(DISTINCT m.fixture_id) FILTER
                        (WHERE m.competition_phase = 'regular_season'
                          AND aloha.reconciliation_status = 'matched'
@@ -1079,13 +1152,13 @@ def _season_coverage_report(target_connection: Any) -> dict[str, Any]:
         )
         rows = cursor.fetchall()
     seasons = []
-    unknown_total = 0
+    excluded_total = 0
     regular_total = 0
     for row in rows:
         season, all_matches, regular, playoff, cup, unknown, aloha, asa = row
         regular = int(regular or 0)
         unknown = int(unknown or 0)
-        unknown_total += unknown
+        excluded_total += unknown
         regular_total += regular
         seasons.append({
             "season": int(season) if season is not None else None,
@@ -1113,13 +1186,11 @@ def _season_coverage_report(target_connection: Any) -> dict[str, Any]:
             },
         })
     return {
-        "status": "available" if regular_total and not unknown_total else (
-            "partial" if regular_total or unknown_total else "unavailable"
-        ),
-        "source_field": "Elefant round",
-        "classification_method": "explicit_round_allowlist_and_competition_tokens_no_date_heuristics",
+        "status": "available" if regular_total else "unavailable",
+        "source_field": "ASA.games.knockout_game",
+        "classification_method": "matched_ASA_knockout_game_with_constrained_unmatched_fixture_fallback",
         "regular_season_matches": regular_total,
-        "unknown_round_matches": unknown_total,
+        "excluded_matches": excluded_total,
         "by_season": seasons,
         "absences_status": "not_collected",
         "odds_status": "not_collected",
@@ -1163,6 +1234,17 @@ def sync_mls() -> dict[str, Any]:
             if cursor.fetchone()[0] != "on":
                 raise RuntimeError("Elefant source connection is not read-only")
         source_access = _validate_source_read_contract(source_connection)
+        history_round_columns = source_access["fixtures_history"]
+        fixture_round_columns = source_access["fixtures"]
+        if "round" in history_round_columns and "round" in fixture_round_columns:
+            history_round_expression = "COALESCE(h.round, f.round)"
+        elif "round" in history_round_columns:
+            history_round_expression = "h.round"
+        elif "round" in fixture_round_columns:
+            history_round_expression = "f.round"
+        else:
+            history_round_expression = "NULL::text"
+        schedule_round_expression = "f.round" if "round" in fixture_round_columns else "NULL::text"
         with target_connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -1177,11 +1259,11 @@ def sync_mls() -> dict[str, Any]:
 
         rows_written += _sync_source_table(
             source_connection, target_connection,
-            """
+            f"""
             SELECT h.fixture_id, h.league_id, h.season, h.match_date, h.status_short,
                    h.home_team_id, h.home_team_name, h.away_team_id, h.away_team_name,
                    h.home_goals, h.away_goals, h.home_ht, h.away_ht, h.referee,
-                   f.venue_id, f.venue_name, f.venue_city, h.round
+                   f.venue_id, f.venue_name, f.venue_city, {history_round_expression} AS round
             FROM public.fixtures_history h
             LEFT JOIN public.fixtures f
               ON f.fixture_id = h.fixture_id AND f.league_id = h.league_id
@@ -1193,10 +1275,11 @@ def sync_mls() -> dict[str, Any]:
         )
         rows_written += _sync_source_table(
             source_connection, target_connection,
-            """
+            f"""
             SELECT fixture_id, league_id, season, match_date, home_team_id,
                    home_team_name, away_team_id, away_team_name,
-                   venue_id, venue_name, venue_city, status_short, status_long, round
+                   venue_id, venue_name, venue_city, status_short, status_long,
+                   {schedule_round_expression} AS round
             FROM public.fixtures
             WHERE league_id = %s
             ORDER BY fixture_id
@@ -1238,6 +1321,18 @@ def sync_mls() -> dict[str, Any]:
 
         asa_report = _sync_asa(target_connection)
         competition_coverage = _season_coverage_report(target_connection)
+        classification_by_season = {
+            int(item["season"]): item
+            for item in asa_report["classification"]["by_season"]
+        }
+        for season_report in competition_coverage["by_season"]:
+            classification = classification_by_season.get(int(season_report["season"]))
+            if classification:
+                season_report["classification"] = classification
+                season_report["regular"] = classification["regular"]
+                season_report["playoff"] = classification["playoff"]
+                season_report["excluded"] = classification["excluded"]
+                season_report["unmatched"] = classification["unmatched"]
         rows_written += (
             asa_report.get("teams_raw_rows", 0)
             + asa_report.get("games_raw_rows", 0)

@@ -289,23 +289,23 @@ ON TABLE public.match_events TO cartelinho_reader;
 
 DO $round_grant$
 DECLARE
-    required_tables TEXT[] := ARRAY['fixtures', 'fixtures_history'];
-    required_table TEXT;
+    source_table TEXT;
 BEGIN
-    FOREACH required_table IN ARRAY required_tables LOOP
-        IF NOT EXISTS (
+    FOREACH source_table IN ARRAY ARRAY['fixtures', 'fixtures_history'] LOOP
+        IF EXISTS (
             SELECT 1 FROM information_schema.columns AS source_column
             WHERE source_column.table_schema = 'public'
-              AND source_column.table_name = required_table
+              AND source_column.table_name = source_table
               AND source_column.column_name = 'round'
         ) THEN
-            RAISE EXCEPTION 'Required public.% column round is missing', required_table;
+            EXECUTE format(
+                'GRANT SELECT (round) ON TABLE public.%I TO cartelinho_reader',
+                source_table
+            );
         END IF;
     END LOOP;
 END
 $round_grant$;
-GRANT SELECT (round) ON TABLE public.fixtures TO cartelinho_reader;
-GRANT SELECT (round) ON TABLE public.fixtures_history TO cartelinho_reader;
 SQL
 
 
