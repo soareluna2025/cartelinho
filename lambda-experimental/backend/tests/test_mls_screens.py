@@ -144,6 +144,7 @@ def test_forecast_summary_uses_only_future_pre_kickoff_snapshots():
 
     assert "INTERVAL '30 days'" in cursor.query
     assert "s.calculated_at < s.match_start" in cursor.query
+    assert "s.frozen_at IS NULL" in cursor.query
     assert "s.formula_version = %s" in cursor.query
     assert cursor.params == (screens.MLS_LEAGUE_ID, screens.ACTIVE_CONFIG.version)
     assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in cursor.query
