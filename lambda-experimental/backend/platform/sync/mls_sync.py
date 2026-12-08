@@ -405,7 +405,7 @@ def _match_stats_query(columns: set[str]) -> str:
                h.season, h.home_team_id, h.away_team_id
         FROM public.match_stats ms
         JOIN public.fixtures_history h ON h.fixture_id = ms.fixture_id
-        WHERE h.league_id = %s AND h.status_short = 'FT'
+        WHERE h.league_id = %s AND h.status_short IN ('FT', 'AET', 'PEN')
         ORDER BY ms.fixture_id, ms.team_id, {order_created}
     """
 
