@@ -91,3 +91,49 @@ def test_isolated_postgres_setup_has_valid_bash_syntax():
         text=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+
+def test_update_and_manual_rollback_scripts_have_valid_bash_syntax():
+    import subprocess
+
+    deploy = Path(__file__).resolve().parents[2] / "deploy"
+    for name in ("update-existing-install.sh", "rollback-existing-install.sh"):
+        result = subprocess.run(
+            ["bash", "-n", str(deploy / name)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, f"{name}: {result.stderr}"
+
+
+def test_updater_creates_recovery_snapshot_before_switching_release():
+    updater = (
+        Path(__file__).resolve().parents[2]
+        / "deploy"
+        / "update-existing-install.sh"
+    ).read_text(encoding="utf-8")
+
+    assert 'BACKUP_DIR=$(mktemp -d "$UPDATE_BACKUPS/$COMMIT.XXXXXX")' in updater
+    assert 'ln -sfn "$BACKUP_DIR" "$UPDATE_BACKUPS/latest"' in updater
+    assert 'SWITCH_STARTED=1' in updater
+    assert updater.index('ln -sfn "$BACKUP_DIR" "$UPDATE_BACKUPS/latest"') < updater.index(
+        "SWITCH_STARTED=1"
+    )
+    assert 'if [[ "$rc" -ne 0 && "$SWITCH_STARTED" -eq 1 ]]' in updater
+    assert "rollback_now ||" in updater
+
+
+def test_manual_rollback_validates_backup_and_restores_release_pointer():
+    rollback = (
+        Path(__file__).resolve().parents[2]
+        / "deploy"
+        / "rollback-existing-install.sh"
+    ).read_text(encoding="utf-8")
+
+    assert '[[ -L "$BACKUP_DIR" ]]' in rollback
+    assert '[[ -f "$BACKUP_DIR/web-was-active" ]]' in rollback
+    assert 'case "$target" in "$ROOT"/releases/*)' in rollback
+    assert 'ln -sfn "$target" "$CURRENT_LINK"' in rollback
+    assert 'systemctl daemon-reload' in rollback
