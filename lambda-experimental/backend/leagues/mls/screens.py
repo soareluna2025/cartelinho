@@ -275,10 +275,11 @@ def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
           AND f.match_date <= NOW() + INTERVAL '30 days'
           AND s.match_start = f.match_date
           AND s.calculated_at < s.match_start
+          AND s.formula_version = %s
           AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN
               ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')
         """,
-        (MLS_LEAGUE_ID,),
+        (MLS_LEAGUE_ID, ACTIVE_CONFIG.version),
     )
     row = cursor.fetchone()
     count = int(row[0] or 0) if row else 0
@@ -295,6 +296,7 @@ def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
         "first_kickoff": row[4] if row else None,
         "last_kickoff": row[5] if row else None,
         "source": "future_schedule_pre_kickoff_lambda_snapshots",
+        "formula_version": ACTIVE_CONFIG.version,
     }
 
 
