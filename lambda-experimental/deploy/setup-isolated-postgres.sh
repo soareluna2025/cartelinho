@@ -287,6 +287,7 @@ else
     [[ "$SYNC_RC" -eq 2 ]] || fail "Initial MLS source synchronization failed."
 fi
 printf '%s\n' "$SYNC_OUTPUT"
+SYNC_STATUS=$(SYNC_OUTPUT="$SYNC_OUTPUT" python3 -c 'import json,os; print(json.loads(os.environ["SYNC_OUTPUT"].splitlines()[-1]).get("status","failed"))')
 
 SOURCE_COUNT=$(runuser -u postgres -- psql -X -p "$SOURCE_PORT" -d elefant -Atqc \
     "SELECT COUNT(*) FROM public.fixtures_history WHERE league_id=253 AND status_short='FT'")
@@ -327,7 +328,7 @@ systemctl disable --now lambda-db-backup.timer >/dev/null 2>&1 || true
 [[ "$(cluster_state 14 main)" == "$MAIN_BEFORE" ]] || fail "PostgreSQL 14/main state changed unexpectedly."
 
 printf 'Isolated Lambda PostgreSQL database bootstrap finished.\nCluster: 14/lambda on 127.0.0.1:5433\nSettings: shared_buffers=64MB, max_connections=20\nDatabase: lambda\nRoles: lambda_sync (writer), lambda_web (SELECT only)\nSource: elefant read through cartelinho_reader; one column-level GRANT SELECT block only\nMatches copied: %s\nBackup: follows successful recalculation; independent timer disabled\nDaily sync timer: installed but intentionally disabled until the new web release is activated.\nCommit staged: %s\n' "$LAMBDA_COUNT" "$COMMIT"
-if [[ "$SYNC_RC" -eq 2 ]]; then
+if [[ "$SYNC_STATUS" == "partial" ]]; then
     SYNC_WARNING=$(SYNC_OUTPUT="$SYNC_OUTPUT" python3 - <<'PYSYNCWARNING'
 import json
 import os
