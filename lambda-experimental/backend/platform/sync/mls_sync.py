@@ -152,7 +152,8 @@ def _history_row(row: dict[str, Any], retrieved: datetime) -> tuple:
         row["fixture_id"], row["league_id"], row.get("season"), row.get("match_date"),
         row.get("status_short") or "FT", row.get("home_team_id"), row.get("home_team_name"),
         row.get("away_team_id"), row.get("away_team_name"), row.get("home_goals"),
-        row.get("away_goals"), row.get("venue_id"), row.get("venue_name"),
+        row.get("away_goals"), row.get("home_ht"), row.get("away_ht"),
+        row.get("referee"), row.get("venue_id"), row.get("venue_name"),
         row.get("venue_city"), "elefant", retrieved,
     )
 
@@ -184,7 +185,7 @@ HISTORY_SQL = """
 INSERT INTO usa_mls.matches
     (fixture_id, league_id, season, match_date, status_short, home_team_id,
      home_team_name, away_team_id, away_team_name, home_goals, away_goals,
-     venue_id, venue_name, venue_city, source_name, retrieved_at)
+     home_ht, away_ht, referee, venue_id, venue_name, venue_city, source_name, retrieved_at)
 VALUES %s
 ON CONFLICT (fixture_id) DO UPDATE SET
     league_id = EXCLUDED.league_id, season = EXCLUDED.season,
@@ -192,6 +193,8 @@ ON CONFLICT (fixture_id) DO UPDATE SET
     home_team_id = EXCLUDED.home_team_id, home_team_name = EXCLUDED.home_team_name,
     away_team_id = EXCLUDED.away_team_id, away_team_name = EXCLUDED.away_team_name,
     home_goals = EXCLUDED.home_goals, away_goals = EXCLUDED.away_goals,
+    home_ht = EXCLUDED.home_ht, away_ht = EXCLUDED.away_ht,
+    referee = EXCLUDED.referee,
     venue_id = EXCLUDED.venue_id, venue_name = EXCLUDED.venue_name,
     venue_city = EXCLUDED.venue_city, source_name = EXCLUDED.source_name,
     retrieved_at = EXCLUDED.retrieved_at
@@ -276,10 +279,8 @@ def _map_match_stats_group(group: list[dict[str, Any]], retrieved_at: datetime):
             "season": item.get("season"),
             "fixture_id": item.get("fixture_id"),
             "team_id": item.get("team_id"),
-            "team_name": item.get("team_name"),
-            "expected_goals": item.get("expected_goals"),
-            "created_at": item.get("created_at"),
-            "goals_prevented": item.get("goals_prevented"),
+            **item,
+            "source_id": source_id,
         }
         raw_group.append(raw_item)
         payload.append(_jsonable(raw_item))
@@ -728,7 +729,8 @@ def sync_mls() -> dict[str, Any]:
             """
             SELECT h.fixture_id, h.league_id, h.season, h.match_date, h.status_short,
                    h.home_team_id, h.home_team_name, h.away_team_id, h.away_team_name,
-                   h.home_goals, h.away_goals, f.venue_id, f.venue_name, f.venue_city
+                   h.home_goals, h.away_goals, h.home_ht, h.away_ht, h.referee,
+                   f.venue_id, f.venue_name, f.venue_city
             FROM public.fixtures_history h
             LEFT JOIN public.fixtures f
               ON f.fixture_id = h.fixture_id AND f.league_id = h.league_id
