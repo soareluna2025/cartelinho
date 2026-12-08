@@ -64,6 +64,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         browser = playwright.chromium.launch()
         page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
         page.on("pageerror", lambda error: errors.append(str(error)))
+        browser_now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+        page.add_init_script(f"Date.now = () => {browser_now_ms};")
         page.route("http://lambda.test/api/v1/**", lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
