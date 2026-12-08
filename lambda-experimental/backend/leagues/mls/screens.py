@@ -487,6 +487,7 @@ def overview() -> dict[str, Any]:
                     "first_kickoff": None,
                     "last_kickoff": None,
                     "source": "future_schedule_pre_kickoff_lambda_snapshots",
+                    "formula_version": ACTIVE_CONFIG.version,
                 }
             total = historical_goals["total_goals_per_match"]
 
