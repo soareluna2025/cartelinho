@@ -1,6 +1,7 @@
 """Real Chromium journey tests at the requested 390px mobile viewport."""
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -22,7 +23,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
 
     def payload(path):
         if path == "/api/v1/mls/overview":
-            return {"data": {"lambda_total": "2,71", "last_sync_success_at": "2026-12-08T03:00:00+00:00",
+            return {"data": {"lambda_total": "2,71", "last_sync_success_at": datetime.now(timezone.utc).isoformat(),
                      "last_calibration_at": "2026-12-08T04:00:00+00:00",
                      "last_calibration_status": "success", "calibration_has_candidate": False,
                      "sections": [
