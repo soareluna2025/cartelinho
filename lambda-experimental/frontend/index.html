@@ -283,6 +283,8 @@ function eventRow(event){
   main.textContent=presentation.icon+' '+(event.player||presentation.label);
   side.append(main);
   if(event.assist&&['goal','penalty'].includes(event.kind))side.append(text('span','match-event-assist','pasă: '+event.assist));
+  if(['penalty','own_goal','penalty_missed','yellow_card','red_card'].includes(event.kind))
+   side.append(text('span','match-event-assist',presentation.label));
   if(event.kind==='other'&&event.detail)side.append(text('span','match-event-assist',event.detail));
  }
  const minute=text('div','match-event-minute',event.minute??'');

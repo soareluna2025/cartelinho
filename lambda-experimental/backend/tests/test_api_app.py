@@ -224,8 +224,12 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
              "Goal", "Normal Goal", None),
             (31, None, 202, 601, "Away Player", None, None,
              "Card", "Yellow Card", None),
+            (44, None, 101, 505, "Penalty Taker", None, None,
+             "Goal", "Penalty", None),
             (58, None, 101, 503, "Outgoing Player", 504, "Incoming Player",
              "subst", "Substitution 1", None),
+            (67, None, 202, 602, "Own Goal Player", None, None,
+             "Goal", "Own Goal", None),
             (120, None, 202, 601, "Away Penalty", None, None,
              "Goal", "Penalty", "Penalty Shootout"),
         ],
@@ -257,10 +261,10 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
     assert payload["data"]["statistics"]["home"]["shots_on_goal"] == 6
     assert payload["data"]["statistics"]["away"]["ball_possession"] == "43%"
     assert [event["kind"] for event in payload["data"]["events"]] == [
-        "goal", "yellow_card", "substitution", "shootout"
+        "goal", "yellow_card", "penalty", "substitution", "own_goal", "shootout"
     ]
     assert [event["side"] for event in payload["data"]["events"]] == [
-        "home", "away", "home", "away"
+        "home", "away", "home", "home", "away", "away"
     ]
     assert payload["data"]["events"][0]["assist"] == "Home Assist"
     assert payload["data"]["events"][2]["assist"] == "Incoming Player"

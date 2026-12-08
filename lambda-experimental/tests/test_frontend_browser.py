@@ -71,8 +71,12 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
                      "player": "Home Scorer", "assist": "Home Assist"},
                     {"side": "away", "minute": "31'", "kind": "yellow_card",
                      "player": "Away Player"},
+                    {"side": "home", "minute": "44'", "kind": "penalty",
+                     "player": "Penalty Taker"},
                     {"side": "home", "minute": "58'", "kind": "substitution",
                      "player": "Outgoing Player", "assist": "Incoming Player"},
+                    {"side": "away", "minute": "67'", "kind": "own_goal",
+                     "player": "Own Goal Player"},
                     {"side": "away", "minute": "120'", "kind": "shootout",
                      "player": "Away Penalty"},
                 ],
@@ -206,6 +210,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#matchContent")).to_contain_text("Λ oaspeți")
         expect(page.locator("#matchContent")).to_contain_text("Home Scorer")
         expect(page.locator("#matchContent")).to_contain_text("pasă: Home Assist")
+        expect(page.locator("#matchContent")).to_contain_text("Penalty")
+        expect(page.locator("#matchContent")).to_contain_text("Autogol")
         expect(page.locator("#matchContent")).to_contain_text("intră Incoming Player")
         expect(page.locator("#matchContent")).to_contain_text("iese Outgoing Player")
         expect(page.locator("#matchContent")).to_contain_text("DEPARTAJARE")
