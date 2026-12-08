@@ -171,12 +171,18 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
         (9001, "2026-12-07T19:00:00+00:00", "FT",
          101, "Home FC", "https://cdn.example/home.png",
          202, "Away FC", "https://cdn.example/away.png",
-         2, 1, "Example Stadium", "Example City"),
+         2, 1, 1, 0, "Test Referee", "Example Stadium", "Example City"),
         (1.25, 0.75),
         (1.10, 0.60),
         (1.3, 0.8, 2.1, "mls-lambda-test-v1",
          datetime(2026, 12, 7, 18, 50, tzinfo=timezone.utc),
          datetime(2026, 12, 7, 18, 55, tzinfo=timezone.utc)),
+    ]
+    cursor.fetchall.return_value = [
+        ("9001:101", {"fixture_id": 9001, "team_id": 101, "shots_on_goal": 6,
+                      "shots_total": 14, "ball_possession": "57%", "corner_kicks": 5}),
+        ("9001:202", {"fixture_id": 9001, "team_id": 202, "shots_on_goal": 2,
+                      "shots_total": 7, "ball_possession": "43%", "corner_kicks": 2}),
     ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
 
@@ -187,6 +193,8 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
     assert payload["database"] == "connected_read_only"
     assert payload["data"]["date"] == "07.12.2026 20:00"
     assert payload["data"]["score"] == {"home": 2, "away": 1}
+    assert payload["data"]["half_time"] == {"home": 1, "away": 0}
+    assert payload["data"]["referee"] == "Test Referee"
     assert payload["data"]["home"]["logo"].endswith("home.png")
     assert payload["data"]["away"]["logo"].endswith("away.png")
     assert payload["data"]["stadium"] == {"name": "Example Stadium", "city": "Example City"}
@@ -195,9 +203,9 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
         "asa": {"home": 1.1, "away": 0.6},
     }
     assert payload["data"]["lambda"]["total"] == 2.1
-    assert "referee" not in payload["data"]
+    assert payload["data"]["statistics"]["home"]["shots_on_goal"] == 6
+    assert payload["data"]["statistics"]["away"]["ball_possession"] == "43%"
     assert "events" not in payload["data"]
-    assert "statistics" not in payload["data"]
     assert connection.rollback.call_count == 1
     assert connection.close.call_count == 1
 
@@ -210,7 +218,7 @@ def test_match_detail_omits_missing_xg_lambda_and_stadium(monkeypatch):
     cursor.fetchone.side_effect = [
         (9002, "2026-12-07T19:00:00+00:00", "NS",
          101, "Home FC", None, 202, "Away FC", None,
-         None, None, None, None),
+         None, None, None, None, None),
         None, None, None,
     ]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
@@ -273,6 +281,8 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "teamScrollY" in html
     assert "Aloha xG" in html and "ASA xG" in html
     assert "Λ gazde" in html and "Λ oaspeți" in html
+    assert "Scor la pauză" in html
+    assert "Statistici meci" in html
     assert "ULTIMELE 5 MECIURI · URMĂTOARELE 3" in html
     assert "team-match-side selected" in html
     assert "team-match-total-label" in html
