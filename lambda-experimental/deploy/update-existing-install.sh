@@ -221,13 +221,14 @@ git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-ml
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/sql/003-mls-snapshot-job-status.sql" || fail "Update commit has no MLS snapshot/status migration."
 
 mkdir -p "$ROOT/releases" "$PERSISTENT_DATA" "$UPDATE_BACKUPS"
-chown lambda-web:lambda-web "$PERSISTENT_DATA"
+chown lambda-sync:lambda-web "$PERSISTENT_DATA"
 chmod 0750 "$PERSISTENT_DATA"
 if [[ "$OLD_DATA_DIR" != "$PERSISTENT_DATA" ]]; then
     cp -an "$OLD_DATA_DIR/." "$PERSISTENT_DATA/"
 fi
-chown -R lambda-web:lambda-web "$PERSISTENT_DATA"
-chmod 0700 "$PERSISTENT_DATA"
+chown -R lambda-sync:lambda-web "$PERSISTENT_DATA"
+find "$PERSISTENT_DATA" -type d -exec chmod 0750 {} +
+find "$PERSISTENT_DATA" -type f -exec chmod 0640 {} +
 
 RELEASE=$ROOT/releases/mls-$COMMIT
 if [[ -e "$RELEASE" ]]; then
