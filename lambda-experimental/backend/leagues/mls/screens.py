@@ -514,6 +514,7 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
                        m.home_team_id, m.home_team_name, home.logo,
                        m.away_team_id, m.away_team_name, away.logo,
                        m.home_goals, m.away_goals,
+                       m.home_ht, m.away_ht, m.referee,
                        COALESCE(NULLIF(BTRIM(m.venue_name), ''), v.name) AS venue_name,
                        COALESCE(NULLIF(BTRIM(m.venue_city), ''), v.city) AS venue_city
                 FROM usa_mls.matches AS m
@@ -553,6 +554,19 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
 
             cursor.execute(
                 """
+                SELECT source_id, payload
+                FROM common.raw_source_records
+                WHERE source_name = 'elefant'
+                  AND entity_type = 'match_stats'
+                  AND source_id LIKE %s
+                ORDER BY source_id
+                """,
+                (f"{numeric_fixture_id}:%",),
+            )
+            raw_stats_rows = cursor.fetchall()
+
+            cursor.execute(
+                """
                 SELECT lambda_home, lambda_away, lambda_total, formula_version,
                        calculated_at, frozen_at
                 FROM usa_mls.lambda_snapshots
@@ -570,14 +584,46 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
             "home": home,
             "away": away,
         }
+        if row[13] is not None and row[14] is not None:
+            data["half_time"] = {"home": int(row[13]), "away": int(row[14])}
+        if row[15] is not None and str(row[15]).strip():
+            data["referee"] = str(row[15]).strip()
         if row[1] is not None:
             data["date"] = _parse_match_datetime(row[1]).astimezone(
                 ZoneInfo("Europe/Berlin")
             ).strftime("%d.%m.%Y %H:%M")
         if row[9] is not None and row[10] is not None:
             data["score"] = {"home": int(row[9]), "away": int(row[10])}
-        if row[11] or row[12]:
-            data["stadium"] = {"name": row[11], "city": row[12]}
+        if row[16] or row[17]:
+            data["stadium"] = {"name": row[16], "city": row[17]}
+        stat_fields = (
+            "shots_on_goal", "shots_total", "blocked_shots", "shots_insidebox",
+            "shots_outsidebox", "fouls", "corner_kicks", "offsides",
+            "ball_possession", "yellow_cards", "red_cards", "goalkeeper_saves",
+            "total_passes", "passes_accurate", "pass_percentage", "goals_prevented",
+        )
+        team_stats = {"home": {}, "away": {}}
+        team_ids = {str(row[3]): "home", str(row[6]): "away"}
+        for _, payload in raw_stats_rows:
+            if isinstance(payload, str):
+                try:
+                    payload = json.loads(payload)
+                except (TypeError, ValueError):
+                    continue
+            if not isinstance(payload, dict):
+                continue
+            side = team_ids.get(str(payload.get("team_id")))
+            if side is None:
+                continue
+            values = {
+                field: payload[field]
+                for field in stat_fields
+                if field in payload and payload[field] is not None
+            }
+            if values:
+                team_stats[side].update(values)
+        if any(team_stats.values()):
+            data["statistics"] = team_stats
         if match_stats_xg is not None:
             data["xg"] = {"match_stats": {
                 "home": float(match_stats_xg[0]) if match_stats_xg[0] is not None else None,
