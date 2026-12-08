@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from backend.leagues.mls.engine import ACTIVE_CONFIG
 from backend.platform.benchmarks.mls_chronological import run_database_benchmarks
 from backend.platform.benchmarks.mls_feature_candidates import run_database_feature_benchmarks
 
@@ -58,7 +59,7 @@ def run_calibration() -> dict[str, Any]:
         "chronological_benchmark": chronological,
         "feature_benchmark": features,
         "eligible_features": features.get("eligible_features", []),
-        "active_formula_version": "mls-lambda-w20-p8-v1",
+        "active_formula_version": ACTIVE_CONFIG.version,
         "active_formula_changed": False,
         "automatic_promotion": False,
         "formula_approval_required_before_promotion": True,
