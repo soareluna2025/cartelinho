@@ -381,6 +381,20 @@ for attempt in $(seq 1 30); do
 done
 [[ "$HEALTHY" -eq 1 ]] || fail "Updated API did not pass /health on port 8502."
 
+# Populate the isolated database immediately on installation; do not wait for
+# the first timer tick. The sync process uses the dedicated source reader and
+# Lambda writer identities and performs all writes only in the Lambda cluster.
+systemd-run --quiet --wait --collect --unit=lambda-sync-initial \
+    --property=User=lambda-sync --property=Group=lambda-web \
+    --property=CPUQuota=50% --property=MemoryMax=512M \
+    --property=TimeoutStartSec=30min --property=UMask=0077 \
+    --setenv=PYTHONPATH="$RELEASE:$RELEASE/src" \
+    --setenv=LAMBDA_SOURCE_PGPASSFILE="$SECRETS/source.pgpass" \
+    --setenv=LAMBDA_SYNC_PGPASSFILE="$SYNC_PASSFILE" \
+    --setenv=PYTHONUNBUFFERED=1 --setenv=PYTHONDONTWRITEBYTECODE=1 \
+    "$VENV/bin/python" -m backend.platform.sync.mls_sync \
+    || fail "Initial full MLS source synchronization failed; automatic rollback will restore the previous release."
+
 # Exercise the real read-only team endpoint before enabling daily sync.
 TEAM_ID=$(curl --silent --show-error --fail --max-time 10 \
     http://127.0.0.1:8502/api/v1/mls/standings/west |
