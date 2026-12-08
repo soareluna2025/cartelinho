@@ -35,7 +35,7 @@ cluster_state() {
 
 on_exit() {
     local rc=$1
-    if [[ "$rc" -ne 0 && "$SYSTEMD_CHANGED" -eq 1 && -n "$BACKUP_DIR" ]]; then
+    if [[ "$rc" -ne 0 && "$SYSTEMD_CHANGED" -eq 1 && "$KEEP_CLUSTER" -eq 0 && -n "$BACKUP_DIR" ]]; then
         for unit in lambda-db-backup.service lambda-db-backup.timer lambda-sync.service lambda-sync.timer; do
             if [[ -f "$BACKUP_DIR/$unit" ]]; then
                 cp -a "$BACKUP_DIR/$unit" "/etc/systemd/system/$unit"
