@@ -1,3 +1,4 @@
+# Read-only diagnostic: only the Lambda web service journal is queried.
 #!/bin/bash
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
