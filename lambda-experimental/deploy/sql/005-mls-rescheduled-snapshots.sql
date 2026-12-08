@@ -6,7 +6,7 @@ DECLARE
     primary_key_columns TEXT[];
 BEGIN
     SELECT c.conname,
-           array_agg(a.attname ORDER BY key_column.ordinality)
+           array_agg(a.attname::text ORDER BY key_column.ordinality)
       INTO primary_key_name, primary_key_columns
     FROM pg_constraint AS c
     JOIN LATERAL unnest(c.conkey) WITH ORDINALITY
