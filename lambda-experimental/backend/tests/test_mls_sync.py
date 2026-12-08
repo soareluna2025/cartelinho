@@ -73,7 +73,6 @@ def test_team_sync_includes_historical_and_scheduled_mls_teams():
     assert "FROM public.standings AS s" in query
     assert "FROM public.fixtures_history AS h" in query
     assert "FROM public.fixtures AS f" in query
-    assert query.count("WHERE .*league_id = %s") == 0
     assert query.count("league_id = %s") == 5
     assert "LEFT JOIN public.teams AS t" in query
     assert "ORDER BY team_id, source_priority, season DESC NULLS LAST" in query
