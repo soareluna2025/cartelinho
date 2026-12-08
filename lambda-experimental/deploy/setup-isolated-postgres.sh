@@ -23,6 +23,9 @@ STAGE=
 CONFIG_CHANGED=0
 STARTED_BY_SCRIPT=0
 KEEP_CLUSTER=0
+SYSTEMD_CHANGED=0
+BACKUP_TIMER_WAS_ACTIVE=0
+BACKUP_TIMER_WAS_ENABLED=0
 
 fail() { printf 'Lambda PostgreSQL setup: %s\n' "$1" >&2; exit 1; }
 
@@ -32,6 +35,19 @@ cluster_state() {
 
 on_exit() {
     local rc=$1
+    if [[ "$rc" -ne 0 && "$SYSTEMD_CHANGED" -eq 1 && -n "$BACKUP_DIR" ]]; then
+        for unit in lambda-db-backup.service lambda-db-backup.timer lambda-sync.service lambda-sync.timer; do
+            if [[ -f "$BACKUP_DIR/$unit" ]]; then
+                cp -a "$BACKUP_DIR/$unit" "/etc/systemd/system/$unit"
+            elif [[ -f "$BACKUP_DIR/$unit.absent" ]]; then
+                rm -f "/etc/systemd/system/$unit"
+            fi
+        done
+        systemctl daemon-reload >/dev/null 2>&1 || true
+        if [[ "$BACKUP_TIMER_WAS_ENABLED" -eq 1 ]]; then systemctl enable lambda-db-backup.timer >/dev/null 2>&1 || true; else systemctl disable lambda-db-backup.timer >/dev/null 2>&1 || true; fi
+        if [[ "$BACKUP_TIMER_WAS_ACTIVE" -eq 1 ]]; then systemctl start lambda-db-backup.timer >/dev/null 2>&1 || true; else systemctl stop lambda-db-backup.timer >/dev/null 2>&1 || true; fi
+        printf 'Lambda PostgreSQL setup: previous systemd units and backup timer state restored.\n' >&2
+    fi
     if [[ "$rc" -ne 0 && "$CONFIG_CHANGED" -eq 1 && "$KEEP_CLUSTER" -eq 0 ]]; then
         if [[ "$STARTED_BY_SCRIPT" -eq 1 ]]; then
             pg_ctlcluster "$PG_VERSION" "$PG_CLUSTER" stop || true
@@ -315,8 +331,11 @@ chown postgres:postgres "$ROOT/backups/lambda-db"
 chmod 0700 "$ROOT/backups/lambda-db"
 install -o root -g postgres -m 0750 "$PROJECT/deploy/backup-lambda-db.sh" "$ROOT/bin/backup-lambda-db.sh"
 for unit in lambda-db-backup.service lambda-db-backup.timer lambda-sync.service lambda-sync.timer; do
-    if [[ -f "/etc/systemd/system/$unit" ]]; then cp -a "/etc/systemd/system/$unit" "$BACKUP_DIR/$unit"; fi
+    if [[ -f "/etc/systemd/system/$unit" ]]; then cp -a "/etc/systemd/system/$unit" "$BACKUP_DIR/$unit"; else : > "$BACKUP_DIR/$unit.absent"; fi
 done
+systemctl is-active --quiet lambda-db-backup.timer && BACKUP_TIMER_WAS_ACTIVE=1 || BACKUP_TIMER_WAS_ACTIVE=0
+systemctl is-enabled --quiet lambda-db-backup.timer && BACKUP_TIMER_WAS_ENABLED=1 || BACKUP_TIMER_WAS_ENABLED=0
+SYSTEMD_CHANGED=1
 install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-db-backup.service" /etc/systemd/system/lambda-db-backup.service
 install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-db-backup.timer" /etc/systemd/system/lambda-db-backup.timer
 install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-sync.service" /etc/systemd/system/lambda-sync.service
