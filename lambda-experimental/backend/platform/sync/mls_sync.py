@@ -473,7 +473,7 @@ def _sync_asa(target_connection: Any) -> dict[str, Any]:
     teams_written = 0
     try:
         teams = [
-            dict(item, team_id=item.get("team_id") or item.get("id"))
+            dict(item, team_id=item.get("team_id") or item.get("id"), season=0)
             for item in asa_source.get_teams()["items"]
         ]
         raw_teams = _raw_values("ASA", "teams", teams, retrieved_at, "team_id")
