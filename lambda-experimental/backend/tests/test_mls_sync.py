@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from backend.platform.sync.mls_sync import (
     STANDINGS_SQL, _asa_xg_rows, _history_row, _jsonable, _map_match_stats_group,
-    _map_venue_row, _raw_values, _schedule_row, _standing_row, _team_row,
+    _map_venue_row, _raw_values, _schedule_row, _standing_row, _team_row, main,
 )
 
 
@@ -179,3 +179,13 @@ def test_asa_xg_sync_accepts_source_id_alias_and_skips_missing_ids():
     assert len(rows) == 1
     assert rows[0][0:3] == ("asa-alias", 903, 2025)
     assert rows[0][7] == "matched"
+
+
+def test_partial_source_coverage_is_successful_sync_execution(monkeypatch, capsys):
+    monkeypatch.setattr(
+        "backend.platform.sync.mls_sync.sync_mls",
+        lambda: {"sync_id": 4, "status": "partial"},
+    )
+
+    assert main() == 0
+    assert '"status": "partial"' in capsys.readouterr().out

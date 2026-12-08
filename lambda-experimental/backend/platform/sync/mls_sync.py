@@ -850,7 +850,10 @@ def sync_mls() -> dict[str, Any]:
 def main() -> int:
     report = sync_mls()
     print(json.dumps(report, ensure_ascii=False))
-    return 0 if report["status"] == "completed" else 2
+    # A partial source-coverage report is a successful sync execution.
+    # Data quality remains visible in the JSON report and sync_journal;
+    # operational failures still raise and produce a non-zero service exit.
+    return 0
 
 
 if __name__ == "__main__":
