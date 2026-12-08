@@ -232,6 +232,51 @@ def test_match_detail_omits_missing_xg_lambda_and_stadium(monkeypatch):
     assert "lambda" not in payload["data"]
 
 
+def test_scheduled_match_detail_reads_schedule_and_recent_form(monkeypatch):
+    from backend.leagues.mls import screens
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.side_effect = [
+        (9003, "2026-12-10T20:00:00+00:00", "NS",
+         101, "Home FC", "https://cdn.example/home.png",
+         202, "Away FC", "https://cdn.example/away.png",
+         None, None, None, None, None, "Future Stadium", "Future City"),
+        None, None, None,
+    ]
+    cursor.fetchall.side_effect = [
+        [
+            (101, 9002, "2026-12-01T20:00:00+00:00", 101, "Home FC",
+             303, "Opponent FC", 2, 1),
+            (202, 8999, "2026-11-28T20:00:00+00:00", 404, "Rival FC",
+             202, "Away FC", 0, 2),
+        ],
+        [("2026-08-01T20:00:00+00:00", "Home FC", "Away FC", 1, 1)],
+        [],
+    ]
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+
+    payload = client.get("/api/v1/mls/matches/9003").json()
+
+    assert payload["database"] == "connected_read_only"
+    assert payload["data"]["status"] == "NS"
+    assert payload["data"]["stadium"] == {"name": "Future Stadium", "city": "Future City"}
+    assert payload["data"]["form"]["home_team"][0] == {
+        "date": "01.12.2026", "opponent": "Opponent FC",
+        "score": "2 : 1", "result": "W",
+    }
+    assert payload["data"]["form"]["away_team"][0] == {
+        "date": "28.11.2026", "opponent": "Rival FC",
+        "score": "2 : 0", "result": "W",
+    }
+    assert payload["data"]["form"]["head_to_head"][0]["score"] == "1 : 1"
+    sql = cursor.execute.call_args_list[0].args[0]
+    assert "FROM usa_mls.schedule AS s" in sql
+    assert "NOT EXISTS" in sql
+    assert connection.rollback.call_count == 1
+    assert connection.close.call_count == 1
+
+
 def test_match_detail_rejects_invalid_id_without_database_access(monkeypatch):
     from backend.leagues.mls import screens
     connect = MagicMock()
@@ -283,6 +328,8 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "Λ gazde" in html and "Λ oaspeți" in html
     assert "Scor la pauză" in html
     assert "Statistici meci" in html
+    assert "Formă recentă · ultimele 5" in html
+    assert "Meciuri directe" in html
     assert "ULTIMELE 5 MECIURI · URMĂTOARELE 3" in html
     assert "team-match-side selected" in html
     assert "team-match-total-label" in html
