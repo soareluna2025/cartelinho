@@ -2,7 +2,7 @@
 Description=Disabled compatibility timer; MLS recalculation is triggered only after successful sync
 
 [Timer]
-OnCalendar=
+OnCalendar=9999-12-31 00:00:00 UTC
 Unit=lambda-mls-learning.service
 
 [Install]
