@@ -2,7 +2,8 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from backend.platform.sync.mls_sync import (
-    MATCH_EVENTS_COLUMNS, MATCH_EVENTS_SQL, STANDINGS_SQL, _asa_xg_rows, _history_row,
+    MATCH_EVENTS_COLUMNS, MATCH_EVENTS_SQL, STANDINGS_SQL, _asa_xg_rows,
+    _assert_history_fixture_ids_match, _history_row,
     _jsonable, _map_match_event_row, _map_match_stats_group, _map_venue_row,
     _match_events_query, _match_stats_query, _raw_values, _schedule_row,
     _standing_row, _sync_match_events, _team_row, _teams_query, main,
@@ -379,3 +380,70 @@ def test_match_event_sync_reports_missing_source_columns_without_writing(monkeyp
         "missing_columns": ["comments"],
         "source_rows": 0,
     }
+
+
+
+class _FixtureIdCursor:
+    def __init__(self, rows):
+        self.rows = rows
+        self.query = None
+        self.params = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def execute(self, query, params):
+        self.query = query
+        self.params = params
+
+    def fetchall(self):
+        return [(value,) for value in self.rows]
+
+
+class _FixtureIdConnection:
+    def __init__(self, rows):
+        self.rows = rows
+        self.last_cursor = None
+
+    def cursor(self):
+        self.last_cursor = _FixtureIdCursor(self.rows)
+        return self.last_cursor
+
+
+def test_history_identity_check_accepts_exact_fixture_id_parity():
+    source = _FixtureIdConnection([101, 102, 103])
+    target = _FixtureIdConnection([103, 101, 102])
+
+    report = _assert_history_fixture_ids_match(source, target)
+
+    assert report["identity_match"] is True
+    assert report["source_match_count"] == 3
+    assert report["lambda_match_count"] == 3
+    assert report["source_only_fixture_ids_sample"] == []
+    assert report["lambda_only_fixture_ids_sample"] == []
+    assert "status_short IN ('FT', 'AET', 'PEN')" in source.last_cursor.query
+    assert "status_short IN ('FT', 'AET', 'PEN')" in target.last_cursor.query
+
+
+def test_history_identity_check_rejects_equal_counts_with_different_fixture_ids():
+    source = _FixtureIdConnection([101, 102, 103])
+    target = _FixtureIdConnection([101, 102, 999])
+
+    import pytest
+    with pytest.raises(RuntimeError, match="MLS fixture identity mismatch") as error:
+        _assert_history_fixture_ids_match(source, target)
+
+    assert "source_only_sample=[103]" in str(error.value)
+    assert "lambda_only_sample=[999]" in str(error.value)
+
+
+def test_history_identity_check_rejects_duplicate_source_fixture_ids():
+    source = _FixtureIdConnection([101, 101, 102])
+    target = _FixtureIdConnection([101, 102])
+
+    import pytest
+    with pytest.raises(RuntimeError, match="source_duplicates_sample=\\[101\\]"):
+        _assert_history_fixture_ids_match(source, target)
