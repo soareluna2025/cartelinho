@@ -8,6 +8,6 @@ OnSuccess=lambda-mls-calibration.service
 Type=oneshot
 User=postgres
 Group=postgres
-ExecStart=/opt/lambda-experimental/bin/backup-lambda-db.sh
+ExecStart=/opt/lambda-experimental/current/deploy/backup-lambda-db.sh
 Nice=10
 UMask=0077
