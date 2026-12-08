@@ -324,7 +324,7 @@ INSERT INTO usa_mls.teams (team_id, team_name, logo, venue_id)
 VALUES (10,'Home','https://example.test/home.png',7);
 INSERT INTO common.sync_journal (source_name, status, details)
 VALUES ('elefant+ASA','completed',
-        '{"source_match_count":1,"lambda_match_count":1}'::jsonb);
+        '{"source_match_count":2,"lambda_match_count":2}'::jsonb);
 SQL
   export PGUSER=postgres
   export PGPASSFILE=/tmp/lambda-update-ci-postgres.pgpass
