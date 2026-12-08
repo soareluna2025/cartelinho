@@ -137,6 +137,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
         "match_date": datetime(2026, 1, 1, tzinfo=timezone.utc),
         "status_short": "FT", "home_team_id": 1, "home_team_name": "Home",
         "away_team_id": 2, "away_team_name": "Away", "home_goals": 2, "away_goals": 1,
+        "home_ht": 1, "away_ht": 0, "referee": "Integration Referee",
         "venue_id": 123, "venue_name": "Stadium", "venue_city": "Denver",
     }
     writer = psycopg2.connect(dsn, user="lambda_sync", password=sync_password)
@@ -149,6 +150,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
         with writer.cursor() as cur:
             cur.execute("SELECT count(*) FROM usa_mls.matches WHERE fixture_id = 900001")
             assert cur.fetchone()[0] == 1
+            cur.execute("SELECT home_ht, away_ht, referee FROM usa_mls.matches WHERE fixture_id=900001")
+            assert cur.fetchone() == (1, 0, "Integration Referee")
             cur.execute("""
                 SELECT count(*) FROM common.raw_source_records
                 WHERE source_name='elefant' AND entity_type='fixtures_history'
@@ -216,6 +219,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone() == (123,)
             cur.execute("SELECT count(*) FROM usa_mls.match_stats_xg WHERE fixture_id = 900001")
             assert cur.fetchone()[0] == 1
+            cur.execute("SELECT payload->>'shots_on_goal' FROM common.raw_source_records WHERE entity_type='match_stats' AND source_id='900001:1'")
+            assert cur.fetchone() == ("6",)
             cur.execute("SELECT count(*) FROM usa_mls.venues WHERE venue_id = 123")
             assert cur.fetchone()[0] == 1
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_stats_xg', 'INSERT')")
