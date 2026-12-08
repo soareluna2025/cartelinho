@@ -1,6 +1,6 @@
 # Lambda
 
-Platformă independentă pentru motoare Lambda separate pe fiecare competiție. Nu este produs de ponturi, cote, pariuri sau predicții de meci.
+Platformă independentă pentru motoare Lambda separate pe fiecare competiție. În versiunea curentă, singurul motor de competiție implementat pentru SUA este MLS (`league_id=253`); alte competiții americane nu sunt încă înregistrate în motor. Nu este produs de ponturi, cote, pariuri sau predicții de meci.
 
 ## Prima interfață: MLS
 
