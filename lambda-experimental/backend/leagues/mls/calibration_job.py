@@ -141,7 +141,10 @@ def run_calibration() -> dict[str, Any]:
     chronological = run_database_benchmarks()
     features = run_database_feature_benchmarks()
     completed = chronological.get("status") == "completed" and features.get("status") == "completed"
-    eligible_base = chronological.get("eligible_base_candidates_all_validation_seasons", [])
+    eligible_base = chronological.get(
+        "eligible_base_candidates_all_validation_and_test_seasons",
+        chronological.get("eligible_base_candidates_all_validation_seasons", []),
+    )
     eligible_feature = features.get("eligible_features", [])
     season_comparison = []
     for season_report in chronological.get("results", []):
@@ -160,6 +163,9 @@ def run_calibration() -> dict[str, Any]:
         season_comparison.append({
             "season": season_report.get("season"),
             "selected_formula": (season_report.get("selected_parameters") or {}).get("formula_version"),
+            "selected_model_kind": (season_report.get("selected_parameters") or {}).get("model_kind"),
+            "selected_recency_half_life_days": (season_report.get("selected_parameters") or {}).get("recency_half_life_days"),
+            "selected_prior_matches": (season_report.get("selected_parameters") or {}).get("prior_matches"),
             "selected_league_base": (season_report.get("selected_parameters") or {}).get("league_base"),
             "test_matches": selected.get("evaluated_matches"),
             "paired_test_matches": paired.get("selected_test_matches"),
@@ -173,11 +179,26 @@ def run_calibration() -> dict[str, Any]:
             "selected_test_improvement_vs_active_pct": (
                 round(improvement_vs_active, 3) if improvement_vs_active is not None else None
             ),
+            "selected_test_mean_lambda_home": selected.get("mean_lambda_home"),
+            "selected_test_mean_goals_home": selected.get("mean_goals_home"),
+            "selected_test_mean_lambda_away": selected.get("mean_lambda_away"),
+            "selected_test_mean_goals_away": selected.get("mean_goals_away"),
+            "selected_test_home_advantage_ratio": selected.get("mean_home_advantage_ratio"),
+            "selected_test_lambda_bands": selected.get("lambda_bands"),
+            "selected_test_rating_fit": selected.get("rating_fit"),
+            "selected_test_team_ratings": selected.get("team_ratings"),
             "selected_validation_improvement_vs_12m_pct": validation.get("improvement_vs_12m_baseline_pct"),
             "active_validation_improvement_vs_12m_pct": active_validation.get("improvement_vs_12m_baseline_pct"),
         })
     eligible_candidates = (
-        [{"kind": "12m_league_base", "formula_version": version} for version in eligible_base]
+        [{
+            "kind": (
+                "simultaneous_poisson_attack_defence"
+                if version.startswith("mls-poisson-simultaneous-")
+                else "12m_rolling_window"
+            ),
+            "formula_version": version,
+        } for version in eligible_base]
         + [{"kind": "feature", "feature": str(item)} for item in eligible_feature]
     )
     report = {
@@ -189,6 +210,8 @@ def run_calibration() -> dict[str, Any]:
         "feature_benchmark": features,
         "eligible_features": features.get("eligible_features", []),
         "eligible_base_candidates": eligible_base,
+        "eligible_base_candidates_all_validation_and_test_seasons": eligible_base,
+        "base_candidate_promotion_gate": "same formula must beat 12m baseline and active formula in validation and test samples for 2024, 2025 and 2026",
         "eligible_candidates": eligible_candidates,
         "season_comparison": season_comparison,
         "active_formula_version": ACTIVE_CONFIG.version,

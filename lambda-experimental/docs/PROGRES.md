@@ -1,52 +1,47 @@
 # Lambda MLS — progres tehnic
 
 Ultima actualizare: 2026-12-08
-Branch: `feat/lambda-stage2-isolated-db`
-Baza de lucru verificată: `5447242f26c0f0aed70c22f9f5225f9d1d8635d1`
-Scope: exclusiv `lambda-experimental/` și workflow-urile Lambda.
+Branch: \`feat/lambda-stage2-isolated-db\`
+Baza de lucru verificată: \`baa8c03565073fee37d3d0c43837e2cbc845f761\`
+Scope: exclusiv \`lambda-experimental/\` și workflow-urile Lambda.
 
 ## E1 — Reprogramări și rollback
 
-Stare: GATA. Ambele workflow-uri CI sunt verzi pe commitul `32999c1b3c4707b534f56bec951a05dc3759544e`:
-- Lambda Experimental CI: SUCCESS (`48150834542`).
-- Lambda Existing Install Updater Integration CI: SUCCESS (`48150834584`).
-- Două cicluri de update + rollback au restaurat release-ul `3556fef`; codul lui a citit baza după migrarea 005.
+Stare: GATA. Ambele workflow-uri CI au fost verzi pe commitul \`32999c1b3c4707b534f56bec951a05dc3759544e\`.
+- Lambda Experimental CI: SUCCESS (\`48150834542\`).
+- Lambda Existing Install Updater Integration CI: SUCCESS (\`48150834584\`).
+- Cheia primară \`lambda_snapshots(fixture_id)\` rămâne neschimbată; istoricul reprogramărilor este separat.
+- Testul PostgreSQL verifică actualizarea snapshotului, arhivarea și blocarea modificărilor arbitrare.
 - AlohaScan și baza sursă nu au fost modificate; instalarea pe server nu a fost executată.
 
-## E2 — Excluderea cupelor și playoff-ului
+## E2 — Clasificarea istoricului MLS cu ASA
 
-Stare: în lucru pe branch-ul izolat. Clasificarea va folosi exclusiv câmpul sursă `round`; necunoscutele sunt excluse din model, nu deduse din dată. Ecranele de rezultate rămân neschimbate.
+Stare: GATA. Ambele workflow-uri CI sunt verzi pe același commit \`baa8c03565073fee37d3d0c43837e2cbc845f761\`.
+- Lambda Experimental CI: SUCCESS (\`48157265420\`).
+- Lambda Existing Install Updater Integration CI: SUCCESS (\`48157265404\`).
+- Sursa autoritară pentru istoricul MLS este \`ASA.games.knockout_game\`; nu se folosește \`round\` pentru meciurile istorice.
+- Sincronizarea ASA citește secvențial \`games\` și \`games/xgoals\` pentru 2018–2026, fără acumularea tuturor sezoanelor în memorie.
+- Meci potrivit ASA: \`knockout_game=true\` => playoff; \`false\` => regular, indiferent de dată. Sunt păstrate și playoff-urile din timpul sezonului, inclusiv în 2020.
+- Meci istoric fără potrivire: regular numai dacă kickoff-ul nu depășește ultimul kickoff regular ASA al sezonului și ambele echipe apar în meciurile regular ASA. Restul sunt excluse.
+- Meci viitor: \`round\` dacă există; fără câmp este regular provizoriu și va fi reclasificat la apariția în ASA. Coloana sursă \`round\` este opțională.
+- Controlul regular ASA se face separat pe fiecare sezon, toleranță maximă 2%. Dacă un sezon eșuează, jobul raportează eroarea și nu înlocuiește nicio clasificare istorică existentă.
+- Raportul jobului include regular, playoff, excluse și nepotrivite pentru fiecare sezon. Filtrul se aplică numai calculelor; sincronizarea și ecranele păstrează toate meciurile.
+- Valori de referință verificate pe server: 2024 — 493 regular / 29 playoff; 2025 — 510 / 30; 2026 — 510 / 25.
+- Testul de instalare/rollback folosește fixture-uri ASA sintetice pentru toate sezoanele 2018–2026 și verifică un playoff marcat \`knockout_game=true\` deși \`round\` spune Regular Season.
+- Nicio instalare nu a fost executată pe server; AlohaScan și baza sursă nu au fost modificate.
 
-### Probleme identificate în CI pe f0626810e3f7efda9a773d7c4ed92d481067141a
-- Testul PostgreSQL încerca să păstreze două rânduri în `lambda_snapshots`, deși schema de producție păstrează PK `(fixture_id)`; reprogramarea trebuie să actualizeze rândul curent.
-- `snapshots.py` folosea conflict target `(fixture_id, match_start)`, fără constrângere unică corespunzătoare.
-- Testul backup/restore modela o schemă cu PK compus, diferită de schema izolată existentă, și nu acoperea tabelul de istoric.
-- CI Lambda MLS: eșecuri la `test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres` și `test_custom_backup_restores_lambda_snapshots_and_job_status`.
-- CI updater/rollback: verde pe commitul de bază.
+## E3 — Reper 12 luni și Poisson ajustat după adversar
 
-### Reparații pregătite
-- Migrarea 005 rămâne aditivă și păstrează PK `fixture_id`; creează istoric cu cheie proprie compusă și drepturi distincte pentru `lambda_sync` / `lambda_web`.
-- Triggerul arhivează versiunea înghețată numai când același fixture primește un nou kickoff în viitor; modificările la kickoff trecut sau la valorile înghețate rămân interzise.
-- Codul snapshot folosește `ON CONFLICT (fixture_id)`; permite update numai pentru snapshot neînghețat încă viitor sau pentru reprogramare reală către viitor.
-- Testele PostgreSQL și backup/restore verifică un singur rând curent, arhivarea versiunii anterioare, privilegiile și restaurarea istoricului.
-
-### Reverificare CI pe fd550b1d99e7aa18e669c26887f9fd11ae6d2fc0
-- Updater/rollback a eșuat doar în testul nou de compatibilitate: arhiva Git a fost extrasă într-un prefix diferit de cel presupus. Testul caută acum automat rădăcina pachetului vechi.
-- CI MLS a identificat două probleme de test: aserțiunea căutând literal `WHERE ... frozen_at` nu corespundea expresiei SQL grupate, iar testul backup/restore reutiliza schema de integrare cu trigger și încerca să rescrie un snapshot istoric. Aserțiunea a fost corectată; backup/restore folosește acum baze izolate.
-- Triggerul verifică suplimentar că noul kickoff este deja salvat în `usa_mls.schedule`, nu doar că timestamp-ul este în viitor.
-
-### Reverificare CI pe 90b0b2a50789cf73af3da96d1a19597ef91d41da
-- Lambda Experimental CI: SUCCESS (toate testele, PostgreSQL real inclus).
-- Updater/rollback a trecut de update, sync și learning, dar testul de compatibilitate 3556fef a eșuat la importul pachetului sub `runuser`. Testul folosește acum Python direct, păstrând conexiunea PostgreSQL cu rolul lambda_web și passfile-ul său.
-- Triggerul verifică faptul că noul kickoff este deja salvat în schedule; testul acoperă și tentativa de mutare arbitrară în viitor.
-
-### Verificare rămasă
-- CI updater/rollback verde pe același SHA cu CI MLS.
-- Confirmare rollback fără atingerea AlohaScan, a serviciilor sau a bazei sursă.
+Stare: implementare în branch; CI-ul pentru această etapă urmează. Formula activă rămâne \`mls-lambda-w20-p8-v1\`; nu există promovare automată.
+- Reperul ligii este mobil pe ultimele 12 luni, cu medii separate pentru golurile gazdelor și oaspeților.
+- Candidat nou: model Poisson simultan cu ratinguri de atac și vulnerabilitate defensivă ajustate după adversar, estimate iterativ până la convergență.
+- Recency: half-life 90/180/365 zile. Shrinkage: prior de 4/8/12 pseudo-meciuri. Home advantage este păstrat prin ratele separate gazde/oaspeți.
+- Selecția parametrilor folosește numai sezonul anterior celui evaluat; testele 2024, 2025 și 2026 sunt cronologice și fără rezultate viitoare.
+- Toate variantele sunt evaluate pe exact același eșantion; raportul include devianță Poisson vs reper și formula activă, medii Lambda/goluri reale, benzi Lambda mică/medie/mare și ratingurile pe echipă.
+- O versiune este eligibilă numai dacă bate atât reperul de 12 luni, cât și formula activă în validare și în test pentru toate cele trei sezoane. Testul este poartă finală, nu este folosit la alegerea parametrilor.
+- Rezultatele rămân în benchmark/calibrare backend; nu se schimbă UI-ul sau formula activă.
 
 ## Etape ulterioare
-- E2: excludere cupe/playoff pe baza datelor explicite și raport de acoperire xG pe sezon.
-- E3: reper mobil 12 luni și model Poisson ajustat după adversar.
 - E4: semnal separat goluri/xG ASA/xG Aloha și tranziție între sezoane/echipe noi.
 - E5: testare izolată a factorilor contextuali; păstrare numai dacă îmbunătățesc validarea.
 - E6: candidat shadow, snapshot înghețat înainte de meci, eroare comparativă după meci, calibrare și comandă de update cu rollback automat.

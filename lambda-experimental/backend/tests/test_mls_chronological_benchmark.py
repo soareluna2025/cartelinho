@@ -1,7 +1,11 @@
 from datetime import date, timedelta
 from unittest.mock import call, MagicMock, patch
 
-from backend.platform.benchmarks.mls_chronological import _database_rows, evaluate_season
+from backend.platform.benchmarks.mls_chronological import (
+    _database_rows,
+    _eligible_candidate_versions,
+    evaluate_season,
+)
 
 
 def _rows():
@@ -180,11 +184,21 @@ def test_benchmark_compares_separate_12m_home_away_base_with_exact_active_formul
     )
     candidates = report["candidate_validation"]
     active = next(item for item in candidates if item["league_base"] == "all_history")
-    rolling = [item for item in candidates if item["league_base"] == "12m"]
+    rolling = [
+        item for item in candidates
+        if item["league_base"] == "12m" and item["model_kind"] == "rolling_window"
+    ]
+    opponent_adjusted = [
+        item for item in candidates
+        if item["league_base"] == "12m" and item["model_kind"] == "opponent_adjusted"
+    ]
 
     assert len(rolling) == 9
     assert {item["window"] for item in rolling} == {10, 20, 30}
     assert {item["prior_matches"] for item in rolling} == {4.0, 8.0, 12.0}
+    assert len(opponent_adjusted) == 9
+    assert {item["recency_half_life_days"] for item in opponent_adjusted} == {90, 180, 365}
+    assert {item["prior_matches"] for item in opponent_adjusted} == {4.0, 8.0, 12.0}
     assert active["formula_version"] == "mls-lambda-w20-p8-v1"
     assert report["baseline_home_away_separate"] is True
     assert report["candidate_league_base"] == "previous_12_calendar_months"
@@ -208,6 +222,17 @@ def test_active_formula_is_scored_on_the_same_test_matches_as_selected_candidate
     assert paired["selected_test_matches"] == paired["active_test_matches"]
     assert paired["validation_same_sample"] is True
     assert len(set(paired["validation_match_counts"].values())) == 1
+    assert len(report["candidate_test"]) == 19
+    assert len(set(paired["test_match_counts"].values())) == 1
+    assert selected_test["mean_lambda_total"] is not None
+    assert selected_test["mean_goals_total"] is not None
+    assert set(selected_test["lambda_bands"]) == {"low", "medium", "high"}
+    poisson_candidate = next(
+        item for item in report["candidate_test"]
+        if item["model_kind"] == "opponent_adjusted"
+    )
+    assert poisson_candidate["rating_fit"]["data_leakage"] is False
+    assert len(poisson_candidate["team_ratings"]) == 2
 
 
 
@@ -220,3 +245,40 @@ def test_database_benchmark_query_filters_regular_season_only():
         list(_database_rows(2026))
     query = cursor.execute.call_args.args[0]
     assert "competition_phase = 'regular_season'" in query
+
+
+
+def test_candidate_promotion_requires_validation_and_test_improvement_in_all_seasons():
+    def item(version, baseline, active, count=40):
+        return {
+            "formula_version": version, "league_base": "12m",
+            "evaluated_matches": count,
+            "improvement_vs_12m_baseline_pct": baseline,
+            "improvement_vs_active_formula_pct": active,
+        }
+
+    reports = []
+    for season in (2024, 2025, 2026):
+        validation = [item("candidate-a", 1.0, 1.0), item("candidate-b", 2.0, 2.0)]
+        test = [item("candidate-a", 1.0, 1.0), item("candidate-b", 2.0, 2.0)]
+        if season == 2025:
+            test[1] = item("candidate-b", 2.0, -0.1)
+        reports.append({
+            "season": season, "status": "evaluated",
+            "candidate_validation": validation, "candidate_test": test,
+            "paired_evaluation": {"validation_same_sample": True, "test_same_sample": True},
+        })
+
+    assert _eligible_candidate_versions(reports) == ["candidate-a"]
+
+
+def test_candidate_promotion_fails_closed_when_any_test_season_is_not_evaluated():
+    reports = [
+        {"season": 2024, "status": "evaluated", "candidate_validation": [], "candidate_test": [],
+         "paired_evaluation": {"validation_same_sample": True, "test_same_sample": True}},
+        {"season": 2025, "status": "evaluated", "candidate_validation": [], "candidate_test": [],
+         "paired_evaluation": {"validation_same_sample": True, "test_same_sample": True}},
+        {"season": 2026, "status": "insufficient_test_data", "candidate_validation": [], "candidate_test": [],
+         "paired_evaluation": {"validation_same_sample": True, "test_same_sample": True}},
+    ]
+    assert _eligible_candidate_versions(reports) == []
