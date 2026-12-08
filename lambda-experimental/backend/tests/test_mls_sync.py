@@ -330,7 +330,7 @@ def test_match_event_sync_does_not_delete_fixture_when_source_has_no_events(monk
     from unittest.mock import MagicMock
 
     connection = MagicMock()
-    monkeypatch.setattr(mls_sync, "_source_columns", lambda *_args: set(MATCH_EVENTS_COLUMNS))
+    monkeypatch.setattr(mls_sync, "_source_columns", lambda *args, **kwargs: set(MATCH_EVENTS_COLUMNS))
     monkeypatch.setattr(mls_sync, "_stream_rows", lambda *_args: [])
     report = _sync_match_events(object(), connection)
 
@@ -362,25 +362,30 @@ def test_match_event_sync_deduplicates_identical_source_rows_before_insert(monke
     assert "DISTINCT ON (fixture_id, source_event_key)" in _match_events_query()
 
 
-def test_match_event_sync_reports_missing_source_columns_without_writing(monkeypatch):
+def test_match_event_sync_raises_for_missing_source_columns_without_writing(monkeypatch):
+    import pytest
+    from unittest.mock import MagicMock
+    from backend.platform.sync import mls_sync
+
+    source = MagicMock()
     monkeypatch.setattr(
-        "backend.platform.sync.mls_sync._source_columns",
-        lambda _connection, _table, **_kwargs: set(MATCH_EVENTS_COLUMNS) - {"comments"},
+        mls_sync, "_source_columns",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            RuntimeError("Required source columns missing from public.match_events: comments")
+        ),
     )
+    connection = MagicMock()
     monkeypatch.setattr(
-        "backend.platform.sync.mls_sync._sync_source_table",
-        lambda *_args: (_ for _ in ()).throw(AssertionError("must not write")),
+        mls_sync, "_replace_match_event_fixture",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("must not write")),
     )
 
-    report = _sync_match_events(object(), object())
+    with pytest.raises(RuntimeError, match="Required source columns.*comments"):
+        _sync_match_events(source, connection)
 
-    assert report == {
-        "status": "unavailable",
-        "reason": "missing_columns",
-        "missing_columns": ["comments"],
-        "source_rows": 0,
-    }
-
+    connection.cursor.assert_not_called()
+    connection.commit.assert_not_called()
+    connection.rollback.assert_not_called()
 
 
 class _FixtureIdCursor:
