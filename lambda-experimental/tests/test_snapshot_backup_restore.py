@@ -13,7 +13,8 @@ import pytest
 @pytest.mark.skipif(
     not os.environ.get("LAMBDA_TEST_DATABASE_URL")
     or not shutil.which("pg_dump")
-    or not shutil.which("pg_restore")\n    or not shutil.which("psql"),
+    or not shutil.which("pg_restore")
+    or not shutil.which("psql"),
     reason="PostgreSQL client tools and test database URL are required",
 )
 def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
@@ -87,10 +88,10 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
     # Newer pg_dump clients emit transaction_timeout, which PostgreSQL 14
     # does not recognize. Remove only that client-version setting before replay.
     sql = restore_sql.read_text(encoding="utf-8")
-    sql = "\\n".join(
+    sql = "\n".join(
         line for line in sql.splitlines()
         if not line.strip().lower().startswith("set transaction_timeout")
-    ) + "\\n"
+    ) + "\n"
     restore_sql.write_text(sql, encoding="utf-8")
     subprocess.run(
         ["psql", "--set=ON_ERROR_STOP=1", "--dbname", target_url, "--file", str(restore_sql)],
