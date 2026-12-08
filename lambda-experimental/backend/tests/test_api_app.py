@@ -176,8 +176,11 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "logo.src=MLS_LOGO_URL" in html
     assert "const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png'" in html
     assert "team_logo" in html
-    assert "Următoarele 3 meciuri" in html
-    assert "Ultimele 5 meciuri" in html
+    assert 'id="teamMatches"' in html
+    assert "ULTIMELE 5 MECIURI · URMĂTOARELE 3" in html
+    assert "team-match-side selected" in html
+    assert "team-match-total-label" in html
+    assert "'PROGRAMAT'" in html or "PROGRAMAT" in html
     assert "CIFRE DE EXEMPLU" not in html
     assert "Nashville SC" not in html
     assert "2,95" not in html
