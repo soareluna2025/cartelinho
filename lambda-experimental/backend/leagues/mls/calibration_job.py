@@ -143,6 +143,25 @@ def run_calibration() -> dict[str, Any]:
     completed = chronological.get("status") == "completed" and features.get("status") == "completed"
     eligible_base = chronological.get("eligible_base_candidates_all_validation_seasons", [])
     eligible_feature = features.get("eligible_features", [])
+    season_comparison = []
+    for season_report in chronological.get("results", []):
+        selected = season_report.get("test") or {}
+        active_test = season_report.get("active_formula_test") or {}
+        validation = season_report.get("validation") or {}
+        active_validation = season_report.get("active_formula_validation") or {}
+        season_comparison.append({
+            "season": season_report.get("season"),
+            "selected_formula": (season_report.get("selected_parameters") or {}).get("formula_version"),
+            "selected_league_base": (season_report.get("selected_parameters") or {}).get("league_base"),
+            "test_matches": selected.get("evaluated_matches"),
+            "test_12m_baseline_deviance": selected.get("baseline_12m_poisson_deviance_per_match"),
+            "selected_test_deviance": selected.get("model_poisson_deviance_per_match"),
+            "selected_test_improvement_vs_12m_pct": selected.get("improvement_vs_12m_baseline_pct"),
+            "active_test_deviance": active_test.get("model_poisson_deviance_per_match"),
+            "active_test_improvement_vs_12m_pct": active_test.get("improvement_vs_12m_baseline_pct"),
+            "selected_validation_improvement_vs_12m_pct": validation.get("improvement_vs_12m_baseline_pct"),
+            "active_validation_improvement_vs_12m_pct": active_validation.get("improvement_vs_12m_baseline_pct"),
+        })
     eligible_candidates = (
         [{"kind": "12m_league_base", "formula_version": version} for version in eligible_base]
         + [{"kind": "feature", "formula_version": item.get("formula_version"), **item}
@@ -158,6 +177,7 @@ def run_calibration() -> dict[str, Any]:
         "eligible_features": features.get("eligible_features", []),
         "eligible_base_candidates": eligible_base,
         "eligible_candidates": eligible_candidates,
+        "season_comparison": season_comparison,
         "active_formula_version": ACTIVE_CONFIG.version,
         "active_formula_changed": False,
         "automatic_promotion": False,
@@ -177,6 +197,7 @@ def main() -> int:
         "test_seasons": report["test_seasons"],
         "eligible_features": report["eligible_features"],
         "eligible_candidates": report.get("eligible_candidates", []),
+        "season_comparison": report.get("season_comparison", []),
         "active_formula_version": report["active_formula_version"],
         "active_formula_changed": report["active_formula_changed"],
         "automatic_promotion": report["automatic_promotion"],
