@@ -71,7 +71,8 @@ def test_setup_and_updater_apply_ordered_idempotent_migrations_only_to_lambda_db
     assert f'"$RELEASE"/deploy/sql/{migration_glob}' in updater
     assert '-p "$PG_PORT" -U "$SYNC_ROLE" -d lambda' in setup
     assert '-f "$migration"' in setup
-    assert "-p 5433 -d lambda -f \"$migration\"" in updater
+    assert 'runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda < "$migration"' in updater
+    assert "-p 5433 -d lambda -f \"$migration\"" not in updater
     assert updater.index('for migration in') < updater.index("-m backend.platform.db.lambda_preflight")
     assert "002-mls-calendar-2027.sql" not in updater
 

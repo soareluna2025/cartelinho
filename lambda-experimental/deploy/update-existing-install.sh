@@ -163,7 +163,9 @@ find "$RELEASE" -type f -exec chmod 0640 {} +
 
 for migration in "$RELEASE"/deploy/sql/[0-9][0-9][0-9]-*.sql; do
     [[ -f "$migration" ]] || continue
-    runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -f "$migration" \
+    # Feed the SQL through stdin: postgres must not need filesystem traversal
+    # into the root:lambda-web release tree (directories are intentionally 0750).
+    runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda < "$migration" \
         || fail "Lambda database migration failed: $(basename "$migration")."
 done
 
