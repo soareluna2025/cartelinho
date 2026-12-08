@@ -75,7 +75,7 @@ def _read_upcoming_fixtures(cursor: Any) -> tuple[list[dict[str, Any]], str]:
         FROM usa_mls.schedule
         WHERE league_id = %s AND match_date > NOW()
           AND UPPER(BTRIM(COALESCE(status_short, 'NS'))) NOT IN
-              ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')
+              ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')
         ORDER BY match_date ASC, fixture_id ASC
         """,
         (_configured_league_id(),),
