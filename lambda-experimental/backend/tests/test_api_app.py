@@ -383,8 +383,8 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "Lambda total MLS" not in html
     assert 'id="usaCard"' in html
     assert 'id="usaPanel"' in html
-    assert 'id="usaToggle" type="button" aria-expanded="true"' in html
-    assert '<div class="usa-card-content" id="usaPanel">' in html
+    assert 'id="usaToggle" type="button" aria-expanded="false"' in html
+    assert '<div class="usa-card-content" id="usaPanel" hidden>' in html
     assert "Clasamentele MLS nu sunt disponibile momentan" in html
     assert "button.id=section.id==='west'?'openWest'" in html
     assert "section.id==='east'?'openEast'" in html
@@ -392,19 +392,22 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "logo.src=MLS_LOGO_URL" in html
     assert "const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png'" in html
     assert "team_logo" in html
-    assert 'id="teamMatches"' in html
+    assert 'id="teamLastMatches"' in html
+    assert 'id="teamNextMatches"' in html
     assert 'id="match"' in html
     assert 'id="matchContent"' in html
     assert "openMatch(m.fixture_id)" in html
     assert "api('/mls/matches/'+encodeURIComponent(fixtureId))" in html
     assert "teamScrollY" in html
-    assert "Aloha xG" in html and "ASA xG" in html
-    assert "Λ gazde" in html and "Λ oaspeți" in html
-    assert "Scor la pauză" in html
-    assert "Statistici meci" in html
-    assert "Formă recentă · ultimele 5" in html
-    assert "Meciuri directe" in html
-    assert "ULTIMELE 5 MECIURI · URMĂTOARELE 3" in html
+    assert "xG Aloha" in html and "xG ASA" in html
+    assert "Λ gazde" in html and "Λ total" in html and "Λ oaspeți" in html
+    assert "pauză " in html
+    assert "'STATISTICI'" in html
+    assert "'FORMĂ, ULTIMELE 5'" in html
+    assert "'MECIURI DIRECTE'" in html
+    assert 'id="teamLastTitle">ULTIMELE 5</h2>' in html
+    assert 'id="teamNextTitle">URMĂTOARELE 3</h2>' in html
+    assert "Formula Lambda" not in html
     assert "team-match-side selected" in html
     assert "team-match-total-label" in html
     assert "'PROGRAMAT'" in html or "PROGRAMAT" in html

@@ -249,7 +249,8 @@ def test_match_events_query_reads_only_mls_completed_fixtures_and_all_granted_co
     assert "JOIN public.fixtures_history AS h ON h.fixture_id = e.fixture_id" in query
     assert "h.league_id = %s AND h.status_short IN ('FT', 'AET', 'PEN')" in query
     assert "md5(jsonb_build_array(" in query
-    assert "ORDER BY e.fixture_id, source_event_key" in query
+    assert "DISTINCT ON (fixture_id, source_event_key)" in query
+    assert "ORDER BY fixture_id, source_event_key" in query
 
 
 def test_match_event_mapping_preserves_nullable_fields_and_raw_payload():
