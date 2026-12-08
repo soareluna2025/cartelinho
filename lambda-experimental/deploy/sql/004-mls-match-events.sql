@@ -26,3 +26,10 @@ CREATE INDEX IF NOT EXISTS match_events_fixture_time_idx
 
 CREATE INDEX IF NOT EXISTS match_events_team_player_idx
     ON usa_mls.match_events (team_id, player_id);
+
+-- The updater applies migrations as postgres; set explicit ownership and grants
+-- so the dedicated sync and web roles work regardless of the migration runner.
+ALTER TABLE usa_mls.match_events OWNER TO lambda_sync;
+REVOKE ALL ON TABLE usa_mls.match_events FROM PUBLIC;
+GRANT SELECT ON TABLE usa_mls.match_events TO lambda_web;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE usa_mls.match_events TO lambda_sync;

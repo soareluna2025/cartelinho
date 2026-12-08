@@ -52,6 +52,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             cur.execute(CALENDAR_SQL.read_text(encoding="utf-8"))
             cur.execute(SNAPSHOT_STATUS_SQL.read_text(encoding="utf-8"))
             cur.execute(MATCH_EVENTS_SQL.read_text(encoding="utf-8"))
+            cur.execute(MATCH_EVENTS_SQL.read_text(encoding="utf-8"))
             cur.execute("RESET ROLE")
             cur.execute("SELECT has_function_privilege('lambda_web', 'usa_mls.guard_lambda_snapshot_immutability()', 'EXECUTE')")
             assert cur.fetchone()[0] is False
@@ -110,6 +111,12 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'INSERT')")
             assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_events', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_events', 'INSERT')")
+            assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_sync', 'usa_mls.match_events', 'INSERT')")
+            assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_events', 'SELECT')")
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_events', 'INSERT')")
@@ -255,6 +262,10 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone() == (123,)
             cur.execute("SELECT count(*) FROM usa_mls.match_events WHERE fixture_id = 900001")
             assert cur.fetchone()[0] == 1
+            cur.execute("SELECT count(*) FROM usa_mls.match_events WHERE fixture_id = 900001")
+            assert cur.fetchone()[0] == 1
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_events', 'INSERT')")
+            assert cur.fetchone()[0] is False
             cur.execute("SELECT count(*) FROM usa_mls.match_stats_xg WHERE fixture_id = 900001")
             assert cur.fetchone()[0] == 1
             cur.execute("SELECT payload->>'shots_on_goal' FROM common.raw_source_records WHERE entity_type='match_stats' AND source_id='900001:1'")
