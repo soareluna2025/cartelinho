@@ -62,3 +62,14 @@ def test_isolated_postgres_setup_restores_systemd_units_and_timer_on_failure():
     assert 'systemctl daemon-reload >/dev/null 2>&1 || true' in script
     assert 'systemctl start lambda-db-backup.timer' in script
     assert 'systemctl stop lambda-db-backup.timer' in script
+
+
+
+def test_systemd_rollback_does_not_undo_intentional_partial_bootstrap():
+    script = (
+        Path(__file__).resolve().parents[2]
+        / "deploy"
+        / "setup-isolated-postgres.sh"
+    ).read_text(encoding="utf-8")
+
+    assert 'if [[ "$rc" -ne 0 && "$SYSTEMD_CHANGED" -eq 1 && "$KEEP_CLUSTER" -eq 0' in script
