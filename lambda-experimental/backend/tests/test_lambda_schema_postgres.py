@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import secrets
 
 import psycopg2
 import pytest
@@ -10,18 +11,13 @@ SCHEMA_SQL = PROJECT / "deploy" / "sql" / "001-lambda-schema.sql"
 CALENDAR_SQL = PROJECT / "deploy" / "sql" / "002-mls-calendar-2027.sql"
 
 
-def _dsn_for_user(dsn: str, user: str) -> str:
-    from urllib.parse import urlsplit, urlunsplit
-    parsed = urlsplit(dsn)
-    return urlunsplit((parsed.scheme, f"{user}@{parsed.hostname}:{parsed.port}", parsed.path,
-                       parsed.query, parsed.fragment))
-
-
 def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
     dsn = os.environ.get("LAMBDA_TEST_DATABASE_URL")
     if not dsn:
         pytest.skip("CI-only real PostgreSQL integration test")
 
+    sync_password = secrets.token_urlsafe(24)
+    web_password = secrets.token_urlsafe(24)
     admin = psycopg2.connect(dsn)
     admin.autocommit = True
     try:
@@ -40,6 +36,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
                 END
                 $roles$
             """)
+            cur.execute("ALTER ROLE lambda_sync PASSWORD %s", (sync_password,))
+            cur.execute("ALTER ROLE lambda_web PASSWORD %s", (web_password,))
             cur.execute("GRANT CONNECT, CREATE ON DATABASE lambda_test TO lambda_sync")
             cur.execute("GRANT CONNECT ON DATABASE lambda_test TO lambda_web")
             cur.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
@@ -121,7 +119,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
         "away_team_id": 2, "away_team_name": "Away", "home_goals": 2, "away_goals": 1,
         "venue_id": 123, "venue_name": "Stadium", "venue_city": "Denver",
     }
-    writer = psycopg2.connect(dsn, user="lambda_sync")
+    writer = psycopg2.connect(dsn, user="lambda_sync", password=sync_password)
     try:
         for _ in range(2):
             _write_batch(
@@ -180,13 +178,13 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
 
     from backend.platform.db.lambda_preflight import run_lambda_preflight
 
-    preflight_connection = psycopg2.connect(_dsn_for_user(dsn, "lambda_web"))
+    preflight_connection = psycopg2.connect(dsn, user="lambda_web", password=web_password)
     preflight_connection.autocommit = True
     report = run_lambda_preflight(lambda: preflight_connection)
     assert report["ready"] is True
     assert report["finished_matches"] == 1
 
-    web = psycopg2.connect(_dsn_for_user(dsn, "lambda_web"))
+    web = psycopg2.connect(dsn, user="lambda_web", password=web_password)
     web.autocommit = True
     try:
         with web.cursor() as cur:
