@@ -237,6 +237,61 @@ for attempt in $(seq 1 30); do
     sleep 1
 done
 [[ "$HEALTHY" -eq 1 ]] || fail "Updated API did not pass /health on port 8502."
+
+# Exercise the real read-only team endpoint before enabling daily sync.
+TEAM_ID=$(curl --silent --show-error --fail --max-time 10 \
+    http://127.0.0.1:8502/api/v1/mls/standings/west |
+    "$VENV/bin/python" -c '
+import json
+import sys
+payload = json.load(sys.stdin)
+if payload.get("database") != "connected_read_only":
+    raise SystemExit("MLS standings are not backed by the isolated read-only database")
+teams = payload.get("data") or []
+team = next((row for row in teams if row.get("id")), None)
+if team is None:
+    raise SystemExit("No MLS team is available for the live Lambda consistency check")
+print(int(team["id"]))
+') || fail "Could not obtain an MLS team for the live Lambda consistency check."
+
+curl --silent --show-error --fail --max-time 20 \
+    "http://127.0.0.1:8502/api/v1/mls/teams/$TEAM_ID" |
+    "$VENV/bin/python" -c '
+import json
+import sys
+from decimal import Decimal, InvalidOperation
+payload = json.load(sys.stdin)
+if payload.get("database") != "connected_read_only":
+    raise SystemExit("MLS team endpoint is not backed by the isolated read-only database")
+data = payload.get("data") or {}
+matches = (data.get("next_three") or []) + (data.get("last_five") or [])
+def number(value):
+    if value in (None, "", "—"):
+        return None
+    try:
+        return Decimal(str(value).replace(",", "."))
+    except InvalidOperation:
+        raise SystemExit("Invalid Lambda value returned by the MLS team endpoint")
+checked = 0
+for match in matches:
+    own = number(match.get("lambda_team"))
+    opponent = number(match.get("lambda_opponent"))
+    total = number(match.get("lambda_total"))
+    if own is None or opponent is None or total is None:
+        continue
+    if abs((own + opponent) - total) > Decimal("0.011"):
+        raise SystemExit(
+            "Lambda consistency failure for fixture {}: {} + {} != {}".format(
+                match.get("fixture_id", "unknown"), own, opponent, total
+            )
+        )
+    checked += 1
+if checked == 0:
+    raise SystemExit("No complete match Lambda triplet was available for live verification")
+print("Live Lambda consistency verified: team + opponent = total on {} match rows (team {}).".format(
+    checked, data.get("team_id")
+))
+' || fail "Live Lambda consistency check failed; automatic rollback will restore the previous release."
 if [[ "$(cat "$BACKUP_DIR/learning-timer-was-active")" == 1 ]]; then
     systemctl is-active --quiet "$LEARNING_TIMER" || fail "Previously active learning timer is no longer active."
 fi
