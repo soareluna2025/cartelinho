@@ -340,11 +340,21 @@ def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[st
     optional_team_name = "ms.team_name" if "team_name" in columns else "NULL::text"
     optional_created = "ms.created_at" if "created_at" in columns else "NULL::timestamptz"
     optional_prevented = "ms.goals_prevented" if "goals_prevented" in columns else "NULL::numeric"
+    stat_fields = (
+        "shots_on_goal", "shots_total", "blocked_shots", "shots_insidebox",
+        "shots_outsidebox", "fouls", "corner_kicks", "offsides",
+        "ball_possession", "yellow_cards", "red_cards", "goalkeeper_saves",
+        "total_passes", "passes_accurate", "pass_percentage",
+    )
+    optional_stats = ", ".join(
+        f"ms.{field}" if field in columns else f"NULL AS {field}"
+        for field in stat_fields
+    )
     order_created = "ms.created_at NULLS FIRST" if "created_at" in columns else "ms.fixture_id"
     query = f"""
         SELECT ms.fixture_id, ms.team_id, {optional_team_name} AS team_name,
                ms.expected_goals, {optional_created} AS created_at,
-               {optional_prevented} AS goals_prevented,
+               {optional_prevented} AS goals_prevented, {optional_stats},
                h.season, f.home_team_id, f.away_team_id
         FROM public.match_stats ms
         JOIN public.fixtures f ON f.fixture_id = ms.fixture_id
