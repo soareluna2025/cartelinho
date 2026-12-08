@@ -49,6 +49,35 @@ def test_overview_has_total_and_only_west_east(monkeypatch):
     assert "Cup" not in response.text
 
 
+def test_overview_keeps_mls_sections_when_optional_metadata_fails(monkeypatch):
+    from backend.leagues.mls import screens
+
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.side_effect = [(2026,), (None,)]
+    cursor.fetchall.side_effect = RuntimeError("optional telemetry table unavailable")
+
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+    monkeypatch.setattr(
+        screens, "_calendar_data",
+        lambda cursor: (_ for _ in ()).throw(RuntimeError("calendar unavailable")),
+    )
+    monkeypatch.setattr(
+        screens, "_available_group_names",
+        lambda cursor, season: ["Western Conference", "Eastern Conference"],
+    )
+
+    payload = client.get("/api/v1/mls/overview").json()
+
+    assert payload["database"] == "connected_read_only"
+    assert payload["data"]["season"] == 2026
+    assert [item["id"] for item in payload["data"]["sections"]] == ["west", "east"]
+    assert payload["data"]["last_sync_status"] == "never_run"
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()
+
+
 def test_standings_uses_latest_season_rank_and_team_logo(monkeypatch):
     from backend.leagues.mls import screens
     connection = MagicMock()
