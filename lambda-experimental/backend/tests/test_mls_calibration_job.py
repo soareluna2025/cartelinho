@@ -26,6 +26,48 @@ def test_run_calibration_persists_report_without_changing_active_formula(monkeyp
     assert len(archives) == 2
 
 
+def test_calibration_report_exposes_paired_active_test_comparison(monkeypatch, tmp_path):
+    monkeypatch.setenv("LAMBDA_MLS_CALIBRATION_REPORT_DIR", str(tmp_path))
+    monkeypatch.setattr(calibration_job, "connect_lambda_writer", lambda: MagicMock())
+    monkeypatch.setattr(calibration_job, "run_database_benchmarks", lambda: {
+        "status": "completed",
+        "eligible_base_candidates_all_validation_seasons": ["mls-lambda-12m-w20-p12-experiment"],
+        "results": [{
+            "season": 2026,
+            "selected_parameters": {
+                "formula_version": "mls-lambda-12m-w20-p12-experiment",
+                "league_base": "12m",
+            },
+            "test": {
+                "evaluated_matches": 500,
+                "model_poisson_deviance_per_match": 2.2,
+                "baseline_12m_poisson_deviance_per_match": 2.3,
+                "improvement_vs_12m_baseline_pct": 4.348,
+            },
+            "active_formula_test": {
+                "evaluated_matches": 500,
+                "model_poisson_deviance_per_match": 2.4,
+                "improvement_vs_12m_baseline_pct": -4.348,
+            },
+            "paired_evaluation": {
+                "test_same_sample": True,
+                "selected_test_matches": 500,
+            },
+        }],
+    })
+    monkeypatch.setattr(calibration_job, "run_database_feature_benchmarks", lambda: {
+        "status": "completed", "eligible_features": [],
+    })
+
+    report = calibration_job.run_calibration()
+    comparison = report["season_comparison"][0]
+
+    assert comparison["test_same_sample"] is True
+    assert comparison["paired_test_matches"] == 500
+    assert comparison["active_test_matches"] == 500
+    assert comparison["selected_test_improvement_vs_active_pct"] == 8.333
+
+
 def test_run_calibration_reports_partial_when_experiment_is_incomplete(monkeypatch, tmp_path):
     monkeypatch.setenv("LAMBDA_MLS_CALIBRATION_REPORT_DIR", str(tmp_path))
     monkeypatch.setattr(calibration_job, "connect_lambda_writer", lambda: MagicMock())
