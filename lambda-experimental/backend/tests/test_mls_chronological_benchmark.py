@@ -75,7 +75,7 @@ def test_2024_uses_2023_validation_and_does_not_read_later_seasons():
 def test_missing_validation_season_falls_back_to_fixed_active_formula():
     rows = [row for row in _rows() if row["season"] != 2023]
     report = evaluate_season(lambda maximum: [row for row in rows if row["season"] <= maximum], 2024)
-    assert report["selection_status"] == "fallback_active_no_candidate_beats_12m_baseline"
+    assert report["selection_status"] == "fallback_active_no_12m_candidate_beats_active_and_baseline"
     assert report["selected_parameters"]["formula_version"] == "mls-lambda-w20-p8-v1"
     assert report["active_formula_changed"] is False
 
