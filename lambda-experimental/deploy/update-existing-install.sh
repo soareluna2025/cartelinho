@@ -209,6 +209,39 @@ PASSFILE=$SECRETS/lambda-web.pgpass
 
 command -v psql >/dev/null || fail "psql is required to apply additive Lambda migrations."
 
+# Grant only the MLS event columns required by the read-only Lambda source reader.
+# PostgreSQL GRANT is additive and idempotent; no source rows or table definitions change.
+runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p 5432 -d elefant <<'SQL'
+DO $grant$
+DECLARE
+    required_columns TEXT[] := ARRAY[
+        'fixture_id', 'elapsed', 'elapsed_extra', 'team_id', 'player_id',
+        'player_name', 'assist_id', 'assist_name', 'type', 'detail', 'comments'
+    ];
+    missing_columns TEXT[];
+BEGIN
+    SELECT array_agg(required_column ORDER BY required_column)
+    INTO missing_columns
+    FROM unnest(required_columns) AS required_column
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'match_events'
+          AND column_name = required_column
+    );
+    IF missing_columns IS NOT NULL THEN
+        RAISE EXCEPTION 'Required public.match_events columns are missing: %',
+            array_to_string(missing_columns, ', ');
+    END IF;
+END
+$grant$;
+GRANT SELECT (fixture_id, elapsed, elapsed_extra, team_id, player_id, player_name,
+              assist_id, assist_name, type, detail, comments)
+ON TABLE public.match_events TO cartelinho_reader;
+SQL
+
+
 git -C "$ROOT" fetch --no-tags origin "$BRANCH"
 COMMIT=$(git -C "$ROOT" rev-parse FETCH_HEAD)
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "Could not resolve update commit."
