@@ -445,7 +445,7 @@ ON CONFLICT (fixture_id) DO UPDATE SET
 WHERE usa_mls.lambda_snapshots.frozen_at IS NULL
   AND usa_mls.lambda_snapshots.match_start > clock_timestamp();
 SQL
-  runuser -u lambda-web -- env \
+  env \
     PGPASSFILE="$ROOT/secrets/lambda-web.pgpass" \
     PYTHONPATH="$LEGACY_PROJECT:$LEGACY_PROJECT/src" \
     "$LAMBDA_CI_PYTHON" - <<'PY'

@@ -27,9 +27,13 @@ Stare: în lucru; nu declara etapa gata până când ambele workflow-uri CI sunt
 - CI MLS a identificat două probleme de test: aserțiunea căutând literal `WHERE ... frozen_at` nu corespundea expresiei SQL grupate, iar testul backup/restore reutiliza schema de integrare cu trigger și încerca să rescrie un snapshot istoric. Aserțiunea a fost corectată; backup/restore folosește acum baze izolate.
 - Triggerul verifică suplimentar că noul kickoff este deja salvat în `usa_mls.schedule`, nu doar că timestamp-ul este în viitor.
 
+### Reverificare CI pe 90b0b2a50789cf73af3da96d1a19597ef91d41da
+- Lambda Experimental CI: SUCCESS (toate testele, PostgreSQL real inclus).
+- Updater/rollback a trecut de update, sync și learning, dar testul de compatibilitate 3556fef a eșuat la importul pachetului sub `runuser`. Testul folosește acum Python direct, păstrând conexiunea PostgreSQL cu rolul lambda_web și passfile-ul său.
+- Triggerul verifică faptul că noul kickoff este deja salvat în schedule; testul acoperă și tentativa de mutare arbitrară în viitor.
+
 ### Verificare rămasă
-- Rulare CI completă pe un singur SHA pentru ambele workflow-uri.
-- Verificare de compatibilitate a codului instalat `3556fef` după migrarea 005.
+- CI updater/rollback verde pe același SHA cu CI MLS.
 - Confirmare rollback fără atingerea AlohaScan, a serviciilor sau a bazei sursă.
 
 ## Etape ulterioare
