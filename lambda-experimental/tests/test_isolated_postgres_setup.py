@@ -24,8 +24,11 @@ def test_isolated_postgres_setup_never_reconfigures_main_cluster():
     assert '"max_connections": "20"' in script
     assert "listen_addresses" in script and "127.0.0.1" in script
     assert '"port": "5433"' in script
-    assert "-C max_connections" in script and "grep -qx '20'" in script
-    assert "-C port" in script and "grep -qx '5433'" in script
+    assert "validate_setting max_connections 20" in script
+    assert "validate_setting shared_buffers 8192" in script
+    assert "64 MB / 8 KB = 8192" in script
+    assert "validate_setting port 5433" in script
+    assert "validate_setting listen_addresses 127.0.0.1" in script
     assert "pg_conftool 14 main" not in script
     assert "pg_ctlcluster 14 main" not in script
     assert "systemctl restart postgresql@14-main" not in script
@@ -71,3 +74,52 @@ def test_daily_sync_and_backup_units_are_separate_and_backup_is_enabled():
     assert "05:30:00" in backup_timer
     assert "pg_dump" in backup_script and "pg_restore --list" in backup_script
     assert "-mtime +14" in backup_script
+
+
+def test_postgresql_auto_conf_cannot_override_managed_lambda_settings(tmp_path):
+    import re
+
+    script = (DEPLOY / "setup-isolated-postgres.sh").read_text()
+    python_block = script.split('python3 - "$CONFIG" "$AUTO_CONFIG" <<\'PYCONFIG\'\n', 1)[1].split("\nPYCONFIG", 1)[0]
+    config = tmp_path / "postgresql.conf"
+    auto = tmp_path / "postgresql.auto.conf"
+    config.write_text(
+        "shared_buffers = 256MB\nport = 5432\n# max_connections = 99\ninclude_dir = 'conf.d'\n",
+        encoding="utf-8",
+    )
+    auto.write_text(
+        "shared_buffers = '512MB'\nmax_connections = 100\nlog_min_duration_statement = 500\n",
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        ["python3", "-c", python_block, str(config), str(auto)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+    config_text = config.read_text(encoding="utf-8")
+    auto_text = auto.read_text(encoding="utf-8")
+    assert re.search(r"^shared_buffers = 64MB$", config_text, re.MULTILINE)
+    assert re.search(r"^port = 5433$", config_text, re.MULTILINE)
+    assert re.search(r"^max_connections = 20$", config_text, re.MULTILINE)
+    assert "shared_buffers" not in auto_text
+    assert "max_connections" not in auto_text
+    assert "log_min_duration_statement = 500" in auto_text
+
+
+def test_postgresql_auto_conf_is_backed_up_and_restored_on_setup_failure():
+    script = (DEPLOY / "setup-isolated-postgres.sh").read_text()
+    assert 'AUTO_CONFIG=/var/lib/postgresql/14/lambda/postgresql.auto.conf' in script
+    assert 'cp -a "$AUTO_CONFIG" "$BACKUP_DIR/postgresql.auto.conf"' in script
+    assert 'cp -a "$BACKUP_DIR/postgresql.auto.conf" "$AUTO_CONFIG"' in script
+    # postgres -C reports shared_buffers as 8 KB blocks: 64 MB / 8 KB = 8192.
+    assert "validate_setting shared_buffers 8192" in script
+
+
+def test_shared_buffers_postgres_config_output_uses_8kb_block_units():
+    script = (DEPLOY / "setup-isolated-postgres.sh").read_text()
+    assert "validate_setting shared_buffers 8192" in script
+    assert "64 MB / 8 KB = 8192" in script

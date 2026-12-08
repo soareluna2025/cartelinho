@@ -10,6 +10,7 @@ PG_CLUSTER=lambda
 PG_PORT=5433
 SOURCE_PORT=5432
 CONFIG=/etc/postgresql/14/lambda/postgresql.conf
+AUTO_CONFIG=/var/lib/postgresql/14/lambda/postgresql.auto.conf
 WEB_USER=lambda-web
 SYNC_USER=lambda-sync
 WEB_ROLE=lambda_web
@@ -37,6 +38,9 @@ on_exit() {
         fi
         if [[ -n "$BACKUP_DIR" && -f "$BACKUP_DIR/postgresql.conf" ]]; then
             cp -a "$BACKUP_DIR/postgresql.conf" "$CONFIG"
+            if [[ -f "$BACKUP_DIR/postgresql.auto.conf" ]]; then
+                cp -a "$BACKUP_DIR/postgresql.auto.conf" "$AUTO_CONFIG"
+            fi
         fi
         printf 'Lambda PostgreSQL setup: original 14/lambda config restored.\n' >&2
     fi
@@ -113,6 +117,7 @@ install -d -o root -g root -m 0700 "$BACKUPS"
 BACKUP_DIR=$BACKUPS/$(date -u +%Y%m%dT%H%M%SZ)
 install -d -o root -g root -m 0700 "$BACKUP_DIR"
 cp -a "$CONFIG" "$BACKUP_DIR/postgresql.conf"
+if [[ -f "$AUTO_CONFIG" ]]; then cp -a "$AUTO_CONFIG" "$BACKUP_DIR/postgresql.auto.conf"; fi
 
 LAMBDA_STATE=$(cluster_state "$PG_VERSION" "$PG_CLUSTER")
 if [[ "$LAMBDA_STATE" == online ]]; then
@@ -126,43 +131,68 @@ else
     CONFIG_CHANGED=1
     # Normalize these settings directly. pg_conftool can preserve trailing
     # quote fragments when the existing value is already malformed.
-    python3 - "$CONFIG" <<'PYCONFIG'
+    python3 - "$CONFIG" "$AUTO_CONFIG" <<'PYCONFIG'
 import os
 import re
 import sys
 import tempfile
 
-path = sys.argv[1]
 settings = {
     "listen_addresses": "'127.0.0.1'",
     "port": "5433",
     "shared_buffers": "64MB",
     "max_connections": "20",
 }
-with open(path, "r", encoding="utf-8") as source:
-    lines = source.readlines()
-for key in settings:
-    pattern = re.compile(r"^\s*" + re.escape(key) + r"\s*(?:=|\s)")
-    lines = [line for line in lines if line.lstrip().startswith("#") or not pattern.match(line)]
-lines.extend(["\n# Lambda isolated cluster settings (managed by setup script)\n"])
-lines.extend(f"{key} = {value}\n" for key, value in settings.items())
-directory = os.path.dirname(path)
-fd, temporary = tempfile.mkstemp(prefix=".postgresql.conf.", dir=directory, text=True)
-try:
-    with os.fdopen(fd, "w", encoding="utf-8") as target:
-        target.writelines(lines)
-        target.flush()
-        os.fsync(target.fileno())
-    os.chmod(temporary, os.stat(path).st_mode & 0o777)
-    os.replace(temporary, path)
-finally:
-    if os.path.exists(temporary):
-        os.unlink(temporary)
+
+def rewrite(path, append_settings):
+    if not os.path.isfile(path):
+        return
+    metadata = os.stat(path)
+    with open(path, "r", encoding="utf-8") as source:
+        lines = source.readlines()
+    for key in settings:
+        pattern = re.compile(r"^\s*" + re.escape(key) + r"\s*=")
+        lines = [line for line in lines if line.lstrip().startswith("#") or not pattern.match(line)]
+    if append_settings:
+        lines.extend(["\n# Lambda isolated cluster settings (managed by setup script)\n"])
+        lines.extend(key + " = " + value + "\n" for key, value in settings.items())
+    directory = os.path.dirname(path)
+    fd, temporary = tempfile.mkstemp(prefix=".postgresql.conf.", dir=directory, text=True)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as target:
+            target.writelines(lines)
+            target.flush()
+            os.fsync(target.fileno())
+        os.chown(temporary, metadata.st_uid, metadata.st_gid)
+        os.chmod(temporary, metadata.st_mode & 0o777)
+        os.replace(temporary, path)
+        directory_fd = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+rewrite(sys.argv[1], append_settings=True)
+# ALTER SYSTEM settings in postgresql.auto.conf override postgresql.conf.
+# Remove only the four managed keys there, preserving every unrelated setting.
+rewrite(sys.argv[2], append_settings=False)
 PYCONFIG
-    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C listen_addresses -c config_file="$CONFIG" | grep -qx '127.0.0.1' || fail "listen_addresses validation failed."
-    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C port -c config_file="$CONFIG" | grep -qx '5433' || fail "port validation failed."
-    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C shared_buffers -c config_file="$CONFIG" | grep -qx '64MB' || fail "shared_buffers validation failed."
-    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C max_connections -c config_file="$CONFIG" | grep -qx '20' || fail "max_connections validation failed."
+    validate_setting() {
+        local setting="$1" expected="$2" actual
+        actual=$(runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C "$setting" -c config_file="$CONFIG")
+        if [[ "$actual" != "$expected" ]]; then
+            printf 'Lambda PostgreSQL setup: effective %s is <%s>; expected <%s>.\n' "$setting" "$actual" "$expected" >&2
+            fail "$setting validation failed."
+        fi
+    }
+    validate_setting listen_addresses 127.0.0.1
+    validate_setting port 5433
+# postgres -C reports shared_buffers as 8 KB blocks: 64 MB / 8 KB = 8192.
+    validate_setting shared_buffers 8192
+    validate_setting max_connections 20
     pg_ctlcluster 14 lambda start
     STARTED_BY_SCRIPT=1
 fi
