@@ -22,7 +22,7 @@ def test_datetime_input_is_returned_unchanged():
     original = datetime(2026, 12, 6, 23, 30, tzinfo=timezone.utc)
     assert _parse_match_datetime(original) is original
 
-from backend.leagues.mls.screens import _team_oriented_lambdas, _team_oriented_score
+from backend.leagues.mls.screens import _team_oriented_lambdas, _home_away_score
 
 
 def test_match_lambdas_are_oriented_to_away_team_and_total_is_sum():
@@ -39,8 +39,12 @@ def test_match_lambdas_are_oriented_to_home_team():
     assert (own, opponent, total) == (1.25, 0.85, 2.10)
 
 
-def test_score_is_team_goals_first_for_away_team():
-    assert _team_oriented_score(1, 3, False) == "3 : 1"
+def test_score_stays_in_home_away_order_when_selected_team_is_away():
+    assert _home_away_score(1, 3) == "1 : 3"
+
+
+def test_score_stays_in_home_away_order_when_selected_team_is_home():
+    assert _home_away_score(3, 1) == "3 : 1"
 
 
 
