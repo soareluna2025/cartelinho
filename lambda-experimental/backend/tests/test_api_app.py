@@ -59,6 +59,21 @@ def test_overview_has_total_and_only_west_east(monkeypatch):
     assert "Cup" not in response.text
 
 
+def test_overview_database_failure_returns_typed_empty_metric_objects(monkeypatch):
+    from backend.leagues.mls import screens
+
+    monkeypatch.setattr(
+        screens, "connect_read_only",
+        lambda: (_ for _ in ()).throw(RuntimeError("database unavailable")),
+    )
+    payload = client.get("/api/v1/mls/overview").json()
+
+    assert payload["database"] == "unavailable"
+    assert payload["data"]["historical_goals_12m"]["total_goals_per_match"] is None
+    assert payload["data"]["forecast_lambda_30d"]["lambda_total"] is None
+    assert payload["data"]["forecast_lambda_30d"]["formula_version"] == screens.ACTIVE_CONFIG.version
+
+
 def test_overview_keeps_mls_sections_when_optional_metadata_fails(monkeypatch):
     from backend.leagues.mls import screens
 
