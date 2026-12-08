@@ -259,9 +259,9 @@ def _team_oriented_lambdas(value: dict[str, Any] | None, is_home: bool) -> tuple
     return own, opponent, total
 
 
-def _team_oriented_score(home_goals: Any, away_goals: Any, is_home: bool) -> str:
-    own, opponent = (home_goals, away_goals) if is_home else (away_goals, home_goals)
-    return f"{own} : {opponent}"
+def _home_away_score(home_goals: Any, away_goals: Any) -> str:
+    """Format the result in canonical home:away order, matching the card layout."""
+    return f"{home_goals} : {away_goals}"
 
 
 def _parse_match_datetime(value: Any) -> datetime:
@@ -977,7 +977,7 @@ def team(team_id: str) -> dict[str, Any]:
                 "opponent_id": int(opponent_id),
                 "opponent_logo": logos.get(opponent_id),
                 "venue": "Acasă" if is_home else "Deplasare",
-                "score": _team_oriented_score(row["home_goals"], row["away_goals"], is_home),
+                "score": _home_away_score(row["home_goals"], row["away_goals"]),
                 "lambda_team": _format_lambda(own_match_lambda),
                 "lambda_opponent": _format_lambda(opponent_match_lambda),
                 "lambda_total": _format_lambda(match_total),
