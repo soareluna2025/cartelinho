@@ -342,11 +342,30 @@ def overview() -> dict[str, Any]:
                 total = float(aggregate[0]) if aggregate and aggregate[0] is not None else None
             phase = calendar_data["selected_phase"]
             sections = _sections_from_phase(phase, available_groups)
+            cursor.execute(
+                """
+                SELECT job_name, last_success_at, status, result
+                FROM common.job_status
+                WHERE job_name IN ('mls_sync', 'mls_calibration')
+                """
+            )
+            job_rows = cursor.fetchall()
+            job_state = {row[0]: {"last_success_at": row[1], "status": row[2],
+                                  "result": row[3] or {}} for row in job_rows}
+            sync_state = job_state.get("mls_sync", {})
+            calibration_state = job_state.get("mls_calibration", {})
+            calibration_result = calibration_state.get("result") or {}
+            calibration_candidates = calibration_result.get("eligible_features") or []
         return {
             "data": {
                 "league": LEAGUE,
                 "season": season,
                 "lambda_total": _format_lambda(total),
+                "last_sync_success_at": sync_state.get("last_success_at"),
+                "last_sync_status": sync_state.get("status", "never_run"),
+                "last_calibration_at": calibration_state.get("last_success_at"),
+                "last_calibration_status": calibration_state.get("status", "never_run"),
+                "calibration_has_candidate": bool(calibration_candidates),
                 "format": {
                     "season_key": phase.get("season_key") if phase else None,
                     "phase_name": phase.get("phase_name") if phase else None,
