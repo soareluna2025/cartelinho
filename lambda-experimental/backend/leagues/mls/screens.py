@@ -258,44 +258,50 @@ def _read_historical_goals_12m(cursor) -> dict[str, Any]:
 
 
 def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
-    """Summarize actual pre-kickoff snapshots, never historical goal averages."""
+    """Summarize active-version, unfrozen pre-kickoff snapshots for the next 30 days."""
     cursor.execute(
         """
-        SELECT COUNT(*)::int,
+        SELECT COUNT(DISTINCT f.fixture_id)::int,
+               COUNT(DISTINCT s.fixture_id)::int,
                AVG(s.lambda_home),
                AVG(s.lambda_away),
                AVG(s.lambda_total),
                MIN(s.match_start)::text,
                MAX(s.match_start)::text
-        FROM usa_mls.lambda_snapshots AS s
-        INNER JOIN usa_mls.schedule AS f
-                ON f.fixture_id = s.fixture_id
+        FROM usa_mls.schedule AS f
+        LEFT JOIN usa_mls.lambda_snapshots AS s
+               ON s.fixture_id = f.fixture_id
+              AND s.match_start = f.match_date
+              AND s.calculated_at < s.match_start
+              AND s.frozen_at IS NULL
+              AND s.formula_version = %s
         WHERE f.league_id = %s
           AND f.match_date > NOW()
           AND f.match_date <= NOW() + INTERVAL '30 days'
-          AND s.match_start = f.match_date
-          AND s.calculated_at < s.match_start
-          AND s.frozen_at IS NULL
-          AND s.formula_version = %s
           AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN
               ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')
         """,
-        (MLS_LEAGUE_ID, ACTIVE_CONFIG.version),
+        (ACTIVE_CONFIG.version, MLS_LEAGUE_ID),
     )
     row = cursor.fetchone()
-    count = int(row[0] or 0) if row else 0
-    home = float(row[1]) if row and row[1] is not None else None
-    away = float(row[2]) if row and row[2] is not None else None
-    total = float(row[3]) if row and row[3] is not None else None
+    future_count = int(row[0] or 0) if row else 0
+    count = int(row[1] or 0) if row else 0
+    home = float(row[2]) if row and row[2] is not None else None
+    away = float(row[3]) if row and row[3] is not None else None
+    total = float(row[4]) if row and row[4] is not None else None
+    status = "available" if count else (
+        "no_pre_match_snapshots" if future_count else "no_upcoming_fixtures"
+    )
     return {
-        "status": "available" if count else "no_pre_match_snapshots",
+        "status": status,
         "window_days": 30,
+        "future_fixtures": future_count,
         "matches_with_snapshot": count,
         "lambda_home": round(home, 4) if home is not None else None,
         "lambda_away": round(away, 4) if away is not None else None,
         "lambda_total": round(total, 4) if total is not None else None,
-        "first_kickoff": row[4] if row else None,
-        "last_kickoff": row[5] if row else None,
+        "first_kickoff": row[5] if row else None,
+        "last_kickoff": row[6] if row else None,
         "source": "future_schedule_pre_kickoff_lambda_snapshots",
         "formula_version": ACTIVE_CONFIG.version,
     }
@@ -481,6 +487,7 @@ def overview() -> dict[str, Any]:
                 forecast_lambda = {
                     "status": "unavailable",
                     "window_days": 30,
+                    "future_fixtures": 0,
                     "matches_with_snapshot": 0,
                     "lambda_home": None,
                     "lambda_away": None,
@@ -564,6 +571,7 @@ def overview() -> dict[str, Any]:
                 "forecast_lambda_30d": {
                     "status": "unavailable",
                     "window_days": 30,
+                    "future_fixtures": 0,
                     "matches_with_snapshot": 0,
                     "lambda_home": None,
                     "lambda_away": None,
