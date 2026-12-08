@@ -14,7 +14,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
     html = TestClient(app).get("/").text.replace(
         "<head>", '<head><base href="http://lambda.test/">', 1
     )
-    west = [{"id": 100 + i, "name": f"West Team {i + 1}", "position": i + 1,
+    west = [{"id": 100 + i, "name": ("Very Long Franchise Name That Must Not Wrap" if i == 0 else f"West Team {i + 1}"), "position": i + 1,
              "team_logo": f"https://cdn.example/west-{i}.png", "lambda": "1,35"}
             for i in range(15)]
     east = [{"id": 200 + i, "name": f"East Team {i + 1}", "position": i + 1,
@@ -114,9 +114,14 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#conference")).to_be_visible()
         expect(page.locator("#conferenceTitle")).to_have_text("MLS Vest")
         expect(page.locator("#teams button.team")).to_have_count(15)
-        expect(page.locator("#teams button.team img").first).to_have_attribute(
-            "src", "https://cdn.example/west-0.png"
-        )
+        first_logo = page.locator("#teams button.team img").first
+        expect(first_logo).to_have_attribute("src", "https://cdn.example/west-0.png")
+        assert first_logo.bounding_box()["width"] == 36
+        assert first_logo.bounding_box()["height"] == 36
+        long_name = page.locator("#teams button.team .name").first
+        assert long_name.evaluate("(node) => getComputedStyle(node).whiteSpace") == "nowrap"
+        assert long_name.evaluate("(node) => getComputedStyle(node).textOverflow") == "ellipsis"
+        assert long_name.evaluate("(node) => getComputedStyle(node).overflow") == "hidden"
         page.screenshot(path=str(artifacts / "04-west-standings-390x844.png"), full_page=False)
         page.locator("#teams button.team").first.click()
         expect(page.locator("#team")).to_be_visible()
