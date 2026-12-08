@@ -30,7 +30,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
                          "away_goals_per_match": 1.19, "total_goals_per_match": 2.71,
                      },
                      "forecast_lambda_30d": {
-                         "status": "available", "matches_with_snapshot": 10,
+                         "status": "available", "future_fixtures": 12, "matches_with_snapshot": 10,
                          "lambda_home": 1.65, "lambda_away": 1.19, "lambda_total": 2.84,
                      },
                      "last_sync_success_at": datetime.now(timezone.utc).isoformat(),
@@ -168,7 +168,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
             assert box is not None and box["width"] == 44 and box["height"] == 44
         expect(page.locator("#leagueHistoricalGoals")).to_have_text("2,71")
         expect(page.locator("#leagueLambda")).to_have_text("2,84")
-        expect(page.locator("#leagueLambdaCoverage")).to_have_text("10 meciuri cu snapshot")
+        expect(page.locator("#leagueLambdaCoverage")).to_have_text("10 / 12 meciuri cu snapshot")
         page.screenshot(path=str(artifacts / "04-usa-expanded-390x844.png"), full_page=False)
         page.locator("#usaToggle").click()
         expect(page.locator("#usaPanel")).to_be_hidden()
