@@ -133,6 +133,11 @@ def test_team_screen_reports_generic_fixture_error_as_unavailable(monkeypatch):
     assert payload["data"]["schedule_message"] == "Programul nu este disponibil încă"
     assert payload["fixtures_access"] == "unavailable"
     assert payload["database"] == "connected_read_only"
+    sql_calls = [call.args[0] for call in connection.cursor.return_value.__enter__.return_value.execute.call_args_list]
+    assert "FROM usa_mls.teams" in sql_calls[1]
+    assert "standings" not in sql_calls[1]
+    assert "FROM usa_mls.teams" in sql_calls[2]
+    assert "WHERE team_id = %s" in sql_calls[2]
 
 
 def test_invalid_team_id_does_not_query_database():
