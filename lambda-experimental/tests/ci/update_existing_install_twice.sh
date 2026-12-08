@@ -268,6 +268,8 @@ SQL
 
 for cycle in 1 2; do
   echo "=== UPDATE + ROLLBACK CYCLE $cycle (baseline 89ed0cd) ==="
+  psql -X -v ON_ERROR_STOP=1 -p 5432 -d elefant -c \
+    "UPDATE public.match_events SET detail='Normal Goal' WHERE fixture_id=10001"
   rm -rf "$ROOT" "$STATE"
   mkdir -p "$STATE"
   psql -X -v ON_ERROR_STOP=1 -p 5432 -d elefant -c "REVOKE ALL ON public.match_events FROM cartelinho_reader"
@@ -353,7 +355,6 @@ SQL
 
   # Source reader initially lacked every match_events privilege; updater grants
   # only the eleven approved columns and leaves table-level/other-column access off.
-  set -x
   psql -X -v ON_ERROR_STOP=1 -p 5432 -d elefant -Atqc \
     "SELECT bool_and(has_column_privilege('cartelinho_reader','public.match_events',column_name,'SELECT')) FROM unnest(ARRAY['fixture_id','elapsed','elapsed_extra','team_id','player_id','player_name','assist_id','assist_name','type','detail','comments']) AS required(column_name)" | grep -qx t
   psql -X -v ON_ERROR_STOP=1 -p 5432 -d elefant -Atqc \
@@ -368,14 +369,8 @@ SQL
   # The updater's initial transient job above executes the real sync_mls()
   # end-to-end. Confirm duplicate source rows collapsed to one event and that
   # the fixture with no source events retained its existing Lambda-only event.
-  EVENTS_10001=$(psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
-    "SELECT count(*) || ':' || COALESCE(min(detail),'NULL') FROM usa_mls.match_events WHERE fixture_id=10001")
-  echo "MATCH_EVENTS_10001=$EVENTS_10001"
-  if [[ "$EVENTS_10001" != '1:Normal Goal' ]]; then
-    psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -c \
-      "SELECT fixture_id,event_key,detail FROM usa_mls.match_events ORDER BY fixture_id,event_key"
-    exit 1
-  fi
+  psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
+    "SELECT count(*) || ':' || min(detail) FROM usa_mls.match_events WHERE fixture_id=10001" | grep -qx '1:Normal Goal'
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
     "SELECT count(*) || ':' || min(detail) FROM usa_mls.match_events WHERE fixture_id=10003" | grep -qx '1:Sentinel'
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
@@ -398,8 +393,6 @@ SQL
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -Atqc \
     "SELECT count(*) FROM common.raw_source_records WHERE entity_type='match_events' AND payload->>'fixture_id'='10001'" | grep -qx 1
   echo "Full sync_mls() passed on install and after event correction; duplicates collapsed and empty-source fixture preserved."
-  set +x
-
   bash "$ROOT/current/deploy/rollback-existing-install.sh"
   [[ "$(readlink -f "$ROOT/current")" == "$ROOT/releases/legacy-89ed0cd" ]]
   [[ "$(cat "$ROOT/current/.lambda-commit")" == 89ed0cd ]]
