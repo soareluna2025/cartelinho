@@ -149,7 +149,6 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
     <div id="syncWarning" class="sync-warning" role="status">Avertisment: ultima sincronizare reușită este mai veche de 36 de ore.</div>
     <footer class="country-footer" id="countryFooter">
       <div id="calibrationLine" class="calibration-line">Ultima calibrare: —</div>
-      <div class="source-footer">xG: American Soccer Analysis, CC BY-SA 4.0</div>
     </footer>
   </main>
 </section>
@@ -245,13 +244,15 @@ function teamMatchCard(m,teamName,teamLogo,upcoming){
  meta.append(text('span','',m.date??'—'),text('span','',m.venue??'—'));card.append(meta);
  const grid=document.createElement('div');grid.className='team-match-grid';
  const side=(name,logo,value,selected)=>{const box=document.createElement('div');box.className=selected?'team-match-side selected':'team-match-side';box.append(crest(logo,name));box.append(text('div','team-match-name',name));box.append(text('div','team-match-lambda',lambdaText(value)));return box};
- const left=side(teamName,teamLogo,m.lambda_team,true),right=side(m.opponent,m.opponent_logo,m.lambda_opponent,false);
+ const selectedAway=String(m.venue??'').trim().toLocaleLowerCase('ro-RO')==='deplasare'||String(m.venue??'').trim().toLowerCase()==='away';
+ const homeSide=selectedAway?side(m.opponent,m.opponent_logo,m.lambda_opponent,false):side(teamName,teamLogo,m.lambda_team,true);
+ const awaySide=selectedAway?side(teamName,teamLogo,m.lambda_team,true):side(m.opponent,m.opponent_logo,m.lambda_opponent,false);
  const center=document.createElement('div');center.className='team-match-center';
  const statusLabel=matchStatusLabel(m.status_short,m.status_long,upcoming);
  center.append(text('div',upcoming?'team-match-programmed':'team-match-score',upcoming?statusLabel:(m.score??'—')));
  if(upcoming&&m.status_short&&m.status_short!=='NS'&&m.status_long)center.append(text('div','team-match-retro',m.status_long));
  center.append(text('div','team-match-total-label','Λ total'),text('div','team-match-total',lambdaText(m.lambda_total)));
- grid.append(left,center,right);card.append(grid);
+ grid.append(homeSide,center,awaySide);card.append(grid);
  if(!upcoming&&m.lambda_source==='retroactiv')card.append(text('div','team-match-retro','retroactiv'));
  return card;
 }
