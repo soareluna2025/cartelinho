@@ -69,6 +69,13 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 .team-match-total-label{font-size:8px;color:var(--mu);font-weight:800;text-transform:uppercase;margin-top:5px}
 .team-match-total{font-size:15px;color:var(--ac);font-weight:900}
 .team-match-retro{font-size:9px;color:var(--mu2);text-align:center;padding:5px 0 0}.team-match{cursor:pointer;width:100%;text-align:left;color:inherit}.match-hero{padding:18px 12px;text-align:center}.match-teams{display:grid;grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr);align-items:center;gap:8px}.match-team{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}.match-team .crest,.match-team .crest img{width:44px;height:44px}.match-team-name{font-size:12px;font-weight:800;line-height:1.25;margin-top:7px;overflow-wrap:anywhere}.match-team.selected{outline:1px solid var(--ac3);background:var(--ac2);border-radius:12px;padding:8px 3px}.match-score{font-size:30px;font-weight:900;white-space:nowrap}.match-status{font-size:10px;color:var(--mu2);margin-top:5px}.match-lambda{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;padding:14px 6px}.match-lambda b{display:block;color:var(--ac);font-size:18px;margin-top:4px}.match-section{padding:14px 16px}.match-section h2{margin:0 0 12px}.match-meta{font-size:13px;color:var(--mu2);line-height:1.6}.match-xg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.match-xg div{text-align:center;background:var(--sur2);border-radius:10px;padding:10px}.match-xg b{display:block;color:var(--ac);font-size:18px;margin-top:4px}
+.match-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.match-stat-side{min-width:0;background:var(--sur2);border-radius:10px;padding:9px}
+.match-stat-side h3{font-size:10px;color:var(--ac);margin:0 0 8px;text-align:center}
+.match-stat-row{display:flex;justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px solid var(--bor);font-size:10px}
+.match-stat-row:last-child{border-bottom:0}
+.match-stat-row span:first-child{color:var(--mu2)}
+.match-stat-row b{font-size:10px;text-align:right;overflow-wrap:anywhere}
 .empty{padding:16px 14px;color:var(--mu2);font-size:13px;line-height:1.5}
 .source-footer{padding:12px 6px 4px;color:var(--mu);font-size:11px;line-height:1.5;text-align:center}
 .hidden{display:none!important}
@@ -212,6 +219,8 @@ async function openMatch(fixtureId){
  teams.append(home,center,away);hero.append(teams);
  if(d.date)hero.append(text('div','match-status',d.date+' · Europe/Berlin'));
  root.append(hero);
+ if(d.half_time)root.append(matchSection('Scor la pauză',text('div','match-meta',d.half_time.home+' : '+d.half_time.away)));
+ if(d.referee)root.append(matchSection('Arbitru',text('div','match-meta',d.referee)));
  if(d.lambda){const values=document.createElement('div');values.className='card match-lambda';[['Λ gazde',d.lambda.home],['Λ total',d.lambda.total],['Λ oaspeți',d.lambda.away]].forEach(([label,value])=>{const cell=document.createElement('div');cell.append(text('span','lbl',label),text('b','',matchNumber(value)));values.append(cell)});root.append(values)}
  if(d.result_type)root.append(matchSection('Rezultat',text('div','match-meta',d.result_type==='after_extra_time'?'Rezultat după prelungiri':'Rezultat după lovituri de departajare')));
  if(d.stadium){const parts=[d.stadium.name,d.stadium.city].filter(Boolean);if(parts.length)root.append(matchSection('Stadion',text('div','match-meta',parts.join(' · '))))}
@@ -222,6 +231,25 @@ async function openMatch(fixtureId){
    const cell=document.createElement('div');cell.append(text('div','lbl',label),text('b','',matchNumber(values.home)+' : '+matchNumber(values.away)));grid.append(cell);
   }
   if(grid.childElementCount)root.append(matchSection('Goluri așteptate',grid));
+ }
+ if(d.statistics){
+  const labels=[
+   ['shots_on_goal','Șuturi pe poartă'],['shots_total','Șuturi totale'],
+   ['blocked_shots','Șuturi blocate'],['shots_insidebox','Șuturi în careu'],
+   ['shots_outsidebox','Șuturi din afara careului'],['ball_possession','Posesie'],
+   ['corner_kicks','Cornere'],['fouls','Faulturi'],['offsides','Offside'],
+   ['yellow_cards','Cartonașe galbene'],['red_cards','Cartonașe roșii'],
+   ['goalkeeper_saves','Parade'],['total_passes','Pase'],['passes_accurate','Pase precise'],
+   ['pass_percentage','Precizia paselor'],['goals_prevented','Goluri prevenite']
+  ];
+  const grid=document.createElement('div');grid.className='match-stats-grid';
+  for(const [side,label] of [['home',d.home?.name??'Gazde'],['away',d.away?.name??'Oaspeți']]){
+   const values=d.statistics[side]??{};if(!Object.keys(values).length)continue;
+   const box=document.createElement('div');box.className='match-stat-side';box.append(text('h3','',label));
+   for(const [key,name] of labels){if(values[key]===undefined||values[key]===null)continue;const line=document.createElement('div');line.className='match-stat-row';line.append(text('span','',name),text('b','',String(values[key])+(key==='ball_possession'&&!String(values[key]).includes('%')?'%':'')));box.append(line)}
+   grid.append(box);
+  }
+  if(grid.childElementCount)root.append(matchSection('Statistici meci',grid));
  }
  if(d.lambda?.formula_version)root.append(matchSection('Formula Lambda',text('div','match-meta',d.lambda.formula_version)));
 }
