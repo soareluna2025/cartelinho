@@ -8,7 +8,7 @@ import pytest
 
 PROJECT = Path(__file__).resolve().parents[2]
 SCHEMA_SQL = PROJECT / "deploy" / "sql" / "001-lambda-schema.sql"
-CALENDAR_SQL = PROJECT / "deploy" / "sql" / "002-mls-calendar-2027.sql"
+CALENDAR_SQL = PROJECT / "deploy" / "sql" / "002-mls-calendar-2027.sql"\nSNAPSHOT_STATUS_SQL = PROJECT / "deploy" / "sql" / "003-mls-snapshot-job-status.sql"
 
 
 def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
@@ -79,6 +79,24 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
                     WHERE fixture_id = 900002
                 """)
 
+            cur.execute("SELECT has_table_privilege('lambda_web', 'common.job_status', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_web', 'common.job_status', 'INSERT')")
+            assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_sync', 'common.job_status', 'INSERT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("""
+                INSERT INTO usa_mls.lambda_snapshots
+                    (fixture_id, match_start, calculated_at, lambda_home,
+                     lambda_away, lambda_total, formula_version, frozen_at, legacy_import)
+                VALUES (900004, now() - interval '1 day', now() - interval '1 day 1 hour',
+                        1.1, 0.9, 2.0, 'legacy-import-test',
+                        now() - interval '1 day', TRUE)
+            """)
+            cur.execute("SELECT legacy_import, frozen_at IS NOT NULL FROM usa_mls.lambda_snapshots WHERE fixture_id=900004")
+            assert cur.fetchone() == (True, True)
+            with pytest.raises(psycopg2.errors.RaiseException):
+                cur.execute("UPDATE usa_mls.lambda_snapshots SET lambda_total=2.1 WHERE fixture_id=900004")
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'SELECT')")
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'INSERT')")
