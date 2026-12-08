@@ -327,8 +327,45 @@ systemctl start lambda-db-backup.service
 systemctl is-active --quiet lambda-db-backup.timer || fail "Daily Lambda database backup timer did not activate."
 [[ "$(cluster_state 14 main)" == "$MAIN_BEFORE" ]] || fail "PostgreSQL 14/main state changed unexpectedly."
 
-printf 'Isolated Lambda PostgreSQL setup completed.\nCluster: 14/lambda on 127.0.0.1:5433\nSettings: shared_buffers=64MB, max_connections=20\nDatabase: lambda\nRoles: lambda_sync (writer), lambda_web (SELECT only)\nSource: elefant read through cartelinho_reader; one column-level GRANT SELECT block only\nMatches copied: %s\nDaily backup: enabled\nDaily sync timer: installed but intentionally disabled until the new web release is activated.\nCommit staged: %s\n' "$LAMBDA_COUNT" "$COMMIT"
+printf 'Isolated Lambda PostgreSQL database bootstrap finished.\nCluster: 14/lambda on 127.0.0.1:5433\nSettings: shared_buffers=64MB, max_connections=20\nDatabase: lambda\nRoles: lambda_sync (writer), lambda_web (SELECT only)\nSource: elefant read through cartelinho_reader; one column-level GRANT SELECT block only\nMatches copied: %s\nDaily backup: enabled\nDaily sync timer: installed but intentionally disabled until the new web release is activated.\nCommit staged: %s\n' "$LAMBDA_COUNT" "$COMMIT"
 if [[ "$SYNC_RC" -eq 2 ]]; then
-    printf 'WARNING: source sync is partial because ASA data was unavailable for at least one evaluation season; database and match copy remain in place. Rerun after ASA is reachable.\n' >&2
+    SYNC_WARNING=$(SYNC_OUTPUT="$SYNC_OUTPUT" python3 - <<'PYSYNCWARNING'
+import json
+import os
+
+report = json.loads(os.environ["SYNC_OUTPUT"].splitlines()[-1])
+details = []
+match_stats = report.get("match_stats", {})
+if match_stats.get("status") != "available":
+    details.append(
+        "match_stats={status}: {matched}/{groups} fixture groups matched "
+        "({coverage}%); {unmatched} unmatched and {partial} one-sided".format(
+            status=match_stats.get("status", "unknown"),
+            matched=match_stats.get("matched_fixture_rows", 0),
+            groups=match_stats.get("fixture_rows", 0),
+            coverage=match_stats.get("matched_coverage_pct", "n/a"),
+            unmatched=match_stats.get("unmatched_fixture_rows", "n/a"),
+            partial=match_stats.get("partial_fixture_rows", "n/a"),
+        )
+    )
+for name in ("venues", "asa"):
+    component = report.get(name, {})
+    if component.get("status") != "available":
+        details.append("{}={}".format(name, component.get("status", "unknown")))
+    elif name == "asa":
+        details.append(
+            "ASA=available ({games} games, {xg} xG rows, {errors} errors)".format(
+                games=component.get("games_raw_rows", 0),
+                xg=component.get("game_xg_rows", 0),
+                errors=len(component.get("errors", [])),
+            )
+        )
+if not details:
+    details.append("one or more source components reported partial coverage")
+print("{}; {}-match history copy retained; incomplete xG coverage remains visible and is not treated as complete. Stage 2 is not activated.".format("; ".join(details), report.get("source_matches", "MLS")))
+PYSYNCWARNING
+)
+    printf 'WARNING: MLS source synchronization is partial: %s\n' "$SYNC_WARNING" >&2
     exit 2
 fi
+printf 'Isolated Lambda PostgreSQL setup completed with all source components available.\n'

@@ -320,6 +320,15 @@ def _map_venue_row(row: dict[str, Any], id_column: str, retrieved_at: datetime):
     return canonical, raw_values
 
 
+def _match_stats_coverage(matched: int, partial: int, fixture_rows: int) -> dict[str, Any]:
+    unmatched = max(fixture_rows - matched - partial, 0)
+    return {
+        "unmatched_fixture_rows": unmatched,
+        "matched_coverage_pct": round(100 * matched / fixture_rows, 2) if fixture_rows else 0.0,
+        "coverage_denominator": "fixture groups present in public.match_stats, not all MLS history matches",
+    }
+
+
 def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[str, Any]:
     columns = _source_columns(source_connection, "match_stats")
     required = {"fixture_id", "team_id", "expected_goals"}
@@ -343,14 +352,14 @@ def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[st
         ORDER BY ms.fixture_id, ms.team_id, {order_created}
     """
     retrieved_at = datetime.now(timezone.utc)
-    source_rows = fixture_rows = matched = partial = 0
+    source_rows = fixture_rows = matched = partial = unmatched = 0
     canonical_batch: list[tuple] = []
     raw_batch: list[tuple] = []
     pending_id: Any = None
     pending: list[dict[str, Any]] = []
 
     def flush_group(group: list[dict[str, Any]]) -> None:
-        nonlocal fixture_rows, matched, partial, source_rows
+        nonlocal fixture_rows, matched, partial, unmatched, source_rows
         canonical, raw_values, status = _map_match_stats_group(group, retrieved_at)
         if canonical is None:
             return
@@ -362,6 +371,8 @@ def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[st
             matched += 1
         elif status == "partial":
             partial += 1
+        else:
+            unmatched += 1
         if len(canonical_batch) >= WRITE_BATCH_SIZE:
             _write_batch(target_connection, MATCH_STATS_XG_SQL, canonical_batch, raw_batch)
             canonical_batch.clear()
@@ -388,6 +399,7 @@ def _sync_match_stats(source_connection: Any, target_connection: Any) -> dict[st
         "fixture_rows": fixture_rows,
         "matched_fixture_rows": matched,
         "partial_fixture_rows": partial,
+        **_match_stats_coverage(matched, partial, fixture_rows),
         "source_columns": sorted(columns),
         "xg_mapping": "match_stats.expected_goals by fixture_id + team_id against fixtures home/away team_id",
     }
