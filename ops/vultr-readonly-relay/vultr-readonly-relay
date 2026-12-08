@@ -33,6 +33,9 @@ case "${SSH_ORIGINAL_COMMAND:-}" in
     printf '%s\n' '=== SOURCE DATABASE ==='
     /usr/bin/pg_isready -h 127.0.0.1 -p 5432 -d elefant || true
     ;;
+  "relay:lambda-journal-errors")
+    /usr/bin/sudo -n /usr/local/sbin/lambda-mls-journal-diagnostic
+    ;;
   "relay:lambda-api-audit")
     base='http://127.0.0.1:8502'
     printf '%s\n' '=== HTTP PROCESS HEALTH ==='
