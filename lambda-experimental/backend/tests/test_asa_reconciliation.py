@@ -193,11 +193,22 @@ def test_reconciliation_reads_asa_snapshots_from_lambda_database_only(monkeypatc
         [({
             "game_id": "asa-db-1", "home_team_xgoals": 1.4, "away_team_xgoals": 0.8,
         },)],
+        [
+            ({
+                "fixture_id": 901, "team_id": 11, "home_team_id": 11,
+                "away_team_id": 22, "expected_goals": 1.3,
+            },),
+            ({
+                "fixture_id": 901, "team_id": 22, "home_team_id": 11,
+                "away_team_id": 22, "expected_goals": 0.7,
+            },),
+        ],
         [(
             901, datetime(2026, 12, 6, 23, 30, tzinfo=timezone.utc),
             "Vancouver Whitecaps", "San Jose Earthquakes", "FT", 2, 1,
         )],
         [],
+        [(901,)],
     ]
     monkeypatch.setattr(reconciliation, "connect_read_only", lambda: connection)
 
@@ -207,8 +218,75 @@ def test_reconciliation_reads_asa_snapshots_from_lambda_database_only(monkeypatc
     assert report["asa_games_count"] == 1
     assert report["fixtures_history"]["score_match_count"] == 1
     assert report["fixtures_history"]["matched"][0]["asa_xg"] == [1.4, 0.8]
+    comparison = report["xg_source_comparison"]
+    assert comparison["completed_fixture_count"] == 1
+    assert comparison["elefant_match_stats_xg"]["complete_fixture_count"] == 1
+    assert comparison["asa_game_xg"]["complete_fixture_count"] == 1
+    assert comparison["cross_source_overlap"]["both_sources_complete_count"] == 1
+    assert comparison["priority_assessment"]["status"] == "not_determined"
     statements = [call.args[0] for call in cursor.execute.call_args_list]
-    assert sum("common.raw_source_records" in sql for sql in statements) == 3
-    assert all("common.raw_source_records" not in sql or "source_name = 'ASA'" in sql for sql in statements)
+    assert sum("common.raw_source_records" in sql for sql in statements) == 4
+    assert all("common.raw_source_records" not in sql or "source_name = %s" in sql for sql in statements)
     connection.rollback.assert_called_once()
     connection.close.assert_called_once()
+
+
+
+def test_xg_source_comparison_uses_one_completed_fixture_denominator_and_finds_fallback_gaps():
+    report = reconciliation._compare_xg_sources(
+        {1, 2, 3, 4},
+        [
+            (1, 1.1, 0.4),
+            (2, 0.9, None),
+            (3, None, None),
+        ],
+        [
+            (1, 1.2, 0.5),
+            (2, 1.0, 0.6),
+            (4, 0.7, 0.3),
+        ],
+    )
+
+    assert report["elefant_match_stats_xg"]["complete_fixture_count"] == 1
+    assert report["elefant_match_stats_xg"]["partial_fixture_count"] == 1
+    assert report["elefant_match_stats_xg"]["missing_fixture_count"] == 2
+    assert report["asa_game_xg"]["complete_fixture_count"] == 3
+    assert report["cross_source_overlap"]["both_sources_complete_count"] == 1
+    assert report["cross_source_overlap"]["only_asa_complete_count"] == 2
+    assert report["cross_source_overlap"]["only_elefant_complete_count"] == 0
+    assert report["cross_source_overlap"]["neither_source_complete_count"] == 1
+    assert report["cross_source_overlap"]["mean_absolute_difference"] == 0.1
+    assert report["priority_assessment"]["status"] == "not_determined"
+
+
+def test_xg_source_comparison_rejects_negative_nonfinite_and_duplicate_fixture_values():
+    report = reconciliation._compare_xg_sources(
+        {1, 2, 3},
+        [
+            (1, -0.1, 0.5),
+            (2, 1.0, 0.5),
+            (2, 1.1, 0.6),
+            (3, "NaN", 0.4),
+        ],
+        [
+            (1, 0.2, 0.3),
+            (2, 0.7, 0.6),
+            (3, 0.8, 0.4),
+        ],
+    )
+
+    assert report["elefant_match_stats_xg"]["invalid_xg_value_count"] == 2
+    assert report["elefant_match_stats_xg"]["duplicate_fixture_id_count"] == 1
+    assert report["elefant_match_stats_xg"]["complete_fixture_count"] == 0
+    assert report["asa_game_xg"]["complete_fixture_count"] == 3
+
+
+def test_elefant_team_xg_mapping_uses_team_ids_and_does_not_treat_zero_as_missing():
+    rows, unmapped = reconciliation._elefant_xg_records([
+        {"fixture_id": 10, "team_id": 1, "home_team_id": 1, "away_team_id": 2, "expected_goals": 0},
+        {"fixture_id": 10, "team_id": 2, "home_team_id": 1, "away_team_id": 2, "expected_goals": 0.6},
+        {"fixture_id": 11, "team_id": 9, "home_team_id": 3, "away_team_id": 4, "expected_goals": 0.8},
+    ])
+
+    assert rows == [(10, 0, 0.6), (11, None, None)]
+    assert unmapped == 0
