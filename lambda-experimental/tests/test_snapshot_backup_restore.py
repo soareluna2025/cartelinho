@@ -40,7 +40,7 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
             cursor.execute("CREATE SCHEMA IF NOT EXISTS common")
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS usa_mls.lambda_snapshots (
-                    fixture_id BIGINT PRIMARY KEY,
+                    fixture_id BIGINT NOT NULL,
                     match_start TIMESTAMPTZ NOT NULL,
                     calculated_at TIMESTAMPTZ NOT NULL,
                     lambda_home NUMERIC(12,4) NOT NULL,
@@ -48,7 +48,8 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
                     lambda_total NUMERIC(12,4) NOT NULL,
                     formula_version TEXT NOT NULL,
                     frozen_at TIMESTAMPTZ,
-                    legacy_import BOOLEAN NOT NULL DEFAULT FALSE
+                    legacy_import BOOLEAN NOT NULL DEFAULT FALSE,
+                    PRIMARY KEY (fixture_id, match_start)
                 )
             """)
             cursor.execute("""
@@ -63,7 +64,7 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
                      lambda_total, formula_version, frozen_at, legacy_import)
                 VALUES (900001, '2025-06-01T18:00:00Z', '2025-06-01T17:00:00Z',
                         1.25, 1.50, 2.75, 'fixture-backup-test', '2025-06-01T18:00:00Z', TRUE)
-                ON CONFLICT (fixture_id) DO UPDATE SET
+                ON CONFLICT (fixture_id, match_start) DO UPDATE SET
                     lambda_home=EXCLUDED.lambda_home, lambda_away=EXCLUDED.lambda_away,
                     lambda_total=EXCLUDED.lambda_total, formula_version=EXCLUDED.formula_version,
                     frozen_at=EXCLUDED.frozen_at, legacy_import=EXCLUDED.legacy_import
