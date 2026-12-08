@@ -227,9 +227,9 @@ async function loadOverview(){
  }else{
   renderSections(data.sections??[]);
  }
- $('leagueHistoricalGoals').textContent=data.historical_goals_12m?.total_goals_per_match??data.lambda_total??'—';
+ $('leagueHistoricalGoals').textContent=lambdaText(data.historical_goals_12m?.total_goals_per_match??data.lambda_total);
  const forecast=data.forecast_lambda_30d??{};
- $('leagueLambda').textContent=forecast.lambda_total??'—';
+ $('leagueLambda').textContent=lambdaText(forecast.lambda_total);
  const forecastCount=Number(forecast.matches_with_snapshot??0);
  $('leagueLambdaCoverage').textContent=forecastCount>0
   ? forecastCount+' meciuri cu snapshot'
