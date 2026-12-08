@@ -179,6 +179,51 @@ trap 'on_exit $?' EXIT
 
 [[ "$EUID" -eq 0 ]] || fail "Run with sudo/root."
 [[ -d "$ROOT/.git" ]] || fail "Git repository not found at $ROOT."
+
+# A narrowly scoped frontend-only path: no database, service, timer, or release switch.
+if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
+    command -v git >/dev/null && command -v curl >/dev/null || fail "git and curl are required for frontend-only update."
+    git -C "$ROOT" fetch --no-tags origin "$BRANCH"
+    COMMIT=$(git -C "$ROOT" rev-parse FETCH_HEAD)
+    [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "Could not resolve frontend update commit."
+    git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/frontend/index.html" || fail "Update commit has no Lambda frontend."
+
+    [[ -L "$CURRENT_LINK" ]] || fail "Active Lambda release link is missing; refusing frontend update."
+    ACTIVE_RELEASE=$(readlink -f "$CURRENT_LINK")
+    case "$ACTIVE_RELEASE" in "$ROOT"/releases/*) ;; *) fail "Active Lambda release is outside the approved releases directory." ;; esac
+    [[ -d "$ACTIVE_RELEASE/frontend" ]] || fail "Active release frontend directory is missing."
+    LIVE_HTML=$ACTIVE_RELEASE/frontend/index.html
+    [[ -f "$LIVE_HTML" ]] || fail "Active frontend index.html is missing."
+
+    mkdir -p "$UPDATE_BACKUPS"
+    BACKUP_DIR=$(mktemp -d "$UPDATE_BACKUPS/frontend-only-$COMMIT.XXXXXX")
+    cp -a "$LIVE_HTML" "$BACKUP_DIR/index.html"
+    TMP_HTML=$(mktemp "$ACTIVE_RELEASE/frontend/.index.html.frontend-only.XXXXXX")
+    git -C "$ROOT" show "$COMMIT:lambda-experimental/frontend/index.html" > "$TMP_HTML"
+    grep -Fq 'selectedAway' "$TMP_HTML" || fail "Frontend candidate lacks selectedAway venue logic."
+    grep -Fq 'grid.append(homeSide,center,awaySide)' "$TMP_HTML" || fail "Frontend candidate lacks home/away side ordering."
+    if grep -Fq 'xG: American Soccer Analysis, CC BY-SA 4.0' "$TMP_HTML"; then
+        fail "Frontend candidate unexpectedly restores the removed attribution footer."
+    fi
+    chown --reference="$LIVE_HTML" "$TMP_HTML"
+    chmod --reference="$LIVE_HTML" "$TMP_HTML"
+    mv -f "$TMP_HTML" "$LIVE_HTML"
+
+    if ! RESPONSE=$(curl --silent --show-error --fail --max-time 20 http://127.0.0.1:8502/); then
+        cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
+        fail "Frontend-only HTTP verification failed; previous HTML was restored."
+    fi
+    if ! printf '%s' "$RESPONSE" | grep -Fq 'grid.append(homeSide,center,awaySide)' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'selectedAway'; then
+        cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
+        fail "Served frontend does not contain the expected venue ordering; previous HTML was restored."
+    fi
+    printf 'Lambda frontend-only update successful.\\nCommit: %s\\nFile: %s\\nBackup: %s\\nHTTP 8502: verified\\nNo database, service, timer, sync, calibration, or release changes were performed.\\n' \
+        "$COMMIT" "$LIVE_HTML" "$BACKUP_DIR"
+    SUCCESS=1
+    exit 0
+fi
+
 [[ -x "$VENV/bin/python" ]] || fail "Approved virtualenv missing at $VENV."
 for unit in "$WEB_SERVICE" "$LEARNING_SERVICE" "$LEARNING_TIMER" "$SYNC_SERVICE" "$SYNC_TIMER" "$BACKUP_SERVICE" "$BACKUP_TIMER"; do
     systemctl cat "$unit" >/dev/null 2>&1 || fail "Required existing Lambda unit $unit not found."
