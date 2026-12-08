@@ -35,6 +35,7 @@ def test_run_calibration_persists_report_without_promoting_formula(tmp_path, mon
 
 def test_run_calibration_marks_partial_when_one_benchmark_is_partial(tmp_path, monkeypatch):
     monkeypatch.setattr(calibration_job, "_report_dir", lambda: tmp_path)
+    monkeypatch.setattr(calibration_job, "connect_lambda_writer", lambda: MagicMock())
     monkeypatch.setattr(
         calibration_job, "run_database_benchmarks", lambda: {"status": "completed"}
     )
