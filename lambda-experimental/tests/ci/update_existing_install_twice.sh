@@ -187,6 +187,8 @@ for cycle in 1 2; do
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d postgres -c "CREATE DATABASE lambda OWNER lambda_sync"
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d postgres -c "GRANT CONNECT ON DATABASE lambda TO lambda_sync, lambda_web"
 
+  git config --global --add safe.directory "$GITHUB_WORKSPACE"
+  git -C "$GITHUB_WORKSPACE" update-ref "refs/heads/$BRANCH" HEAD
   git clone --shared --branch "$BRANCH" "$GITHUB_WORKSPACE" "$ROOT"
   git -C "$ROOT" remote set-url origin "$GITHUB_WORKSPACE"
   mkdir -p "$ROOT/releases" "$ROOT/data" "$ROOT/secrets" "$ROOT/update-backups" "$ROOT/.venv/bin"
