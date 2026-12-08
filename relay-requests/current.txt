@@ -1,1 +1,1 @@
-postgres-status
+lambda-release-info
