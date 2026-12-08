@@ -19,7 +19,7 @@ def test_existing_install_updater_and_rollback_have_valid_bash_syntax():
 def test_updater_targets_existing_web_service_without_disabling_it():
     updater = (DEPLOY / "update-existing-install.sh").read_text()
     assert "WEB_SERVICE=lambda-mls-web.service" in updater
-    assert "BRANCH=feat/lambda-stage2-isolated-db" in updater
+    assert "BRANCH=${LAMBDA_EXPERIMENTAL_BRANCH:-feat/lambda-stage2-isolated-db}" in updater
     assert "PERSISTENT_DATA=$ROOT/data" in updater
     assert "cp -an" in updater
     assert "LAMBDA_MLS_DATA_DIR=$PERSISTENT_DATA" in updater
@@ -165,3 +165,38 @@ def test_database_backup_is_full_custom_dump_and_records_status():
     assert "lambda_backup" in backup
     assert "pg_dump" in backup
     assert "--schema" not in backup
+
+
+
+def test_source_reader_grants_exact_required_mls_columns_including_match_events():
+    setup = (DEPLOY / "setup-isolated-postgres.sh").read_text()
+    expected = {
+        "fixtures_history": (
+            "fixture_id", "league_id", "season", "match_date", "status_short",
+            "home_team_id", "away_team_id", "home_goals", "away_goals",
+        ),
+        "standings": ("league_id", "season", "group_name", "team_id", "team_name", "rank"),
+        "match_events": (
+            "fixture_id", "elapsed", "elapsed_extra", "team_id", "player_id",
+            "player_name", "assist_id", "assist_name", "type", "detail", "comments",
+        ),
+    }
+    for table, columns in expected.items():
+        assert f"ON TABLE public.{table} TO cartelinho_reader;" in setup
+        for column in columns:
+            assert f"table_name='{table}' AND column_name='$column'" in setup
+            assert column in setup
+    assert "GRANT SELECT (fixture_id, elapsed, elapsed_extra, team_id, player_id, player_name," in setup
+    assert "GRANT SELECT (fixture_id, league_id, season, match_date, status_short," in setup
+
+
+def test_source_preflight_requires_select_on_every_match_event_column():
+    preflight = (PROJECT / "backend" / "leagues" / "mls" / "preflight.py").read_text()
+    for column in (
+        "fixture_id", "elapsed", "elapsed_extra", "team_id", "player_id",
+        "player_name", "assist_id", "assist_name", "type", "detail", "comments",
+    ):
+        assert f'"{column}"' in preflight
+    assert '_column_access(cursor, "match_events", MATCH_EVENTS_COLUMNS)' in preflight
+    assert '"match_events": {' in preflight
+    assert "and match_events_ready" in preflight
