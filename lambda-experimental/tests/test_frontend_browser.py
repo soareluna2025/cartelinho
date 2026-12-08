@@ -138,7 +138,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.get_by_text("08.12.2026 20:30")).to_be_visible()
         expect(page.get_by_text("Opponent FC")).to_be_visible()
         expect(page.get_by_text("07.12.2026")).to_be_visible()
-        expect(page.get_by_text("1 : 2")).to_be_visible()
+        expect(page.get_by_text("1 : 2")).to_be_visible()\n        expect(page.get_by_text("retroactiv")).to_be_visible()
         page.screenshot(path=str(artifacts / "06-team-390x844.png"), full_page=False)
         page.locator("#teamBack").click()
         expect(page.locator("#conference")).to_be_visible()
@@ -235,4 +235,36 @@ def test_2027_28_divisions_are_rendered_from_calendar_configuration():
         page.locator("#openNortheast").click()
         expect(page.locator("#conferenceTitle")).to_have_text("Northeast Division")
         expect(page.locator("#teams button.team")).to_have_count(1)
+        browser.close()
+
+
+
+def test_sync_warning_is_visible_after_36_hours():
+    html = TestClient(app).get("/").text.replace(
+        "<head>", '<head><base href="http://lambda.test/">', 1
+    )
+
+    def payload(path):
+        if path == "/api/v1/mls/overview":
+            return {"data": {
+                "lambda_total": "3,01",
+                "last_sync_success_at": "2026-12-06T00:00:00+00:00",
+                "last_calibration_at": "2026-12-01T08:00:00+00:00",
+                "last_calibration_status": "success",
+                "calibration_has_candidate": True,
+                "sections": [],
+            }}
+        return {"data": []}
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.route("http://lambda.test/api/v1/**", lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
+        ))
+        page.set_content(html, wait_until="domcontentloaded")
+        page.locator("#enterLambda").click()
+        expect(page.locator("#syncWarning")).to_be_visible()
+        expect(page.locator("#calibrationLine")).to_contain_text("există candidat")
         browser.close()
