@@ -237,6 +237,10 @@ def evaluate_season(row_factory: Callable[[int], Iterable[dict[str, Any]]],
 
         if season == validation_season:
             validation_seen += len(batch)
+            # Parameter selection uses the complete previous season, so the
+            # cutoff must advance through that season, not stop at the season
+            # before validation.
+            training_cutoff = day_text
             for state in states:
                 _evaluate_batch(state, batch, baseline_average, "validation")
         elif season == test_season:
@@ -246,7 +250,7 @@ def evaluate_season(row_factory: Callable[[int], Iterable[dict[str, Any]]],
             evaluation_start = evaluation_start or day_text
             evaluation_end = day_text
             _evaluate_batch(selected_state, batch, baseline_average, "test")
-        elif season is not None and season < test_season:
+        elif season is not None and season < validation_season:
             training_cutoff = day_text
 
         for state in states:

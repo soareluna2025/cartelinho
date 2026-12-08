@@ -35,6 +35,7 @@ def test_each_test_season_uses_only_previous_season_for_parameter_selection():
     assert report["status"] == "evaluated"
     assert report["season"] == 2025
     assert report["validation_season"] == 2024
+    assert report["training_cutoff"] == "2024-04-09"
     assert report["training_cutoff"] < report["evaluation_start"]
     assert report["data_leakage"] is False
     assert report["baseline_window"] == "previous_12_calendar_months"
@@ -66,6 +67,7 @@ def test_2024_uses_2023_validation_and_does_not_read_later_seasons():
     rows = _rows()
     report = evaluate_season(lambda maximum: [row for row in rows if row["season"] <= maximum], 2024)
     assert report["validation_season"] == 2023
+    assert report["training_cutoff"] == "2023-04-09"
     assert report["source_rows_in_test_season"] == 40
     assert report["data_leakage"] is False
 
