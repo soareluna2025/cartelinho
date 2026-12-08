@@ -11,6 +11,8 @@ CALIBRATION_SERVICE=lambda-mls-calibration.service
 CALIBRATION_TIMER=lambda-mls-calibration.timer
 SYNC_SERVICE=lambda-sync.service
 SYNC_TIMER=lambda-sync.timer
+BACKUP_SERVICE=lambda-db-backup.service
+BACKUP_TIMER=lambda-db-backup.timer
 PERSISTENT_DATA=$ROOT/data
 SECRETS=$ROOT/secrets
 UPDATE_BACKUPS=$ROOT/update-backups
@@ -148,7 +150,7 @@ trap 'on_exit $?' EXIT
 [[ "$EUID" -eq 0 ]] || fail "Run with sudo/root."
 [[ -d "$ROOT/.git" ]] || fail "Git repository not found at $ROOT."
 [[ -x "$VENV/bin/python" ]] || fail "Approved virtualenv missing at $VENV."
-for unit in "$WEB_SERVICE" "$LEARNING_SERVICE" "$LEARNING_TIMER" "$SYNC_SERVICE" "$SYNC_TIMER"; do
+for unit in "$WEB_SERVICE" "$LEARNING_SERVICE" "$LEARNING_TIMER" "$SYNC_SERVICE" "$SYNC_TIMER" "$BACKUP_SERVICE" "$BACKUP_TIMER"; do
     systemctl cat "$unit" >/dev/null 2>&1 || fail "Required existing Lambda unit $unit not found."
 done
 [[ "$(systemctl show "$WEB_SERVICE" --property=User --value)" == lambda-web ]] || fail "Existing web service is not running as lambda-web."
@@ -186,6 +188,7 @@ git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/sync/ml
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/leagues/mls/calibration_job.py" || fail "Update commit has no MLS calibration job."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-calibration.service" || fail "Update commit has no MLS calibration service."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-calibration.timer" || fail "Update commit has no MLS calibration timer."
+git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/sql/003-mls-snapshot-job-status.sql" || fail "Update commit has no MLS snapshot/status migration."
 
 mkdir -p "$ROOT/releases" "$PERSISTENT_DATA" "$UPDATE_BACKUPS"
 chown lambda-web:lambda-web "$PERSISTENT_DATA"
@@ -233,6 +236,12 @@ if [[ -f "$WEB_DROPIN" ]]; then cp -a "$WEB_DROPIN" "$BACKUP_DIR/web-dropin.conf
 if [[ -f "$LEARNING_DROPIN" ]]; then cp -a "$LEARNING_DROPIN" "$BACKUP_DIR/learning-dropin.conf"; else : > "$BACKUP_DIR/learning-dropin.absent"; fi
 if [[ -f "/etc/systemd/system/$CALIBRATION_SERVICE" ]]; then cp -a "/etc/systemd/system/$CALIBRATION_SERVICE" "$BACKUP_DIR/calibration-service.conf"; else : > "$BACKUP_DIR/calibration-service.absent"; fi
 if [[ -f "/etc/systemd/system/$CALIBRATION_TIMER" ]]; then cp -a "/etc/systemd/system/$CALIBRATION_TIMER" "$BACKUP_DIR/calibration-timer.conf"; else : > "$BACKUP_DIR/calibration-timer.absent"; fi
+for unit in "$SYNC_SERVICE" "$SYNC_TIMER" "$LEARNING_SERVICE" "$LEARNING_TIMER" "$BACKUP_SERVICE" "$BACKUP_TIMER"; do
+    key=${unit//./_}
+    if [[ -e "/etc/systemd/system/$unit" || -L "/etc/systemd/system/$unit" ]]; then cp -a "/etc/systemd/system/$unit" "$BACKUP_DIR/$key.conf"; else : > "$BACKUP_DIR/$key.absent"; fi
+    systemctl is-active --quiet "$unit" && echo 1 > "$BACKUP_DIR/$key-was-active" || echo 0 > "$BACKUP_DIR/$key-was-active"
+    systemctl is-enabled --quiet "$unit" && echo 1 > "$BACKUP_DIR/$key-was-enabled" || echo 0 > "$BACKUP_DIR/$key-was-enabled"
+done
 systemctl is-active --quiet "$CALIBRATION_SERVICE" && echo 1 > "$BACKUP_DIR/calibration-service-was-active" || echo 0 > "$BACKUP_DIR/calibration-service-was-active"
 systemctl is-active --quiet "$CALIBRATION_TIMER" && echo 1 > "$BACKUP_DIR/calibration-timer-was-active" || echo 0 > "$BACKUP_DIR/calibration-timer-was-active"
 systemctl is-enabled --quiet "$CALIBRATION_TIMER" && echo 1 > "$BACKUP_DIR/calibration-timer-was-enabled" || echo 0 > "$BACKUP_DIR/calibration-timer-was-enabled"
@@ -257,30 +266,35 @@ Environment=LAMBDA_MLS_POSTGRES_LEAGUE_ID=253
 ExecStart=
 ExecStart=$VENV/bin/python -m uvicorn backend.platform.api.app:app --host 0.0.0.0 --port 8502 --workers 1
 ReadWritePaths=
-ReadWritePaths=$PERSISTENT_DATA
 EOF
 cat > "$LEARNING_DROPIN" <<EOF
 [Service]
 WorkingDirectory=$RELEASE
 Environment=PYTHONPATH=$RELEASE:$RELEASE/src
-Environment=LAMBDA_WEB_PGPASSFILE=$PASSFILE
+Environment=LAMBDA_SYNC_PGPASSFILE=$SYNC_PASSFILE
 Environment=LAMBDA_MLS_DATA_DIR=$PERSISTENT_DATA
 Environment=LAMBDA_MLS_POSTGRES_LEAGUE_ID=253
 ExecStart=
 ExecStart=$VENV/bin/python -m backend.leagues.mls.learning_job
 ReadWritePaths=
-ReadWritePaths=$PERSISTENT_DATA
 EOF
 chown root:root "$WEB_DROPIN" "$LEARNING_DROPIN"
 chmod 0644 "$WEB_DROPIN" "$LEARNING_DROPIN"
+install -o root -g root -m 0644 "$RELEASE/deploy/systemd/$SYNC_SERVICE" "/etc/systemd/system/$SYNC_SERVICE"
+install -o root -g root -m 0644 "$RELEASE/deploy/systemd/$SYNC_TIMER" "/etc/systemd/system/$SYNC_TIMER"
 sed -e "s|@RELEASE@|$RELEASE|g" -e "s|@VENV@|$VENV|g" \
-    "$RELEASE/deploy/systemd/lambda-mls-calibration.service" \
+    "$RELEASE/deploy/systemd/$LEARNING_SERVICE" > "/etc/systemd/system/$LEARNING_SERVICE"
+install -o root -g root -m 0644 "$RELEASE/deploy/systemd/$LEARNING_TIMER" "/etc/systemd/system/$LEARNING_TIMER"
+install -o root -g root -m 0644 "$RELEASE/deploy/systemd/$BACKUP_TIMER" "/etc/systemd/system/$BACKUP_TIMER"
+install -o root -g root -m 0644 "$RELEASE/deploy/systemd/$BACKUP_SERVICE" "/etc/systemd/system/$BACKUP_SERVICE"
+sed -e "s|@RELEASE@|$RELEASE|g" -e "s|@VENV@|$VENV|g" \
+    "$RELEASE/deploy/systemd/$CALIBRATION_SERVICE" \
     > "/etc/systemd/system/$CALIBRATION_SERVICE"
 install -o root -g root -m 0644 \
     "$RELEASE/deploy/systemd/lambda-mls-calibration.timer" \
     "/etc/systemd/system/$CALIBRATION_TIMER"
 chmod 0644 "/etc/systemd/system/$CALIBRATION_SERVICE"
-systemd-analyze verify "$WEB_SERVICE" "$LEARNING_SERVICE" "$CALIBRATION_SERVICE" "$CALIBRATION_TIMER" "$SYNC_SERVICE" "$SYNC_TIMER" || fail "systemd unit verification failed."
+systemd-analyze verify "$WEB_SERVICE" "$LEARNING_SERVICE" "$LEARNING_TIMER" "$CALIBRATION_SERVICE" "$CALIBRATION_TIMER" "$SYNC_SERVICE" "$SYNC_TIMER" "$BACKUP_SERVICE" "$BACKUP_TIMER" || fail "systemd unit verification failed."
 
 systemctl daemon-reload
 systemctl restart "$WEB_SERVICE"
@@ -354,12 +368,22 @@ print("Live Lambda consistency verified: team + opponent = total on {} match row
 if [[ "$(cat "$BACKUP_DIR/learning-timer-was-active")" == 1 ]]; then
     systemctl is-active --quiet "$LEARNING_TIMER" || fail "Previously active learning timer is no longer active."
 fi
+systemctl disable --now "$LEARNING_TIMER" >/dev/null 2>&1 || true
+systemctl disable --now "$BACKUP_TIMER" >/dev/null 2>&1 || true
 systemctl enable --now "$SYNC_TIMER"
 systemctl is-active --quiet "$SYNC_TIMER" || fail "Daily MLS sync timer did not activate."
 systemctl enable --now "$CALIBRATION_TIMER"
 systemctl is-active --quiet "$CALIBRATION_TIMER" || fail "Weekly MLS calibration timer did not activate."
+install -d -o lambda-sync -g lambda-web -m 0750 /var/lib/lambda-mls-calibration
+runuser -u lambda-sync -- env \
+    PYTHONPATH="$RELEASE:$RELEASE/src" \
+    LAMBDA_SYNC_PGPASSFILE="$SYNC_PASSFILE" \
+    LAMBDA_MLS_CALIBRATION_REPORT_DIR=/var/lib/lambda-mls-calibration \
+    PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    "$VENV/bin/python" -m backend.leagues.mls.calibration_job \
+    || fail "Initial MLS calibration failed; automatic rollback will restore the previous release."
 
 SUCCESS=1
 SWITCH_STARTED=0
-printf 'Lambda update successful.\nCommit: %s\nRelease: %s\nPersistent data: %s\nService: %s (port 8502)\nDaily sync timer: enabled\nDaily learning timer: enabled\nWeekly calibration timer: enabled\nDaily backup timer: enabled\nRollback backup: %s\nManual rollback: sudo bash %s/deploy/rollback-existing-install.sh\n' \
+printf 'Lambda update successful.\nCommit: %s\nRelease: %s\nPersistent data: %s\nService: %s (port 8502)\nDaily sync timer: enabled\nRecalculation: triggered only after successful sync\nBackup: triggered only after successful recalculation\nWeekly calibration timer: enabled; initial calibration executed\nRollback backup: %s\nManual rollback: sudo bash %s/deploy/rollback-existing-install.sh\n' \
     "$COMMIT" "$RELEASE" "$PERSISTENT_DATA" "$WEB_SERVICE" "$BACKUP_DIR" "$RELEASE"
