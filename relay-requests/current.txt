@@ -1,1 +1,1 @@
-lambda-journal-errors
+postgres-status
