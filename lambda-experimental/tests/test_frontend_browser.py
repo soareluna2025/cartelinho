@@ -58,8 +58,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         if path == "/api/v1/mls/matches/9001":
             return {"data": {
                 "fixture_id": 9001, "status": "FT", "status_label": "TERMINAT",
-                "home": {"id": 100, "name": "Team 100", "logo": "https://cdn.example/100.png"},
-                "away": {"id": 998, "name": "Past FC", "logo": "https://cdn.example/998.png"},
+                "home": {"id": 998, "name": "Past FC", "logo": "https://cdn.example/998.png"},
+                "away": {"id": 100, "name": "Team 100", "logo": "https://cdn.example/100.png"},
                 "score": {"home": 2, "away": 1}, "half_time": {"home": 1, "away": 0},
                 "date": "07.12.2026 21:00", "date_label": "07.12.2026",
                 "lambda": {"home": 1.41, "away": 1.52, "total": 2.93,
@@ -134,7 +134,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "true")
         expect(page.locator("#usaArrow")).to_have_text("▴")
         expect(page.locator("#home .card")).to_have_count(1)
-        expect(page.locator("#countryFooter")).to_contain_text("xG: American Soccer Analysis, CC BY-SA 4.0")
+        expect(page.locator("#countryFooter")).not_to_contain_text("American Soccer Analysis")
+        expect(page.locator("#countryFooter")).not_to_contain_text("CC BY-SA 4.0")
         expect(page.locator("#calibrationLine")).to_contain_text("nicio formulă mai bună")
         expect(page.locator("#lastUpdated")).to_contain_text("Actualizat la")
         expect(page.locator("#syncWarning")).to_be_hidden()
@@ -193,8 +194,11 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#teamNextMatches .team-match")).to_have_count(1)
         expect(page.locator("#teamLastMatches .team-match-side.selected")).to_have_count(1)
         expect(page.locator("#teamNextMatches .team-match-side.selected")).to_have_count(1)
-        expect(page.locator("#teamLastMatches .team-match-grid").first.locator(".team-match-side").first).to_contain_text("Team 100")
-        expect(page.locator("#teamLastMatches .team-match-grid").first.locator(".team-match-side").last).to_contain_text("Past FC")
+        expect(page.locator("#teamLastMatches .team-match-grid").first.locator(".team-match-side").first).to_contain_text("Past FC")
+        expect(page.locator("#teamLastMatches .team-match-grid").first.locator(".team-match-side").last).to_contain_text("Team 100")
+        expect(page.locator("#teamLastMatches .team-match-grid").first.locator(".team-match-side").last).to_have_class(re.compile("selected"))
+        expect(page.locator("#teamNextMatches .team-match-grid").first.locator(".team-match-side").first).to_contain_text("Team 100")
+        expect(page.locator("#teamNextMatches .team-match-grid").first.locator(".team-match-side").first).to_have_class(re.compile("selected"))
         expect(page.get_by_text("08.12.2026 20:30")).to_be_visible()
         expect(page.get_by_text("Opponent FC")).to_be_visible()
         expect(page.get_by_text("07.12.2026")).to_be_visible()
