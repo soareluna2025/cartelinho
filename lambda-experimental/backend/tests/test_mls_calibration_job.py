@@ -41,3 +41,19 @@ def test_run_calibration_reports_partial_when_experiment_is_incomplete(monkeypat
     assert report["status"] == "partial"
     assert report["active_formula_changed"] is False
     assert report["automatic_promotion"] is False
+
+
+def test_partial_calibration_exit_code_is_nonfatal(monkeypatch):
+    monkeypatch.setattr(calibration_job, "run_calibration", lambda: {
+        "engine_id": "mls-usa-automatic-calibration",
+        "generated_at": "2026-12-08T00:00:00+00:00",
+        "status": "partial",
+        "test_seasons": [2024, 2025, 2026],
+        "eligible_features": [],
+        "eligible_candidates": [],
+        "season_comparison": [],
+        "active_formula_version": "mls-lambda-w20-p8-v1",
+        "active_formula_changed": False,
+        "automatic_promotion": False,
+    })
+    assert calibration_job.main() == 0
