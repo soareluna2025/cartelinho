@@ -722,9 +722,9 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
                 SELECT lambda_home, lambda_away, lambda_total, formula_version,
                        calculated_at, frozen_at
                 FROM usa_mls.lambda_snapshots
-                WHERE fixture_id = %s
+                WHERE fixture_id = %s AND match_start = %s
                 """,
-                (numeric_fixture_id,),
+                (numeric_fixture_id, row[1]),
             )
             snapshot = cursor.fetchone()
 
@@ -939,10 +939,13 @@ def team(team_id: str) -> dict[str, Any]:
             historical_ids = [int(row["fixture_id"]) for row in team_history[:5]]
             cursor.execute(
                 """
-                SELECT fixture_id, lambda_home, lambda_away, lambda_total,
-                       formula_version, calculated_at, frozen_at, legacy_import
-                FROM usa_mls.lambda_snapshots
-                WHERE fixture_id = ANY(%s::bigint[])
+                SELECT s.fixture_id, s.lambda_home, s.lambda_away, s.lambda_total,
+                       s.formula_version, s.calculated_at, s.frozen_at, s.legacy_import
+                FROM usa_mls.lambda_snapshots AS s
+                INNER JOIN usa_mls.matches AS m
+                    ON m.fixture_id = s.fixture_id
+                   AND m.match_date = s.match_start
+                WHERE s.fixture_id = ANY(%s::bigint[])
                 """,
                 (historical_ids,),
             )
@@ -1005,10 +1008,13 @@ def team(team_id: str) -> dict[str, Any]:
             with snapshot_connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT fixture_id, lambda_home, lambda_away, lambda_total,
-                           formula_version, calculated_at, frozen_at, legacy_import
-                    FROM usa_mls.lambda_snapshots
-                    WHERE fixture_id = ANY(%s::bigint[])
+                    SELECT s.fixture_id, s.lambda_home, s.lambda_away, s.lambda_total,
+                           s.formula_version, s.calculated_at, s.frozen_at, s.legacy_import
+                    FROM usa_mls.schedule AS f
+                    INNER JOIN usa_mls.lambda_snapshots AS s
+                        ON s.fixture_id = f.fixture_id
+                       AND s.match_start = f.match_date
+                    WHERE f.fixture_id = ANY(%s::bigint[])
                     """,
                     ([int(item["fixture_id"]) for item in future],),
                 )
