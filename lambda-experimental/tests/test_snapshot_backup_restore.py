@@ -125,14 +125,22 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
             """)
             snapshots = cursor.fetchall()
             assert len(snapshots) == 2
-            assert snapshots[0][:5] == (
-                900001, 1.25, 1.50, 2.75, "fixture-backup-test"
-            )
+            assert (
+                snapshots[0][0],
+                float(snapshots[0][1]),
+                float(snapshots[0][2]),
+                float(snapshots[0][3]),
+                snapshots[0][4],
+            ) == (900001, 1.25, 1.50, 2.75, "fixture-backup-test")
             assert snapshots[0][5] is not None
             assert snapshots[0][6] is True
-            assert snapshots[1][:5] == (
-                900001, 1.00, 1.10, 2.10, "fixture-rescheduled-backup-test"
-            )
+            assert (
+                snapshots[1][0],
+                float(snapshots[1][1]),
+                float(snapshots[1][2]),
+                float(snapshots[1][3]),
+                snapshots[1][4],
+            ) == (900001, 1.00, 1.10, 2.10, "fixture-rescheduled-backup-test")
             assert snapshots[1][5] is not None
             assert snapshots[1][6] is True
             cursor.execute("SELECT status, result->>'restored' FROM common.job_status WHERE job_name='mls_sync'")
