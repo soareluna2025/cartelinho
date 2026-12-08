@@ -219,6 +219,162 @@ def _match_games(
     }
 
 
+
+def _valid_xg(value: Any) -> float | None:
+    """Return finite, non-negative xG values; preserve zero as a valid value."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        import math
+        parsed = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return parsed if math.isfinite(parsed) and parsed >= 0 else None
+
+
+def _elefant_xg_records(rows: list[dict[str, Any]]) -> tuple[list[tuple], int]:
+    """Map Elefant team-level match_stats xG to home/away by canonical team IDs."""
+    from collections import defaultdict
+
+    grouped: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    unmapped = 0
+    for row in rows:
+        try:
+            fixture_id = int(row.get("fixture_id"))
+        except (TypeError, ValueError, OverflowError):
+            unmapped += 1
+            continue
+        grouped[fixture_id].append(row)
+
+    result = []
+    for fixture_id, group in grouped.items():
+        home_id = group[0].get("home_team_id")
+        away_id = group[0].get("away_team_id")
+        if home_id is None or away_id is None or str(home_id) == str(away_id):
+            result.append((fixture_id, None, None))
+            unmapped += 1
+            continue
+        home_rows = [row for row in group if str(row.get("team_id")) == str(home_id)]
+        away_rows = [row for row in group if str(row.get("team_id")) == str(away_id)]
+        if len(home_rows) > 1 or len(away_rows) > 1:
+            result.append((fixture_id, None, None))
+            unmapped += 1
+            continue
+        home_xg = home_rows[0].get("expected_goals") if home_rows else None
+        away_xg = away_rows[0].get("expected_goals") if away_rows else None
+        result.append((fixture_id, home_xg, away_xg))
+    return result, unmapped
+
+
+def _xg_source_coverage(
+    fixture_ids: set[int],
+    rows: list[tuple],
+) -> tuple[dict[str, Any], dict[int, tuple[float | None, float | None]]]:
+    """Measure complete, partial and missing xG against the same final-fixture denominator."""
+    from collections import defaultdict
+
+    grouped: dict[int, list[tuple[Any, Any]]] = defaultdict(list)
+    out_of_scope = 0
+    for fixture_id, home_xg, away_xg in rows:
+        if fixture_id is None:
+            out_of_scope += 1
+            continue
+        try:
+            normalized_id = int(fixture_id)
+        except (TypeError, ValueError, OverflowError):
+            out_of_scope += 1
+            continue
+        if normalized_id not in fixture_ids:
+            out_of_scope += 1
+            continue
+        grouped[normalized_id].append((home_xg, away_xg))
+
+    values: dict[int, tuple[float | None, float | None]] = {}
+    complete = partial = invalid_values = duplicate_fixtures = 0
+    for fixture_id, records in grouped.items():
+        if len(records) != 1:
+            duplicate_fixtures += 1
+            values[fixture_id] = (None, None)
+            continue
+        raw_home, raw_away = records[0]
+        home = _valid_xg(raw_home)
+        away = _valid_xg(raw_away)
+        invalid_values += int(raw_home is not None and home is None)
+        invalid_values += int(raw_away is not None and away is None)
+        values[fixture_id] = (home, away)
+        if home is not None and away is not None:
+            complete += 1
+        elif home is not None or away is not None:
+            partial += 1
+
+    denominator = len(fixture_ids)
+    missing = max(denominator - complete - partial, 0)
+    return ({
+        "source_fixture_rows": len(grouped),
+        "complete_fixture_count": complete,
+        "partial_fixture_count": partial,
+        "missing_fixture_count": missing,
+        "invalid_xg_value_count": invalid_values,
+        "duplicate_fixture_id_count": duplicate_fixtures,
+        "out_of_scope_record_count": out_of_scope,
+        "coverage_denominator": "all completed MLS fixtures in usa_mls.matches for this season",
+        "complete_coverage_pct": round(100 * complete / denominator, 2) if denominator else 0.0,
+        "complete_or_partial_coverage_pct": round(100 * (complete + partial) / denominator, 2) if denominator else 0.0,
+    }, values)
+
+
+def _compare_xg_sources(
+    fixture_ids: set[int],
+    elefant_rows: list[tuple],
+    asa_rows: list[tuple],
+    elefant_unmapped_rows: int = 0,
+) -> dict[str, Any]:
+    """Compare xG coverage only after safe ASA-to-fixture score reconciliation."""
+    elefant, elefant_values = _xg_source_coverage(fixture_ids, elefant_rows)
+    asa, asa_values = _xg_source_coverage(fixture_ids, asa_rows)
+    both = set(elefant_values) & set(asa_values)
+    both_complete = [
+        fixture_id for fixture_id in both
+        if all(value is not None for value in elefant_values[fixture_id] + asa_values[fixture_id])
+    ]
+    differences = [
+        abs(elefant_values[fixture_id][side] - asa_values[fixture_id][side])
+        for fixture_id in both_complete for side in (0, 1)
+    ]
+    only_asa = sum(
+        fixture_id in asa_values
+        and all(value is not None for value in asa_values[fixture_id])
+        and not (fixture_id in elefant_values and all(value is not None for value in elefant_values[fixture_id]))
+        for fixture_id in fixture_ids
+    )
+    only_elefant = sum(
+        fixture_id in elefant_values
+        and all(value is not None for value in elefant_values[fixture_id])
+        and not (fixture_id in asa_values and all(value is not None for value in asa_values[fixture_id]))
+        for fixture_id in fixture_ids
+    )
+    both_missing = max(len(fixture_ids) - len(both_complete) - only_asa - only_elefant, 0)
+    return {
+        "season": None,
+        "completed_fixture_count": len(fixture_ids),
+        "elefant_match_stats_xg": {**elefant, "unmapped_team_rows": elefant_unmapped_rows},
+        "asa_game_xg": asa,
+        "cross_source_overlap": {
+            "both_sources_complete_count": len(both_complete),
+            "only_asa_complete_count": only_asa,
+            "only_elefant_complete_count": only_elefant,
+            "neither_source_complete_count": both_missing,
+            "compared_xg_values_count": len(differences),
+            "mean_absolute_difference": round(sum(differences) / len(differences), 4) if differences else None,
+            "max_absolute_difference": round(max(differences), 4) if differences else None,
+            "note": "xG values from different providers can use different models; differences are descriptive, not automatic evidence of an error.",
+        },
+        "priority_assessment": {
+            "status": "not_determined",
+            "reason": "Coverage is now measured on the same completed-fixture denominator. Source priority still requires review of freshness, match reconciliation, invalid/duplicate records and provider methodology.",
+        },
+    }
+
 def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, Any]:
     """Compare ASA games with fixtures and fixtures_history using UTC and explicit team aliases."""
     if not 0 <= tolerance_minutes <= 180:
@@ -226,15 +382,15 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
     connection = connect_read_only()
     try:
         with connection.cursor() as cursor:
-            def read_payloads(entity_type: str, source_season: int):
+            def read_payloads(source_name: str, entity_type: str, source_season: int):
                 cursor.execute(
                     """
-                    SELECT payload
+                    SELECT payload, retrieved_at
                     FROM common.raw_source_records
-                    WHERE source_name = 'ASA' AND entity_type = %s AND season = %s
+                    WHERE source_name = %s AND entity_type = %s AND season = %s
                     ORDER BY source_id
                     """,
-                    (entity_type, source_season),
+                    (source_name, entity_type, source_season),
                 )
                 values = []
                 for item in cursor.fetchall():
@@ -242,12 +398,16 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
                     if isinstance(payload, str):
                         payload = json.loads(payload)
                     if isinstance(payload, dict):
-                        values.append(payload)
+                        record = dict(payload)
+                        if len(item) > 1 and item[1] is not None:
+                            record["_source_retrieved_at"] = item[1].isoformat() if hasattr(item[1], "isoformat") else str(item[1])
+                        values.append(record)
                 return values
 
-            teams = read_payloads("teams", 0)
-            games = read_payloads("games", season)
-            xgoals = read_payloads("game_xgoals", season)
+            teams = read_payloads("ASA", "teams", 0)
+            games = read_payloads("ASA", "games", season)
+            xgoals = read_payloads("ASA", "game_xgoals", season)
+            elefant_match_stats = read_payloads("elefant", "match_stats", season)
             team_names = {
                 str(row.get("team_id")): str(row.get("team_name"))
                 for row in teams if row.get("team_id") is not None
@@ -290,8 +450,31 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
                 (253, season),
             )
             fixture_rows = cursor.fetchall()
+            cursor.execute(
+                "SELECT fixture_id FROM usa_mls.matches "
+                "WHERE league_id = %s AND season = %s "
+                "AND status_short IN ('FT', 'AET', 'PEN') "
+                "AND home_goals IS NOT NULL AND away_goals IS NOT NULL",
+                (253, season),
+            )
+            completed_fixture_ids = {int(row[0]) for row in cursor.fetchall()}
         history_report = _match_games(games, team_names, history_rows, tolerance_minutes)
         fixtures_report = _match_games(games, team_names, fixture_rows, tolerance_minutes)
+        elefant_xg_rows, elefant_unmapped_rows = _elefant_xg_records(elefant_match_stats)
+        asa_xg_rows = []
+        for matched_game in history_report["matched"]:
+            if matched_game["result_check"] != "score_match":
+                continue
+            xg = xg_by_game.get(str(matched_game["asa_game_id"]), {})
+            asa_xg_rows.append((
+                matched_game["fixture_id"],
+                xg.get("home_team_xgoals"),
+                xg.get("away_team_xgoals"),
+            ))
+        xg_source_comparison = _compare_xg_sources(
+            completed_fixture_ids, elefant_xg_rows, asa_xg_rows, elefant_unmapped_rows
+        )
+        xg_source_comparison["season"] = season
     except Exception as exc:
         connection.rollback()
         raise asa_source.ASASourceError(f"PostgreSQL reconciliation failed: {type(exc).__name__}") from exc
@@ -331,6 +514,7 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
         },
         "asa_games_count": len(games),
         "asa_game_xg_rows_count": len(xgoals),
+        "xg_source_comparison": xg_source_comparison,
         "fixtures_history": history_report,
         "fixtures": {
             "matched_count": fixtures_report["matched_count"],
