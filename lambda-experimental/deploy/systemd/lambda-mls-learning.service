@@ -1,16 +1,17 @@
 [Unit]
 Description=Lambda Experimental - daily MLS Lambda and pre-match snapshots
-After=network-online.target postgresql.service
-Wants=network-online.target
+Requires=postgresql@14-lambda.service
+After=network-online.target postgresql@14-lambda.service lambda-sync.service
+OnSuccess=lambda-db-backup.service
 
 [Service]
 Type=oneshot
-User=lambda-web
+User=lambda-sync
 Group=lambda-web
 WorkingDirectory=@RELEASE@
 Environment=PYTHONPATH=@RELEASE@:@RELEASE@/src
-Environment=LAMBDA_PGPASSFILE=@RELEASE@/.pgpass
-Environment=LAMBDA_MLS_DATA_DIR=@RELEASE@/data
+Environment=LAMBDA_SYNC_PGPASSFILE=/opt/lambda-experimental/secrets/lambda-sync.pgpass
+Environment=LAMBDA_MLS_DATA_DIR=/opt/lambda-experimental/data
 Environment=LAMBDA_MLS_POSTGRES_LEAGUE_ID=253
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONDONTWRITEBYTECODE=1
@@ -28,4 +29,3 @@ ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
-ReadWritePaths=@RELEASE@/data
