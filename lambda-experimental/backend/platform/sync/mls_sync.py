@@ -88,10 +88,21 @@ def _source_columns(source_connection: Any, table: str) -> set[str]:
 
 def _stream_rows(source_connection: Any, query: str, params: tuple,
                  cursor_name: str) -> Iterable[list[dict[str, Any]]]:
+    # psycopg2 named cursors use DECLARE/FETCH; their description can be None.
+    # Obtain the result metadata with a zero-row regular cursor, then stream the
+    # actual rows through the server-side cursor to keep memory bounded.
+    with source_connection.cursor() as metadata_cursor:
+        metadata_cursor.execute(
+            f"SELECT * FROM ({query}) AS lambda_stream_metadata LIMIT 0",
+            params,
+        )
+        if metadata_cursor.description is None:
+            raise RuntimeError(f"MLS source query returned no column metadata: {cursor_name}")
+        columns = [item[0] for item in metadata_cursor.description]
+
     with source_connection.cursor(name=cursor_name) as cursor:
         cursor.itersize = BATCH_SIZE
         cursor.execute(query, params)
-        columns = [item[0] for item in cursor.description]
         while True:
             batch = cursor.fetchmany(BATCH_SIZE)
             if not batch:
