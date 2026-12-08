@@ -188,7 +188,7 @@ function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));cur
 async function api(path){try{const r=await fetch('/api/v1'+path);if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}catch(_){return null}}
 function crest(url,alt,size=''){const span=document.createElement('span');span.className='crest '+size;if(url){const img=document.createElement('img');img.src=url;img.alt=alt||'';img.loading='lazy';span.append(img)}return span}
 function text(tag,className,value){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value??'—';return el}
-function lambdaText(v){return v??'—'}
+function lambdaText(v){return typeof v==='number'?v.toFixed(2).replace('.',','):(v??'—')}
 function statBlock(a,b,c){const wrap=document.createElement('div');wrap.className='stats';[['Λ echipă',a],['Λ adversar',b],['Λ total',c]].forEach((x,i)=>{const cell=document.createElement('div');if(i===2)cell.className='t';cell.append(text('span','lbl',x[0]),text('b','',lambdaText(x[1])));wrap.append(cell)});return wrap}
 function empty(target,message){target.replaceChildren(text('div','empty',message))}
 const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png';
