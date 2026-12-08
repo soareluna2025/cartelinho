@@ -47,6 +47,11 @@ def test_updater_preserves_service_user_port_and_systemd_sandbox():
     assert "ReadWritePaths=$PERSISTENT_DATA" in updater
     assert "ln -sfn \"$RELEASE\" \"$CURRENT_LINK\"" in updater
     assert "systemctl enable --now \"$SYNC_TIMER\"" in updater
+    assert "CALIBRATION_SERVICE=lambda-mls-calibration.service" in updater
+    assert "CALIBRATION_TIMER=lambda-mls-calibration.timer" in updater
+    assert "systemctl enable --now \"$CALIBRATION_TIMER\"" in updater
+    assert "calibration-service.absent" in updater
+    assert "restore_calibration_timer_state" in updater
     assert 'systemctl restart "$LEARNING_SERVICE"' in updater
     assert "LAMBDA_WEB_PGPASSFILE=$PASSFILE" in updater
 
@@ -60,6 +65,8 @@ def test_manual_rollback_restores_dropins_without_deleting_data_or_release():
     assert "PERSISTENT_DATA" not in rollback
     assert "current-target" in rollback
     assert "sync-timer-was-enabled" in rollback
+    assert "lambda-mls-calibration.service" in rollback
+    assert "calibration-timer-was-enabled" in rollback
 
 
 
@@ -83,3 +90,19 @@ def test_source_preflight_runs_history_engine_from_elefant_before_lambda_sync():
     assert "run_chronological_engine(history_rows, ACTIVE_CONFIG)" in preflight
     assert "_read_mls_history" not in preflight
 
+
+
+def test_weekly_calibration_units_run_as_sync_role_without_formula_promotion():
+    service = (DEPLOY / "systemd" / "lambda-mls-calibration.service").read_text()
+    timer = (DEPLOY / "systemd" / "lambda-mls-calibration.timer").read_text()
+    job = (PROJECT / "backend" / "leagues" / "mls" / "calibration_job.py").read_text()
+    assert "User=lambda-sync" in service
+    assert "Group=lambda-web" in service
+    assert "LAMBDA_SYNC_PGPASSFILE=" in service
+    assert "StateDirectory=lambda-mls-calibration" in service
+    assert "backend.leagues.mls.calibration_job" in service
+    assert "OnCalendar=Mon *-*-* 05:15:00" in timer
+    assert "run_database_benchmarks()" in job
+    assert "run_database_feature_benchmarks()" in job
+    assert '"active_formula_changed": False' in job
+    assert '"automatic_promotion": False' in job
