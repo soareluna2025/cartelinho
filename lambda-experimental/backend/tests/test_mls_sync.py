@@ -287,30 +287,77 @@ def test_match_event_source_columns_are_exactly_the_read_only_grant_contract():
 
 
 
-def test_match_event_sync_delegates_to_streaming_upsert_with_the_mapper(monkeypatch):
-    captured = {}
-    monkeypatch.setattr(
-        "backend.platform.sync.mls_sync._source_columns",
-        lambda _connection, _table: set(MATCH_EVENTS_COLUMNS),
-    )
+def _event_row(fixture_id=253001, event_key="event-a", detail="Normal Goal"):
+    return {
+        "fixture_id": fixture_id, "source_event_key": event_key, "season": 2026,
+        "elapsed": 73, "elapsed_extra": None, "team_id": 10, "player_id": 101,
+        "player_name": "Example Player", "assist_id": None, "assist_name": None,
+        "event_type": "Goal", "detail": detail, "comments": None,
+    }
 
-    def fake_sync_source_table(*args):
-        captured["args"] = args
-        return 12
 
-    monkeypatch.setattr(
-        "backend.platform.sync.mls_sync._sync_source_table",
-        fake_sync_source_table,
-    )
-    report = _sync_match_events(object(), object())
+def test_match_event_sync_replaces_full_fixture_set_in_one_lambda_transaction(monkeypatch):
+    from backend.platform.sync import mls_sync
 
-    assert report == {"status": "available", "source_rows": 12}
-    args = captured["args"]
-    assert args[2] == _match_events_query()
-    assert args[3] == (253,)
-    assert args[4:7] == ("lambda_match_events", "match_events", "source_event_key")
-    assert args[7].__name__ == "_map_match_event_row"
-    assert args[8] == MATCH_EVENTS_SQL
+    connection = __import__("unittest.mock", fromlist=["MagicMock"]).MagicMock()
+    cursor = connection.cursor.return_value.__enter__.return_value
+    rows = [_event_row(event_key="event-a"), _event_row(event_key="event-b", detail="Penalty")]
+    monkeypatch.setattr(mls_sync, "_source_columns", lambda *_args: set(MATCH_EVENTS_COLUMNS))
+    monkeypatch.setattr(mls_sync, "_stream_rows", lambda *_args: [rows])
+    writes = []
+    monkeypatch.setattr(mls_sync, "execute_values",
+                        lambda cur, sql, values, **kwargs: writes.append((sql, list(values))))
+
+    report = _sync_match_events(object(), connection)
+
+    assert report == {"status": "available", "source_rows": 2}
+    statements = [call.args[0] for call in cursor.execute.call_args_list]
+    assert "DELETE FROM usa_mls.match_events" in statements[0]
+    assert "DELETE FROM common.raw_source_records" in statements[1]
+    assert all("elefant" not in sql.lower() or "delete" in sql.lower()
+               for sql in statements)
+    assert len(writes) == 2
+    assert len(writes[0][1]) == 2
+    assert len(writes[1][1]) == 2
+    connection.commit.assert_called_once()
+    connection.rollback.assert_not_called()
+
+
+def test_match_event_sync_does_not_delete_fixture_when_source_has_no_events(monkeypatch):
+    from backend.platform.sync import mls_sync
+    from unittest.mock import MagicMock
+
+    connection = MagicMock()
+    monkeypatch.setattr(mls_sync, "_source_columns", lambda *_args: set(MATCH_EVENTS_COLUMNS))
+    monkeypatch.setattr(mls_sync, "_stream_rows", lambda *_args: [])
+    report = _sync_match_events(object(), connection)
+
+    assert report == {"status": "available", "source_rows": 0}
+    connection.cursor.assert_not_called()
+    connection.commit.assert_not_called()
+    connection.rollback.assert_not_called()
+
+
+def test_match_event_sync_deduplicates_identical_source_rows_before_insert(monkeypatch):
+    from backend.platform.sync import mls_sync
+    from unittest.mock import MagicMock
+
+    connection = MagicMock()
+    cursor = connection.cursor.return_value.__enter__.return_value
+    duplicate = _event_row()
+    monkeypatch.setattr(mls_sync, "_source_columns", lambda *_args: set(MATCH_EVENTS_COLUMNS))
+    monkeypatch.setattr(mls_sync, "_stream_rows", lambda *_args: [[duplicate, dict(duplicate)]])
+    writes = []
+    monkeypatch.setattr(mls_sync, "execute_values",
+                        lambda cur, sql, values, **kwargs: writes.append((sql, list(values))))
+
+    report = _sync_match_events(object(), connection)
+
+    assert report == {"status": "available", "source_rows": 1}
+    assert len(writes[0][1]) == 1
+    assert len(writes[1][1]) == 1
+    connection.commit.assert_called_once()
+    assert "DISTINCT ON (fixture_id, source_event_key)" in _match_events_query()
 
 
 def test_match_event_sync_reports_missing_source_columns_without_writing(monkeypatch):

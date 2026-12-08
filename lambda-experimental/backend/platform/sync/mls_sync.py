@@ -418,9 +418,10 @@ def _sync_match_events(source_connection: Any, target_connection: Any) -> dict[s
     total = 0
     pending_fixture: int | None = None
     pending_rows: list[dict[str, Any]] = []
+    pending_event_keys: set[str] = set()
 
     def flush_fixture() -> None:
-        nonlocal total, pending_rows
+        nonlocal total, pending_rows, pending_event_keys
         if pending_fixture is None or not pending_rows:
             return
         _replace_match_event_fixture(
@@ -428,6 +429,7 @@ def _sync_match_events(source_connection: Any, target_connection: Any) -> dict[s
         )
         total += len(pending_rows)
         pending_rows = []
+        pending_event_keys = set()
 
     for batch in _stream_rows(
         source_connection, _match_events_query(), (LEAGUE_ID,), "lambda_match_events"
@@ -437,7 +439,10 @@ def _sync_match_events(source_connection: Any, target_connection: Any) -> dict[s
             if pending_fixture is not None and fixture_id != pending_fixture:
                 flush_fixture()
             pending_fixture = fixture_id
-            pending_rows.append(row)
+            event_key = str(row["source_event_key"])
+            if event_key not in pending_event_keys:
+                pending_event_keys.add(event_key)
+                pending_rows.append(row)
     flush_fixture()
     return {"status": "available", "source_rows": total}
 
