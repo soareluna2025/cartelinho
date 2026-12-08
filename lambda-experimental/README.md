@@ -23,6 +23,8 @@ Formula activă este fixă: `mls-lambda-w20-p8-v1` (fereastră de maximum 20 de 
 
 Jobul zilnic MLS recalculează diagnosticul formulei active și creează/actualizează snapshot-uri pre-meci pentru partidele viitoare. Snapshot-urile sunt actualizate numai înainte de kickoff și nu sunt rescrise după kickoff. Jobul nu promovează automat formule, parametri sau caracteristici experimentale. Orice schimbare a formulei necesită validare cronologică și aprobare explicită.
 
+Un job separat de calibrare rulează săptămânal, luni la 05:15, după sincronizarea zilnică. Acesta execută benchmark-ul cronologic pe sezoanele 2024–2026 și experimentele pentru recență, ASA xG, Match Stats xG, avantaj teren propriu, altitudine, deplasare și zile de odihnă. Rezultatele sunt salvate în `usa_mls.test_results`, iar raportul agregat este păstrat în `/var/lib/lambda-mls-calibration/latest.json` și în arhiva de rulări. Jobul folosește rolul `lambda_sync` numai pentru scrierea rezultatelor experimentale în baza izolată; citirea meciurilor este în tranzacție read-only. Nu modifică formula activă și nu promovează automat niciun candidat.
+
 ## Surse și validare
 
 - Istoricul meciurilor, clasamentele, programul și echipele sunt sincronizate în baza izolată Lambda.
