@@ -137,7 +137,7 @@ def test_forecast_summary_uses_only_future_pre_kickoff_snapshots():
             self.params = params
 
         def fetchone(self):
-            return (12, 1.7, 1.3, 3.0, "2026-12-10", "2027-01-05")
+            return (15, 12, 1.7, 1.3, 3.0, "2026-12-10", "2027-01-05")
 
     cursor = Cursor()
     result = _read_forecast_lambda_30d(cursor)
@@ -149,6 +149,7 @@ def test_forecast_summary_uses_only_future_pre_kickoff_snapshots():
     assert cursor.params == (screens.MLS_LEAGUE_ID, screens.ACTIVE_CONFIG.version)
     assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in cursor.query
     assert result["status"] == "available"
+    assert result["future_fixtures"] == 15
     assert result["matches_with_snapshot"] == 12
     assert result["lambda_total"] == 3.0
 
