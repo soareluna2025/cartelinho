@@ -231,9 +231,12 @@ async function loadOverview(){
  const forecast=data.forecast_lambda_30d??{};
  $('leagueLambda').textContent=lambdaText(forecast.lambda_total);
  const forecastCount=Number(forecast.matches_with_snapshot??0);
+ const futureCount=Number(forecast.future_fixtures??0);
  $('leagueLambdaCoverage').textContent=forecastCount>0
-  ? forecastCount+' meciuri cu snapshot'
-  : forecast.status==='unavailable'?'Prognoza λ indisponibilă':'Fără snapshot-uri pre-meci în următoarele 30 zile';
+  ? forecastCount+' / '+futureCount+' meciuri cu snapshot'
+  : forecast.status==='no_upcoming_fixtures'?'Fără meciuri programate în următoarele 30 zile'
+  : forecast.status==='no_pre_match_snapshots'?'Meciuri programate, fără snapshot-uri pre-meci'
+  :'Prognoza λ indisponibilă';
  $('lastUpdated').textContent='Actualizat la '+formatLocalDate(data.last_sync_success_at);
  const syncTime=data.last_sync_success_at?new Date(data.last_sync_success_at).getTime():0;
  const stale=!syncTime||Date.now()-syncTime>36*60*60*1000;
