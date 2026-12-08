@@ -74,18 +74,108 @@ def _raw_values(source: str, entity: str, rows: list[dict[str, Any]],
     return result
 
 
-def _source_columns(source_connection: Any, table: str) -> set[str]:
+SOURCE_REQUIRED_COLUMNS = {
+    "fixtures": {
+        "fixture_id", "league_id", "season", "match_date",
+        "home_team_id", "home_team_name", "away_team_id", "away_team_name",
+        "venue_id", "venue_name", "venue_city", "status_short", "status_long",
+    },
+    "fixtures_history": {
+        "fixture_id", "league_id", "season", "match_date", "status_short",
+        "home_team_id", "home_team_name", "away_team_id", "away_team_name",
+        "home_goals", "away_goals", "home_ht", "away_ht", "referee",
+    },
+    "standings": {"league_id", "season", "group_name", "team_id", "team_name", "rank"},
+    "teams": {"team_id", "logo", "venue_id"},
+    "match_stats": {"fixture_id", "team_id", "expected_goals"},
+    "match_events": set(MATCH_EVENTS_COLUMNS) if "MATCH_EVENTS_COLUMNS" in globals() else {
+        "fixture_id", "elapsed", "elapsed_extra", "team_id", "player_id",
+        "player_name", "assist_id", "assist_name", "type", "detail", "comments",
+    },
+}
+SOURCE_OPTIONAL_COLUMNS = {
+    "match_stats": {
+        "team_name", "created_at", "goals_prevented", "shots_on_goal",
+        "shots_total", "blocked_shots", "shots_insidebox", "shots_outsidebox",
+        "fouls", "corner_kicks", "offsides", "ball_possession", "yellow_cards",
+        "red_cards", "goalkeeper_saves", "total_passes", "passes_accurate",
+        "pass_percentage",
+    },
+}
+
+
+def _source_columns(source_connection: Any, table: str, *,
+                    required: set[str] | None = None,
+                    check_if_present: set[str] | None = None,
+                    require_all: bool = False) -> set[str]:
+    """Read physical columns from pg_catalog and fail if required SELECT is missing.
+
+    information_schema.columns hides columns the current role cannot read. That
+    made a denied column look absent and silently replaced requested data with NULL.
+    pg_attribute exposes the table shape; has_column_privilege checks the reader's
+    actual column ACL independently.
+    """
+    required = set(required or ())
+    check_if_present = set(check_if_present or ())
     with source_connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT column_name
-            FROM information_schema.columns
-            WHERE table_schema = 'public' AND table_name = %s
-            ORDER BY ordinal_position
+            SELECT attribute.attname,
+                   has_column_privilege(
+                       current_user, relation.oid, attribute.attnum, 'SELECT'
+                   ) AS can_select
+            FROM pg_catalog.pg_class AS relation
+            JOIN pg_catalog.pg_namespace AS namespace
+              ON namespace.oid = relation.relnamespace
+            JOIN pg_catalog.pg_attribute AS attribute
+              ON attribute.attrelid = relation.oid
+            WHERE namespace.nspname = 'public'
+              AND relation.relname = %s
+              AND relation.relkind IN ('r', 'p', 'v', 'm', 'f')
+              AND attribute.attnum > 0
+              AND NOT attribute.attisdropped
+            ORDER BY attribute.attnum
             """,
             (table,),
         )
-        return {row[0] for row in cursor.fetchall()}
+        rows = cursor.fetchall()
+    if not rows:
+        raise RuntimeError(f"Required source table public.{table} is missing or has no columns")
+    columns = {row[0] for row in rows}
+    missing = sorted(required - columns)
+    if missing:
+        raise RuntimeError(
+            f"Required source columns missing from public.{table}: {', '.join(missing)}"
+        )
+    must_read = required | (check_if_present & columns)
+    if require_all:
+        must_read |= columns
+    denied = sorted(
+        name for name, can_select in rows
+        if name in must_read and not can_select
+    )
+    if denied:
+        raise PermissionError(
+            f"cartelinho_reader lacks column SELECT on public.{table}: {', '.join(denied)}"
+        )
+    return columns
+
+
+def _validate_source_read_contract(source_connection: Any) -> dict[str, list[str]]:
+    """Fail fast on physical-column or ACL drift before any Lambda writes."""
+    checked: dict[str, list[str]] = {}
+    for table, required in SOURCE_REQUIRED_COLUMNS.items():
+        columns = _source_columns(
+            source_connection,
+            table,
+            required=required,
+            check_if_present=SOURCE_OPTIONAL_COLUMNS.get(table, set()),
+        )
+        checked[table] = sorted(required | (SOURCE_OPTIONAL_COLUMNS.get(table, set()) & columns))
+    checked["venues"] = sorted(
+        _source_columns(source_connection, "venues", require_all=True)
+    )
+    return checked
 
 
 
@@ -460,15 +550,9 @@ def _replace_match_event_fixture(
 
 
 def _sync_match_events(source_connection: Any, target_connection: Any) -> dict[str, Any]:
-    columns = _source_columns(source_connection, "match_events")
-    missing = sorted(set(MATCH_EVENTS_COLUMNS) - columns)
-    if missing:
-        return {
-            "status": "unavailable",
-            "reason": "missing_columns",
-            "missing_columns": missing,
-            "source_rows": 0,
-        }
+    columns = _source_columns(
+        source_connection, "match_events", required=set(MATCH_EVENTS_COLUMNS)
+    )
 
     retrieved_at = datetime.now(timezone.utc)
     total = 0
@@ -981,6 +1065,7 @@ def sync_mls() -> dict[str, Any]:
             cursor.execute("SHOW transaction_read_only")
             if cursor.fetchone()[0] != "on":
                 raise RuntimeError("Elefant source connection is not read-only")
+        source_access = _validate_source_read_contract(source_connection)
         with target_connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -1078,6 +1163,7 @@ def sync_mls() -> dict[str, Any]:
                         "source_match_count": source_match_count,
                         "lambda_match_count": target_match_count,
                         "history_integrity": history_integrity,
+                        "source_read_contract": source_access,
                         "match_stats": match_stats_report,
                         "venues": venues_report,
                         "match_events": match_events_report,
@@ -1092,6 +1178,7 @@ def sync_mls() -> dict[str, Any]:
             "source_matches": source_match_count,
             "lambda_matches": target_match_count,
             "history_integrity": history_integrity,
+            "source_read_contract": source_access,
             "rows_written": rows_written,
             "match_stats": match_stats_report,
             "venues": venues_report,
