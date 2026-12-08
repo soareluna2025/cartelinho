@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  "relay:host-health")
+    printf '%s\n' '=== UPTIME ==='
+    /usr/bin/uptime
+    printf '%s\n' '=== ROOT FILESYSTEM ==='
+    /usr/bin/df -h /
+    printf '%s\n' '=== MEMORY ==='
+    /usr/bin/free -h
+    ;;
+  "relay:lambda-service-status")
+    /bin/systemctl show lambda-mls-web.service -p ActiveState -p SubState -p MainPID -p ExecMainStartTimestamp
+    ;;
+  "relay:lambda-release-info")
+    printf 'ACTIVE_RELEASE='
+    /usr/bin/readlink -f /opt/lambda-experimental/current
+    release=$(/usr/bin/readlink -f /opt/lambda-experimental/current)
+    if [ -r "$release/.lambda-commit" ]; then
+      printf 'LAMBDA_COMMIT='
+      /usr/bin/cat "$release/.lambda-commit"
+    else
+      printf '%s\n' 'LAMBDA_COMMIT_FILE=not-readable-or-missing'
+    fi
+    ;;
+  "relay:postgres-status")
+    printf '%s\n' '=== LAMBDA DATABASE ==='
+    /usr/bin/pg_isready -h 127.0.0.1 -p 5433 -d lambda || true
+    printf '%s\n' '=== SOURCE DATABASE ==='
+    /usr/bin/pg_isready -h 127.0.0.1 -p 5432 -d elefant || true
+    ;;
+  *)
+    printf '%s\n' 'DENIED: command is not in the read-only allowlist' >&2
+    exit 126
+    ;;
+esac
