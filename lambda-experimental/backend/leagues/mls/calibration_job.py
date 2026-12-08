@@ -100,12 +100,34 @@ def run_calibration() -> dict[str, Any]:
         try:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "SELECT last_success_at FROM common.job_status WHERE job_name = 'mls_calibration'"
+                    """
+                    SELECT job_name, last_success_at, status
+                    FROM common.job_status
+                    WHERE job_name IN ('mls_sync', 'mls_learning', 'lambda_backup', 'mls_calibration')
+                    """
                 )
-                previous = cursor.fetchone()
+                states = {row[0]: (row[1], row[2]) for row in cursor.fetchall()}
             connection.rollback()
         finally:
             connection.close()
+        required = ("mls_sync", "mls_learning", "lambda_backup")
+        ready = all(
+            name in states and states[name][0] is not None
+            and states[name][0].astimezone(timezone.utc).date() == now.date()
+            and states[name][1] == "success"
+            for name in required
+        )
+        if not ready:
+            return {
+                "engine_id": "mls-usa-automatic-calibration",
+                "generated_at": generated_at, "status": "skipped",
+                "test_seasons": [2024, 2025, 2026], "eligible_features": [],
+                "active_formula_version": ACTIVE_CONFIG.version,
+                "active_formula_changed": False, "automatic_promotion": False,
+                "formula_approval_required_before_promotion": True,
+                "skip_reason": "daily_sync_learning_and_backup_must_succeed_first",
+            }
+        previous = states.get("mls_calibration")
         if previous and previous[0] and previous[0].astimezone(timezone.utc).date() == now.date():
             return {
                 "engine_id": "mls-usa-automatic-calibration",
