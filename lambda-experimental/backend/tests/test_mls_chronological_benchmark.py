@@ -170,3 +170,23 @@ def test_database_reader_handles_empty_named_cursor_without_description():
 
     connection.rollback.assert_called_once()
     connection.close.assert_called_once()
+
+
+
+def test_benchmark_compares_separate_12m_home_away_base_with_exact_active_formula():
+    rows = _rows()
+    report = evaluate_season(
+        lambda maximum: [row for row in rows if row["season"] <= maximum], 2025
+    )
+    candidates = report["candidate_validation"]
+    active = next(item for item in candidates if item["league_base"] == "all_history")
+    rolling = [item for item in candidates if item["league_base"] == "12m"]
+
+    assert len(rolling) == 9
+    assert {item["window"] for item in rolling} == {10, 20, 30}
+    assert {item["prior_matches"] for item in rolling} == {4.0, 8.0, 12.0}
+    assert active["formula_version"] == "mls-lambda-w20-p8-v1"
+    assert report["baseline_home_away_separate"] is True
+    assert report["candidate_league_base"] == "previous_12_calendar_months"
+    assert report["active_formula_league_base"] == "full_available_history"
+    assert report["active_formula_changed"] is False
