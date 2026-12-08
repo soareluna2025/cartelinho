@@ -160,6 +160,94 @@ def test_played_match_date_uses_berlin_timezone():
     assert instant.astimezone(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M") == "29.03.2026 03:30"
 
 
+
+def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatch):
+    from backend.leagues.mls import screens
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.side_effect = [
+        (9001, "2026-12-07T19:00:00+00:00", "FT",
+         101, "Home FC", "https://cdn.example/home.png",
+         202, "Away FC", "https://cdn.example/away.png",
+         2, 1, "Example Stadium", "Example City"),
+        (1.25, 0.75),
+        (1.10, 0.60),
+        (1.3, 0.8, 2.1, "mls-lambda-test-v1",
+         datetime(2026, 12, 7, 18, 50, tzinfo=timezone.utc),
+         datetime(2026, 12, 7, 18, 55, tzinfo=timezone.utc)),
+    ]
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+
+    response = client.get("/api/v1/mls/matches/9001")
+    payload = response.json()
+
+    assert response.status_code == 200
+    assert payload["database"] == "connected_read_only"
+    assert payload["data"]["date"] == "07.12.2026 20:00"
+    assert payload["data"]["score"] == {"home": 2, "away": 1}
+    assert payload["data"]["home"]["logo"].endswith("home.png")
+    assert payload["data"]["away"]["logo"].endswith("away.png")
+    assert payload["data"]["stadium"] == {"name": "Example Stadium", "city": "Example City"}
+    assert payload["data"]["xg"] == {
+        "match_stats": {"home": 1.25, "away": 0.75},
+        "asa": {"home": 1.1, "away": 0.6},
+    }
+    assert payload["data"]["lambda"]["total"] == 2.1
+    assert "referee" not in payload["data"]
+    assert "events" not in payload["data"]
+    assert "statistics" not in payload["data"]
+    assert connection.rollback.call_count == 1
+    assert connection.close.call_count == 1
+
+
+def test_match_detail_omits_missing_xg_lambda_and_stadium(monkeypatch):
+    from backend.leagues.mls import screens
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.side_effect = [
+        (9002, "2026-12-07T19:00:00+00:00", "NS",
+         101, "Home FC", None, 202, "Away FC", None,
+         None, None, None, None),
+        None, None, None,
+    ]
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+
+    payload = client.get("/api/v1/mls/matches/9002").json()
+
+    assert payload["data"]["status"] == "NS"
+    assert "score" not in payload["data"]
+    assert "stadium" not in payload["data"]
+    assert "xg" not in payload["data"]
+    assert "lambda" not in payload["data"]
+
+
+def test_match_detail_rejects_invalid_id_without_database_access(monkeypatch):
+    from backend.leagues.mls import screens
+    connect = MagicMock()
+    monkeypatch.setattr(screens, "connect_read_only", connect)
+    payload = client.get("/api/v1/mls/matches/not-an-id").json()
+    assert payload["error"] == "invalid_fixture_id"
+    connect.assert_not_called()
+
+
+def test_match_detail_returns_explicit_not_found(monkeypatch):
+    from backend.leagues.mls import screens
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = None
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+
+    payload = client.get("/api/v1/mls/matches/999999").json()
+
+    assert payload["error"] == "match_not_found"
+    assert payload["data"] is None
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()
+
+
 def test_frontend_uses_reference_structure_and_real_logo_fields():
     response = client.get("/")
     assert response.status_code == 200
