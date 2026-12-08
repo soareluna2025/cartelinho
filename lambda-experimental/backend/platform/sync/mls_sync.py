@@ -182,6 +182,55 @@ def _team_row(row: dict[str, Any], retrieved: datetime) -> tuple:
     )
 
 
+def _teams_query() -> str:
+    """Collect every MLS team referenced by standings, history, or schedule."""
+    return """
+        SELECT DISTINCT ON (team_id)
+               team_id, team_name, logo, venue_id
+        FROM (
+            SELECT s.team_id, s.team_name, t.logo, t.venue_id,
+                   0 AS source_priority, s.season
+            FROM public.standings AS s
+            LEFT JOIN public.teams AS t ON t.team_id = s.team_id
+            WHERE s.league_id = %s
+
+            UNION ALL
+
+            SELECT h.home_team_id, h.home_team_name, t.logo, t.venue_id,
+                   1 AS source_priority, h.season
+            FROM public.fixtures_history AS h
+            LEFT JOIN public.teams AS t ON t.team_id = h.home_team_id
+            WHERE h.league_id = %s
+
+            UNION ALL
+
+            SELECT h.away_team_id, h.away_team_name, t.logo, t.venue_id,
+                   1 AS source_priority, h.season
+            FROM public.fixtures_history AS h
+            LEFT JOIN public.teams AS t ON t.team_id = h.away_team_id
+            WHERE h.league_id = %s
+
+            UNION ALL
+
+            SELECT f.home_team_id, f.home_team_name, t.logo, t.venue_id,
+                   2 AS source_priority, f.season
+            FROM public.fixtures AS f
+            LEFT JOIN public.teams AS t ON t.team_id = f.home_team_id
+            WHERE f.league_id = %s
+
+            UNION ALL
+
+            SELECT f.away_team_id, f.away_team_name, t.logo, t.venue_id,
+                   2 AS source_priority, f.season
+            FROM public.fixtures AS f
+            LEFT JOIN public.teams AS t ON t.team_id = f.away_team_id
+            WHERE f.league_id = %s
+        ) AS mls_teams
+        WHERE team_id IS NOT NULL
+        ORDER BY team_id, source_priority, season DESC NULLS LAST
+    """
+
+
 HISTORY_SQL = """
 INSERT INTO usa_mls.matches
     (fixture_id, league_id, season, match_date, status_short, home_team_id,
@@ -782,15 +831,8 @@ def sync_mls() -> dict[str, Any]:
         )
         rows_written += _sync_source_table(
             source_connection, target_connection,
-            """
-            SELECT DISTINCT ON (s.team_id)
-                   s.team_id, s.team_name, t.logo, t.venue_id
-            FROM public.standings s
-            LEFT JOIN public.teams t ON t.team_id = s.team_id
-            WHERE s.league_id = %s
-            ORDER BY s.team_id, s.season DESC, s.rank ASC
-            """,
-            (LEAGUE_ID,), "lambda_teams", "teams", "team_id",
+            _teams_query(),
+            (LEAGUE_ID,) * 5, "lambda_teams", "teams", "team_id",
             _team_row, TEAMS_SQL,
         )
 
