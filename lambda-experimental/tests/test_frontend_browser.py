@@ -42,19 +42,60 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
                 "team_logo": f"https://cdn.example/{team_id}.png", "lambda": "1,38",
                 "schedule_message": None,
                 "next_three": [{
-                    "date": "08.12.2026 20:30", "opponent": "Opponent FC",
+                    "fixture_id": 9002, "date": "08.12.2026 20:30", "opponent": "Opponent FC",
                     "opponent_id": 999, "opponent_logo": "https://cdn.example/999.png",
                     "venue": "Acasă", "lambda_team": "1,40",
                     "lambda_opponent": "1,21", "lambda_total": "2,61",
                 }],
                 "last_five": [{
-                    "date": "07.12.2026", "opponent": "Past FC",
+                    "fixture_id": 9001, "date": "07.12.2026", "opponent": "Past FC",
                     "opponent_id": 998, "opponent_logo": "https://cdn.example/998.png",
                     "venue": "Deplasare", "score": "1 : 2",
                     "lambda_team": "1,20", "lambda_opponent": "1,45",
                     "lambda_total": "2,65", "lambda_source": "retroactiv",
                 }],
             }, "database": "connected_read_only", "fixtures_access": "available"}
+        if path == "/api/v1/mls/matches/9001":
+            return {"data": {
+                "fixture_id": 9001, "status": "FT", "status_label": "TERMINAT",
+                "home": {"id": 100, "name": "Team 100", "logo": "https://cdn.example/100.png"},
+                "away": {"id": 998, "name": "Past FC", "logo": "https://cdn.example/998.png"},
+                "score": {"home": 2, "away": 1}, "half_time": {"home": 1, "away": 0},
+                "date": "07.12.2026 21:00", "date_label": "07.12.2026",
+                "lambda": {"home": 1.41, "away": 1.52, "total": 2.93,
+                           "formula_version": "hidden-formula-version"},
+                "stadium": {"name": "Example Stadium", "city": "San Diego"},
+                "referee": "Example Referee",
+                "events": [
+                    {"side": "home", "minute": "12'", "kind": "goal",
+                     "player": "Home Scorer", "assist": "Home Assist"},
+                    {"side": "away", "minute": "31'", "kind": "yellow_card",
+                     "player": "Away Player"},
+                    {"side": "home", "minute": "58'", "kind": "substitution",
+                     "player": "Outgoing Player", "assist": "Incoming Player"},
+                    {"side": "away", "minute": "120'", "kind": "shootout",
+                     "player": "Away Penalty"},
+                ],
+                "statistics": {
+                    "home": {"ball_possession": "57%", "shots_total": 14, "shots_on_goal": 4},
+                    "away": {"ball_possession": "43%", "shots_total": 11, "shots_on_goal": 6},
+                },
+                "xg": {
+                    "match_stats": {"home": 1.32, "away": 1.88},
+                    "asa": {"home": 1.45, "away": 1.61},
+                },
+            }, "database": "connected_read_only"}
+        if path == "/api/v1/mls/matches/9002":
+            return {"data": {
+                "fixture_id": 9002, "status": "NS", "status_label": "PROGRAMAT",
+                "home": {"id": 100, "name": "Team 100", "logo": "https://cdn.example/100.png"},
+                "away": {"id": 999, "name": "Opponent FC", "logo": "https://cdn.example/999.png"},
+                "kickoff_time": "20:30", "date_label": "08.12.2026",
+                "stadium": {"name": "Future Stadium", "city": "San Diego"},
+                "form": {"home_team": [], "away_team": [],
+                         "head_to_head": [{"date": "01.08.2026", "home": "Team 100",
+                                           "away": "Opponent FC", "score": "1 : 1"}]},
+            }, "database": "connected_read_only"}
         return {"data": {}, "database": "connected_read_only"}
 
     artifacts = Path("artifacts")
@@ -73,9 +114,13 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.set_content(html, wait_until="domcontentloaded")
         expect(page.locator("#bottomNav")).to_have_count(0)
         page.screenshot(path=str(artifacts / "01-splash-390x844.png"), full_page=False)
-        with page.expect_response("**/api/v1/mls/overview"):
-            page.get_by_role("button", name="Intră în Lambda").click()
+        page.get_by_role("button", name="Intră în Lambda").click()
         expect(page.locator("#home")).to_be_visible()
+        expect(page.locator("#usaPanel")).to_be_hidden()
+        expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "false")
+        expect(page.locator("#usaArrow")).to_have_text("▾")
+        with page.expect_response("**/api/v1/mls/overview"):
+            page.locator("#usaToggle").click()
         expect(page.locator("#usaPanel")).to_be_visible()
         expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "true")
         expect(page.locator("#usaArrow")).to_have_text("▴")
@@ -132,16 +177,45 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         opponent_logo = page.locator("#team .team-match img").first
         assert opponent_logo.bounding_box()["width"] == 36
         assert opponent_logo.bounding_box()["height"] == 36
-        expect(page.locator("#teamMatches .team-match")).to_have_count(2)
-        expect(page.locator("#teamMatches .team-match-side.selected")).to_have_count(2)
-        expect(page.locator("#teamMatches .team-match-grid").first.locator(".team-match-side").first).to_contain_text("Team 100")
-        expect(page.locator("#teamMatches .team-match-grid").first.locator(".team-match-side").last).to_contain_text("Past FC")
+        expect(page.locator("#teamLambda")).to_have_text("Λ 1,38")
+        expect(page.locator("#teamLastTitle")).to_have_text("ULTIMELE 5")
+        expect(page.locator("#teamNextTitle")).to_have_text("URMĂTOARELE 3")
+        expect(page.locator("#teamLastMatches .team-match")).to_have_count(1)
+        expect(page.locator("#teamNextMatches .team-match")).to_have_count(1)
+        expect(page.locator("#teamLastMatches .team-match-side.selected")).to_have_count(1)
+        expect(page.locator("#teamNextMatches .team-match-side.selected")).to_have_count(1)
+        expect(page.locator("#teamLastMatches .team-match-grid").first.locator(".team-match-side").first).to_contain_text("Team 100")
+        expect(page.locator("#teamLastMatches .team-match-grid").first.locator(".team-match-side").last).to_contain_text("Past FC")
         expect(page.get_by_text("08.12.2026 20:30")).to_be_visible()
         expect(page.get_by_text("Opponent FC")).to_be_visible()
         expect(page.get_by_text("07.12.2026")).to_be_visible()
         expect(page.get_by_text("1 : 2")).to_be_visible()
         expect(page.get_by_text("retroactiv")).to_be_visible()
         page.screenshot(path=str(artifacts / "06-team-390x844.png"), full_page=False)
+        page.locator("#teamLastMatches .team-match").click()
+        expect(page.locator("#match")).to_be_visible()
+        expect(page.locator(".match-score")).to_have_text("2 : 1")
+        expect(page.locator(".match-status")).to_contain_text("pauză 1 : 0")
+        expect(page.locator("#matchContent")).to_contain_text("Λ gazde")
+        expect(page.locator("#matchContent")).to_contain_text("Λ total")
+        expect(page.locator("#matchContent")).to_contain_text("Λ oaspeți")
+        expect(page.locator("#matchContent")).to_contain_text("Home Scorer")
+        expect(page.locator("#matchContent")).to_contain_text("pasă: Home Assist")
+        expect(page.locator("#matchContent")).to_contain_text("intră Incoming Player")
+        expect(page.locator("#matchContent")).to_contain_text("iese Outgoing Player")
+        expect(page.locator("#matchContent")).to_contain_text("DEPARTAJARE")
+        expect(page.locator("#matchContent")).to_contain_text("xG Aloha")
+        expect(page.locator("#matchContent")).to_contain_text("xG ASA")
+        expect(page.locator("#matchContent")).not_to_contain_text("Formula Lambda")
+        page.screenshot(path=str(artifacts / "07-match-played-390x844.png"), full_page=False)
+        page.locator("#matchBack").click()
+        page.locator("#teamNextMatches .team-match").click()
+        expect(page.locator("#match")).to_be_visible()
+        expect(page.locator(".match-score")).to_have_text("20:30")
+        expect(page.locator("#matchContent")).to_contain_text("08.12.2026")
+        expect(page.locator("#matchContent")).not_to_contain_text("DESFĂȘURARE")
+        page.screenshot(path=str(artifacts / "08-match-scheduled-390x844.png"), full_page=False)
+        page.locator("#matchBack").click()
         page.locator("#teamBack").click()
         expect(page.locator("#conference")).to_be_visible()
         page.locator('[data-back="home"]').click()
