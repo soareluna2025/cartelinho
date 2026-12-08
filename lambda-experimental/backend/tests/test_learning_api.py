@@ -21,7 +21,7 @@ def test_upcoming_schedule_reads_all_future_seasons_and_filters_terminal_statuse
     assert "match_date > NOW()" in sql
     assert "season = %s" not in sql
     assert "status_short" in sql
-    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')" in sql
+    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in sql
     assert cursor.execute.call_args.args[1] == (253,)
 
 
