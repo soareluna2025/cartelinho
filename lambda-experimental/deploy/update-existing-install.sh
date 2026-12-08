@@ -76,6 +76,33 @@ restore_calibration_units() {
     fi
 }
 
+restore_managed_unit_files() {
+    for unit in "$SYNC_SERVICE" "$SYNC_TIMER" "$LEARNING_SERVICE" "$LEARNING_TIMER" "$BACKUP_SERVICE" "$BACKUP_TIMER"; do
+        key=${unit//./_}
+        systemctl stop "$unit" >/dev/null 2>&1 || true
+        if [[ -e "$BACKUP_DIR/$key.conf" || -L "$BACKUP_DIR/$key.conf" ]]; then
+            rm -f "/etc/systemd/system/$unit"
+            cp -a "$BACKUP_DIR/$key.conf" "/etc/systemd/system/$unit"
+        elif [[ -f "$BACKUP_DIR/$key.absent" ]]; then
+            rm -f "/etc/systemd/system/$unit"
+        else
+            return 1
+        fi
+    done
+}
+
+restore_managed_unit_states() {
+    for unit in "$SYNC_TIMER" "$LEARNING_TIMER" "$BACKUP_TIMER"; do
+        key=${unit//./_}
+        if [[ "$(cat "$BACKUP_DIR/$key-was-enabled")" == 1 ]]; then systemctl enable "$unit"; else systemctl disable "$unit" >/dev/null 2>&1 || true; fi
+        if [[ "$(cat "$BACKUP_DIR/$key-was-active")" == 1 ]]; then systemctl start "$unit"; else systemctl stop "$unit" >/dev/null 2>&1 || true; fi
+    done
+    for unit in "$SYNC_SERVICE" "$LEARNING_SERVICE" "$BACKUP_SERVICE"; do
+        key=${unit//./_}
+        if [[ "$(cat "$BACKUP_DIR/$key-was-active")" == 1 ]]; then systemctl start "$unit"; fi
+    done
+}
+
 restore_calibration_timer_state() {
     if [[ "$(cat "$BACKUP_DIR/calibration-timer-was-enabled")" == 1 ]]; then
         systemctl enable "$CALIBRATION_TIMER"
@@ -114,9 +141,11 @@ rollback_now() {
         restore_dropin "$LEARNING_DROPIN" "$BACKUP_DIR/learning-dropin.conf" "$BACKUP_DIR/learning-dropin.absent" || return 1
     fi
     restore_calibration_units || return 1
+    restore_managed_unit_files || return 1
     restore_current || return 1
     systemctl daemon-reload
     restore_calibration_timer_state
+    restore_managed_unit_states
     if [[ "$(cat "$BACKUP_DIR/web-was-active")" == 1 ]]; then
         systemctl restart "$WEB_SERVICE"
     else
