@@ -6,7 +6,11 @@ BACKUP_DIR=$ROOT/backups/lambda-db
 mkdir -p "$BACKUP_DIR"
 chmod 0700 "$BACKUP_DIR"
 FILE=$BACKUP_DIR/lambda-$(date -u +%Y%m%dT%H%M%SZ).dump
+STATUS_FILE=$BACKUP_DIR/.last-backup-status
 pg_dump --host=/var/run/postgresql --port=5433 --username=postgres --dbname=lambda --format=custom --no-owner --file="$FILE"
 pg_restore --list "$FILE" >/dev/null
+psql --host=/var/run/postgresql --port=5433 --username=postgres --dbname=lambda \
+    --set=ON_ERROR_STOP=1 --command="INSERT INTO common.job_status (job_name,last_started_at,last_success_at,last_finished_at,status,result,updated_at) VALUES ('lambda_backup',clock_timestamp(),clock_timestamp(),clock_timestamp(),'success',jsonb_build_object('file','$(basename "$FILE")','verified',true),clock_timestamp()) ON CONFLICT (job_name) DO UPDATE SET last_started_at=clock_timestamp(),last_success_at=clock_timestamp(),last_finished_at=clock_timestamp(),status='success',result=EXCLUDED.result,error_message=NULL,updated_at=clock_timestamp()"
+touch "$STATUS_FILE"
 find "$BACKUP_DIR" -type f -name 'lambda-*.dump' -mtime +14 -delete
 printf 'Lambda database backup verified: %s\n' "$FILE"
