@@ -1,5 +1,5 @@
 -- Source-backed, configurable MLS calendar. This is data, not application logic.
--- Non-league corroboration: AP News, CBS Sports, Yahoo Sports and Reuters.
+-- Independent corroboration: CBS Sports and Yahoo Sports; no official MLS source is used.
 INSERT INTO usa_mls.season_calendar
     (season_key, phase_name, start_date, end_date, rules, source_name, source_url, verified_at)
 VALUES
@@ -20,20 +20,25 @@ VALUES
       "regular_season_end": "2027-05-08",
       "phase_end_window": "Memorial Day weekend, May 2027",
       "playoff_window": "Memorial Day weekend, May 2027",
-      "playoff_structure_status": "not_verified_by_independent_sources",
+      "playoff_format": {
+        "type": "single_elimination",
+        "qualifiers_per_conference": 8,
+        "qualifiers_total": 16
+      },
+      "playoff_structure_status": "confirmed_by_independent_sources",
       "conference_groups": [
         {"id": "west", "name": "MLS Vest", "group_name": "Western Conference"},
         {"id": "east", "name": "MLS Est", "group_name": "Eastern Conference"}
       ],
       "schedule_status": "regular_season_schedule_announced",
       "source_urls": [
-        "https://apnews.com/article/mls-calendar-winter-f056af3063b616efc38cef41dbd14a6a",
-        "https://www.cbssports.com/soccer/news/mls-replace-conferences-five-divisions-shrink-playoff-field-in-2027-2028-season/"
+        "https://www.cbssports.com/soccer/news/mls-reveals-2027-sprint-season-schedule/",
+        "https://sports.yahoo.com/articles/2027-mls-sprint-season-schedule-180000492.html"
       ]
     }
     $json$::jsonb,
-    'Associated Press; CBS Sports',
-    'https://www.cbssports.com/soccer/news/mls-replace-conferences-five-divisions-shrink-playoff-field-in-2027-2028-season/',
+    'CBS Sports; Yahoo Sports',
+    'https://www.cbssports.com/soccer/news/mls-reveals-2027-sprint-season-schedule/',
     clock_timestamp()
 ),
 (
@@ -57,7 +62,7 @@ VALUES
       "non_division_away_matches": 12,
       "division_series_matchdays": 10,
       "final_five_regular_season_matchdays_division_only": true,
-      "start_window": "mid-to-late July 2027",
+      "start_window": "July 2027",
       "regular_season_end_window": "April 2028",
       "winter_break": {
         "start_window": "mid-December 2027",
@@ -103,4 +108,48 @@ VALUES
     'https://www.cbssports.com/soccer/news/mls-replace-conferences-five-divisions-shrink-playoff-field-in-2027-2028-season/',
     clock_timestamp()
 )
-ON CONFLICT (season_key) DO NOTHING;
+ON CONFLICT (season_key) DO UPDATE SET
+    phase_name = EXCLUDED.phase_name,
+    start_date = EXCLUDED.start_date,
+    end_date = EXCLUDED.end_date,
+    rules = EXCLUDED.rules,
+    source_name = EXCLUDED.source_name,
+    source_url = EXCLUDED.source_url,
+    verified_at = clock_timestamp();
+
+-- Fail the migration if the persisted season configuration drifts from the
+-- independently corroborated formats above.
+DO $calendar_check$
+DECLARE
+    sprint_rules jsonb;
+    full_rules jsonb;
+BEGIN
+    SELECT rules INTO sprint_rules
+    FROM usa_mls.season_calendar
+    WHERE season_key = '2027-sprint';
+
+    IF sprint_rules IS NULL
+       OR sprint_rules->>'regular_season_matches_per_team' <> '14'
+       OR sprint_rules->>'home_matches' <> '7'
+       OR sprint_rules->>'away_matches' <> '7'
+       OR sprint_rules->'playoff_format'->>'type' <> 'single_elimination'
+       OR sprint_rules->'playoff_format'->>'qualifiers_per_conference' <> '8'
+    THEN
+        RAISE EXCEPTION '2027 sprint calendar configuration failed validation';
+    END IF;
+
+    SELECT rules INTO full_rules
+    FROM usa_mls.season_calendar
+    WHERE season_key = '2027-28';
+
+    IF full_rules IS NULL
+       OR full_rules->>'regular_season_matches_per_team' <> '34'
+       OR full_rules->>'division_series_matches_per_team' <> '10'
+       OR full_rules->>'non_division_matches_per_team' <> '24'
+       OR full_rules->>'division_count' <> '5'
+       OR full_rules->>'playoff_qualifiers' <> '16'
+    THEN
+        RAISE EXCEPTION '2027-28 calendar configuration failed validation';
+    END IF;
+END
+$calendar_check$;
