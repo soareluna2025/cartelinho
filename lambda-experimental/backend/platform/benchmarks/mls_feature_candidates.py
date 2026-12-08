@@ -47,6 +47,11 @@ FEATURE_CANDIDATES = {
     "away_travel_distance": (-0.05, 0.0, 0.05),
     "rest_days_difference": (-0.05, 0.0, 0.05),
 }
+OPPONENT_STRENGTH_CANDIDATES = {
+    "decay": (1.0, 0.95, 0.90),
+    "prior_matches": (4.0, 8.0, 12.0),
+}
+
 def _xg_config(base_config: LambdaConfig) -> LambdaConfig:
     return LambdaConfig(
         version=f"{base_config.version}-xg",
@@ -239,6 +244,178 @@ def _metric_for(stats: dict[str, Any], phase: str) -> dict[str, Any]:
     metrics["active_formula_deviance_per_match"] = round(active, 6) if active is not None else None
     metrics["improvement_vs_active_formula_pct"] = round(improvement, 3) if improvement is not None else None
     return metrics
+
+
+def _fit_opponent_strength(rows, league_home: float, league_away: float,
+                            decay: float, prior_matches: float,
+                            iterations: int = 12):
+    """Fit pre-match attack/defence ratings from prior 12-month matches only."""
+    if len(rows) < 30:
+        return None
+    attack = defaultdict(lambda: 1.0)
+    defence = defaultdict(lambda: 1.0)
+    weights = [decay ** (len(rows) - index - 1) for index in range(len(rows))]
+    for _ in range(iterations):
+        attack_num, attack_den = defaultdict(float), defaultdict(float)
+        defence_num, defence_den = defaultdict(float), defaultdict(float)
+        for row, weight in zip(rows, weights):
+            home, away = _team_id(row, "home"), _team_id(row, "away")
+            if not home or not away:
+                continue
+            hg, ag = float(row["home_goals"]), float(row["away_goals"])
+            attack_num[home] += weight * hg
+            attack_den[home] += weight * league_home * defence[away]
+            attack_num[away] += weight * ag
+            attack_den[away] += weight * league_away * defence[home]
+            defence_num[away] += weight * hg
+            defence_den[away] += weight * league_home * attack[home]
+            defence_num[home] += weight * ag
+            defence_den[home] += weight * league_away * attack[away]
+        teams = set(attack_num) | set(defence_num)
+        next_attack, next_defence = {}, {}
+        for team in teams:
+            next_attack[team] = (attack_num[team] + prior_matches) / max(
+                attack_den[team] + prior_matches, 1e-9
+            )
+            next_defence[team] = (defence_num[team] + prior_matches) / max(
+                defence_den[team] + prior_matches, 1e-9
+            )
+        # Fix the multiplicative scale without changing relative team strength.
+        if next_attack:
+            scale = exp(sum(log(max(value, 1e-9)) for value in next_attack.values()) / len(next_attack))
+            next_attack = {team: value / scale for team, value in next_attack.items()}
+        if next_defence:
+            scale = exp(sum(log(max(value, 1e-9)) for value in next_defence.values()) / len(next_defence))
+            next_defence = {team: value / scale for team, value in next_defence.items()}
+        attack.update(next_attack)
+        defence.update(next_defence)
+    return dict(attack), dict(defence)
+
+
+def _opponent_strength_prediction(row, rows_before, league_home, league_away,
+                                  decay, prior_matches):
+    ratings = _fit_opponent_strength(
+        rows_before, league_home, league_away, decay, prior_matches
+    )
+    if ratings is None:
+        return None
+    attack, defence = ratings
+    home, away = _team_id(row, "home"), _team_id(row, "away")
+    if not home or not away:
+        return None
+    return {
+        "lambda_home": max(1e-9, league_home * attack.get(home, 1.0) * defence.get(away, 1.0)),
+        "lambda_away": max(1e-9, league_away * attack.get(away, 1.0) * defence.get(home, 1.0)),
+    }
+
+
+def evaluate_opponent_strength_season(row_factory, test_season: int):
+    """Tune recency/prior on t-1, then evaluate on t using only prior 12m data."""
+    validation_season = test_season - 1
+    baseline = _Baseline()
+    history_rows = deque()
+    all_history = defaultdict(lambda: deque(maxlen=ACTIVE_CONFIG.window))
+    all_totals = [0.0, 0.0, 0.0]
+    stats = {
+        (decay, prior): _new_stats()
+        for decay in OPPONENT_STRENGTH_CANDIDATES["decay"]
+        for prior in OPPONENT_STRENGTH_CANDIDATES["prior_matches"]
+    }
+    training_cutoff = evaluation_start = evaluation_end = None
+    validation_rows = test_rows = 0
+
+    for batch in _iter_day_batches(row_factory(test_season), test_season):
+        season = int(batch[0]["season"])
+        day_text = _day(batch[0])
+        day = date.fromisoformat(day_text)
+        baseline.trim(day)
+        cutoff = day - __import__("datetime").timedelta(days=365)
+        while history_rows and date.fromisoformat(_day(history_rows[0])) < cutoff:
+            history_rows.popleft()
+        league_average = baseline.averages()
+        phase = "validation" if season == validation_season else (
+            "test" if season == test_season else None
+        )
+        if phase == "validation":
+            training_cutoff = day_text
+            validation_rows += len(batch)
+        elif season < validation_season:
+            training_cutoff = day_text
+        elif phase == "test":
+            test_rows += len(batch)
+            evaluation_start = evaluation_start or day_text
+            evaluation_end = day_text
+
+        if phase and league_average and int(all_totals[2]) >= 30:
+            all_home = all_totals[0] / all_totals[2]
+            all_away = all_totals[1] / all_totals[2]
+            predictions = {
+                key: {
+                    str(row.get("fixture_id")): _opponent_strength_prediction(
+                        row, list(history_rows), league_average[0], league_average[1],
+                        key[0], key[1],
+                    )
+                    for row in batch
+                }
+                for key in stats
+            }
+            for row in batch:
+                active = _calculate_from_state(
+                    row, all_history, all_home, all_away, ACTIVE_CONFIG
+                )
+                if active is None:
+                    continue
+                for key, candidate_stats in stats.items():
+                    prediction = predictions[key].get(str(row.get("fixture_id")))
+                    _record(candidate_stats, prediction, active, row, league_average, phase)
+
+        for row in batch:
+            history_rows.append(dict(row))
+        _append_state_for_feature_engine(all_history, batch, all_totals)
+        baseline.append(batch, day)
+
+    candidates = []
+    eligible = []
+    for (decay, prior), candidate_stats in stats.items():
+        validation = _metric_for(candidate_stats, "validation")
+        test = _metric_for(candidate_stats, "test")
+        item = {"decay": decay, "prior_matches": prior,
+                "validation": validation, "test": test}
+        candidates.append(item)
+        if (validation["evaluated_matches"] >= MIN_VALIDATION_MATCHES
+            and validation["improvement_vs_12m_baseline_pct"] is not None
+            and validation["improvement_vs_12m_baseline_pct"] > 0
+            and validation["improvement_vs_active_formula_pct"] is not None
+            and validation["improvement_vs_active_formula_pct"] > 0):
+            eligible.append(item)
+    eligible.sort(key=lambda item: (
+        item["validation"]["improvement_vs_12m_baseline_pct"],
+        -item["prior_matches"], item["decay"]
+    ), reverse=True)
+    selected = eligible[0] if eligible else None
+    selected_test = selected["test"] if selected else None
+    test_eligible = bool(
+        selected_test and selected_test["evaluated_matches"] >= MIN_VALIDATION_MATCHES
+        and selected_test["improvement_vs_12m_baseline_pct"] is not None
+        and selected_test["improvement_vs_12m_baseline_pct"] > 0
+        and selected_test["improvement_vs_active_formula_pct"] is not None
+        and selected_test["improvement_vs_active_formula_pct"] > 0
+    )
+    return {
+        "season": test_season, "validation_season": validation_season,
+        "status": "evaluated" if test_rows else "insufficient_test_data",
+        "training_cutoff": training_cutoff, "evaluation_start": evaluation_start,
+        "evaluation_end": evaluation_end, "source_rows_in_validation_season": validation_rows,
+        "source_rows_in_test_season": test_rows, "candidates": candidates,
+        "selected_parameters": (
+            {"decay": selected["decay"], "prior_matches": selected["prior_matches"]}
+            if selected else None
+        ),
+        "validation": selected["validation"] if selected else None,
+        "test": selected_test, "eligible_in_test": test_eligible,
+        "data_leakage": False, "league_base": "12_months_home_and_away_separately",
+        "active_formula_changed": False, "formula_approval_required_before_promotion": True,
+    }
 
 
 def evaluate_feature_season(row_factory: Callable[[int], Any],
