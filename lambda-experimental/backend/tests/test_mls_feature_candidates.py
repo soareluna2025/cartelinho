@@ -277,7 +277,12 @@ def test_database_benchmark_persists_opponent_strength_before_closing_writer(mon
                                 "window": 20, "prior_matches": 8.0}
     })
     monkeypatch.setattr(module, "evaluate_feature_season", lambda factory, season, config: {
-        "season": season, "status": "evaluated", "features": {},
+        "season": season, "status": "evaluated",
+        "features": {
+            name: {"status": "not_available", "selected_parameter": None,
+                   "test": None, "eligible_in_test": False}
+            for name in module.FEATURE_CANDIDATES
+        },
     })
     monkeypatch.setattr(module, "evaluate_opponent_strength_season", lambda factory, season: {
         "season": season, "status": "evaluated",
