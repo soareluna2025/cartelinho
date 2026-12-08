@@ -27,7 +27,11 @@ def test_overview_has_total_and_only_west_east(monkeypatch):
     connection = MagicMock()
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.fetchone.side_effect = [(2025,), (None,)]
+    cursor.fetchone.side_effect = [
+        (2025,),
+        (533, 1.8405, 1.3921),
+        (0, None, None, None, None, None),
+    ]
     cursor.fetchall.return_value = []
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
     monkeypatch.setattr(screens, "_calendar_data", lambda cursor: {
@@ -43,7 +47,13 @@ def test_overview_has_total_and_only_west_east(monkeypatch):
     ])
     response = client.get("/api/v1/mls/overview")
     payload = response.json()
-    assert payload["data"]["lambda_total"] == "—"
+    assert payload["data"]["lambda_total"] == "3,23"
+    assert payload["data"]["historical_goals_12m"]["matches"] == 533
+    assert payload["data"]["historical_goals_12m"]["home_goals_per_match"] == 1.8405
+    assert payload["data"]["historical_goals_12m"]["away_goals_per_match"] == 1.3921
+    assert payload["data"]["historical_goals_12m"]["total_goals_per_match"] == "3,23"
+    assert payload["data"]["forecast_lambda_30d"]["status"] == "no_pre_match_snapshots"
+    assert payload["data"]["forecast_lambda_30d"]["lambda_total"] == "—"
     assert [item["id"] for item in payload["data"]["sections"]] == ["west", "east"]
     assert payload["data"]["season"] == 2025
     assert "Cup" not in response.text
@@ -55,7 +65,11 @@ def test_overview_keeps_mls_sections_when_optional_metadata_fails(monkeypatch):
     connection = MagicMock()
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.fetchone.side_effect = [(2026,), (None,)]
+    cursor.fetchone.side_effect = [
+        (2026,),
+        (533, 1.8405, 1.3921),
+        (0, None, None, None, None, None),
+    ]
     cursor.fetchall.side_effect = RuntimeError("optional telemetry table unavailable")
 
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
