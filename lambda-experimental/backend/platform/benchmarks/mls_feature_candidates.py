@@ -1,0 +1,547 @@
+"""Chronological, isolated feature experiments for the MLS Lambda formula.
+
+Every feature is tuned on the season immediately before its test season. Each
+xG source is tested separately. Results are experimental only; the active
+engine is never changed by this module.
+"""
+from __future__ import annotations
+
+import json
+from collections import defaultdict, deque
+from datetime import date
+from math import exp
+from typing import Any, Callable
+
+from psycopg2.extras import Json
+
+from backend.leagues.mls.engine import (
+    ACTIVE_CONFIG,
+    LambdaConfig,
+    _calculate_from_state,
+    _day,
+    _poisson_deviance,
+    _team_id,
+)
+from backend.platform.benchmarks.mls_chronological import (
+    MIN_VALIDATION_MATCHES,
+    TEST_SEASONS,
+    _Baseline,
+    _append_state,
+    _iter_day_batches,
+    _metrics,
+    evaluate_season,
+)
+from backend.platform.benchmarks.mls_feature_data import (
+    add_derived_features,
+    database_feature_rows,
+    feature_availability_report,
+)
+from backend.platform.db.lambda_database import connect_lambda_writer
+
+FEATURE_CANDIDATES = {
+    "recency_weighted_goals": (1.0, 0.95, 0.90),
+    "match_stats_xg_blend": (0.0, 0.25, 0.50, 0.75),
+    "asa_xg_blend": (0.0, 0.25, 0.50, 0.75),
+    "incremental_home_advantage": (-0.05, 0.0, 0.05),
+    "altitude_difference": (-0.05, 0.0, 0.05),
+    "away_travel_distance": (-0.05, 0.0, 0.05),
+    "rest_days_difference": (-0.05, 0.0, 0.05),
+}
+def _xg_config(base_config: LambdaConfig) -> LambdaConfig:
+    return LambdaConfig(
+        version=f"{base_config.version}-xg",
+        window=base_config.window,
+        prior_matches=base_config.prior_matches,
+    )
+
+
+def _weighted_rate(history, team: str, venue: str, league_average: float,
+                   prior: float, decay: float) -> tuple[float, int]:
+    values = list(history[(team, venue)])
+    count = len(values)
+    if not count:
+        return league_average, 0
+    weights = [decay ** (count - index - 1) for index in range(count)]
+    weight_total = sum(weights)
+    weighted_total = sum(value * weight for value, weight in zip(values, weights))
+    return (weighted_total + prior * league_average) / (weight_total + prior), count
+
+
+def _calculate_recency_prediction(row, history, league_home, league_away, decay, base_config):
+    home, away = _team_id(row, "home"), _team_id(row, "away")
+    if not home or not away:
+        return None
+    home_attack, home_n = _weighted_rate(
+        history, home, "home_scored", league_home, base_config.prior_matches, decay
+    )
+    home_defence, home_d_n = _weighted_rate(
+        history, home, "home_conceded", league_away, base_config.prior_matches, decay
+    )
+    away_attack, away_n = _weighted_rate(
+        history, away, "away_scored", league_away, base_config.prior_matches, decay
+    )
+    away_defence, away_d_n = _weighted_rate(
+        history, away, "away_conceded", league_home, base_config.prior_matches, decay
+    )
+    if min(home_n, home_d_n, away_n, away_d_n) < 3:
+        return None
+    return {
+        "lambda_home": max(1e-9, league_home
+            * (home_attack / max(league_home, 1e-9))
+            * (away_defence / max(league_home, 1e-9))),
+        "lambda_away": max(1e-9, league_away
+            * (away_attack / max(league_away, 1e-9))
+            * (home_defence / max(league_away, 1e-9))),
+    }
+
+
+def _blend(base: dict[str, float], xg: dict[str, Any] | None, weight: float):
+    if xg is None:
+        return None
+    return {
+        "lambda_home": (1.0 - weight) * base["lambda_home"] + weight * xg["lambda_home"],
+        "lambda_away": (1.0 - weight) * base["lambda_away"] + weight * xg["lambda_away"],
+    }
+
+
+def _bounded_exp(value: float) -> float:
+    return exp(max(-2.0, min(2.0, value)))
+
+
+def _adjust(base: dict[str, float], feature: str, value: float, weight: float):
+    if feature == "incremental_home_advantage":
+        effect = weight
+        home_factor, away_factor = _bounded_exp(effect), _bounded_exp(-effect)
+    elif feature == "altitude_difference":
+        effect = weight * value / 1000.0
+        home_factor, away_factor = _bounded_exp(effect), _bounded_exp(-effect)
+    elif feature == "away_travel_distance":
+        effect = weight * value / 1000.0
+        home_factor, away_factor = 1.0, _bounded_exp(-effect)
+    elif feature == "rest_days_difference":
+        effect = weight * value / 7.0
+        home_factor, away_factor = _bounded_exp(effect), _bounded_exp(-effect)
+    else:
+        raise ValueError(f"Unknown feature adjustment: {feature}")
+    return {
+        "lambda_home": max(1e-9, base["lambda_home"] * home_factor),
+        "lambda_away": max(1e-9, base["lambda_away"] * away_factor),
+    }
+
+
+def _new_stats() -> dict[str, float | int]:
+    return {
+        "validation_model_sum": 0.0, "validation_baseline_sum": 0.0,
+        "validation_matches": 0, "validation_active_sum": 0.0,
+        "test_model_sum": 0.0, "test_baseline_sum": 0.0,
+        "test_active_sum": 0.0, "test_matches": 0,
+    }
+
+
+def _record(stats: dict[str, Any], prediction: dict[str, float] | None,
+            active_prediction: dict[str, float], row: dict[str, Any],
+            baseline: tuple[float, float] | None, phase: str) -> None:
+    if prediction is None or active_prediction is None or baseline is None:
+        return
+    actual_home, actual_away = int(row["home_goals"]), int(row["away_goals"])
+    model_deviance = (
+        _poisson_deviance(actual_home, prediction["lambda_home"])
+        + _poisson_deviance(actual_away, prediction["lambda_away"])
+    )
+    active_deviance = (
+        _poisson_deviance(actual_home, active_prediction["lambda_home"])
+        + _poisson_deviance(actual_away, active_prediction["lambda_away"])
+    )
+    baseline_deviance = (
+        _poisson_deviance(actual_home, baseline[0])
+        + _poisson_deviance(actual_away, baseline[1])
+    )
+    stats[f"{phase}_model_sum"] += model_deviance
+    stats[f"{phase}_active_sum"] += active_deviance
+    stats[f"{phase}_baseline_sum"] += baseline_deviance
+    stats[f"{phase}_matches"] += 1
+
+
+def _append_xg(history, totals: list[float], batch: list[dict[str, Any]],
+               home_key: str, away_key: str) -> None:
+    for row in batch:
+        home_xg, away_xg = row.get(home_key), row.get(away_key)
+        if home_xg is None or away_xg is None:
+            continue
+        try:
+            home_xg, away_xg = float(home_xg), float(away_xg)
+        except (TypeError, ValueError):
+            continue
+        if home_xg < 0 or away_xg < 0:
+            continue
+        home, away = _team_id(row, "home"), _team_id(row, "away")
+        if not home or not away:
+            continue
+        history[(home, "home_scored")].append(home_xg)
+        history[(home, "home_conceded")].append(away_xg)
+        history[(away, "away_scored")].append(away_xg)
+        history[(away, "away_conceded")].append(home_xg)
+        totals[0] += home_xg
+        totals[1] += away_xg
+        totals[2] += 1
+
+
+def _xg_prediction(row, history, totals, xg_config):
+    count = int(totals[2])
+    if count < 30:
+        return None
+    return _calculate_from_state(
+        row, history, totals[0] / count, totals[1] / count, xg_config
+    )
+
+
+def _candidate_prediction(feature: str, parameter: float, row: dict[str, Any],
+                          base: dict[str, float], recency_predictions: dict[float, Any],
+                          match_stats_prediction: dict[str, Any] | None,
+                          asa_prediction: dict[str, Any] | None):
+    if feature == "recency_weighted_goals":
+        return recency_predictions.get(parameter)
+    if feature == "match_stats_xg_blend":
+        return _blend(base, match_stats_prediction, parameter)
+    if feature == "asa_xg_blend":
+        return _blend(base, asa_prediction, parameter)
+    feature_values = {
+        "incremental_home_advantage": 1.0,
+        "altitude_difference": row.get("altitude_difference_m"),
+        "away_travel_distance": row.get("away_travel_km"),
+        "rest_days_difference": row.get("rest_difference_days"),
+    }
+    value = feature_values.get(feature)
+    if value is None:
+        return None
+    return _adjust(base, feature, float(value), parameter)
+
+
+def _is_incremental_parameter(feature: str, parameter: float) -> bool:
+    if feature == "recency_weighted_goals":
+        return parameter < 1.0
+    return parameter != 0.0
+
+
+def _metric_for(stats: dict[str, Any], phase: str) -> dict[str, Any]:
+    metrics = _metrics(
+        stats[f"{phase}_model_sum"],
+        stats[f"{phase}_baseline_sum"],
+        stats[f"{phase}_matches"],
+    )
+    count = stats[f"{phase}_matches"]
+    active = stats[f"{phase}_active_sum"] / count if count else None
+    candidate = metrics["model_poisson_deviance_per_match"]
+    improvement = (
+        (active - candidate) / active * 100.0
+        if active is not None and candidate is not None and active > 0 else None
+    )
+    metrics["active_formula_deviance_per_match"] = round(active, 6) if active is not None else None
+    metrics["improvement_vs_active_formula_pct"] = round(improvement, 3) if improvement is not None else None
+    return metrics
+
+
+def evaluate_feature_season(row_factory: Callable[[int], Any],
+                            test_season: int,
+                            base_config: LambdaConfig = ACTIVE_CONFIG) -> dict[str, Any]:
+    """Tune each feature on t-1 only, then test the selected value on t."""
+    validation_season = test_season - 1
+    goal_history = defaultdict(lambda: deque(maxlen=base_config.window))
+    goal_totals = [0.0, 0.0, 0.0]
+    xg_histories = {
+        "match_stats": defaultdict(lambda: deque(maxlen=base_config.window)),
+        "asa": defaultdict(lambda: deque(maxlen=base_config.window)),
+    }
+    xg_config = _xg_config(base_config)
+    xg_totals = {"match_stats": [0.0, 0.0, 0.0], "asa": [0.0, 0.0, 0.0]}
+    candidate_stats = {
+        feature: {parameter: _new_stats() for parameter in parameters}
+        for feature, parameters in FEATURE_CANDIDATES.items()
+    }
+    baseline = _Baseline()
+    training_cutoff = None
+    evaluation_start = None
+    evaluation_end = None
+    validation_rows = test_rows = 0
+
+    for batch in _iter_day_batches(row_factory(test_season), test_season):
+        season = int(batch[0]["season"])
+        day_text = _day(batch[0])
+        day = date.fromisoformat(day_text)
+        baseline.trim(day)
+        baseline_average = baseline.averages()
+        phase = "validation" if season == validation_season else (
+            "test" if season == test_season else None
+        )
+        if season < test_season and phase is None:
+            training_cutoff = day_text
+        if phase == "validation":
+            validation_rows += len(batch)
+        elif phase == "test":
+            test_rows += len(batch)
+            evaluation_start = evaluation_start or day_text
+            evaluation_end = day_text
+
+        if phase is not None and baseline_average is not None and int(goal_totals[2]) >= 30:
+            league_home = goal_totals[0] / goal_totals[2]
+            league_away = goal_totals[1] / goal_totals[2]
+            for source_row in batch:
+                row = add_derived_features(source_row)
+                base = _calculate_from_state(
+                    row, goal_history, league_home, league_away, base_config
+                )
+                active = _calculate_from_state(
+                    row, goal_history, league_home, league_away, ACTIVE_CONFIG
+                )
+                if base is None or active is None:
+                    continue
+                recency_predictions = {
+                    decay: _calculate_recency_prediction(
+                        row, goal_history, league_home, league_away, decay, base_config
+                    )
+                    for decay in FEATURE_CANDIDATES["recency_weighted_goals"]
+                }
+                match_stats_prediction = _xg_prediction(
+                    row, xg_histories["match_stats"], xg_totals["match_stats"], xg_config
+                )
+                asa_prediction = _xg_prediction(
+                    row, xg_histories["asa"], xg_totals["asa"], xg_config
+                )
+                for feature, parameters in FEATURE_CANDIDATES.items():
+                    for parameter in parameters:
+                        prediction = _candidate_prediction(
+                            feature, parameter, row, base, recency_predictions,
+                            match_stats_prediction, asa_prediction,
+                        )
+                        _record(
+                            candidate_stats[feature][parameter],
+                            prediction, active, row, baseline_average, phase,
+                        )
+
+        _append_state_for_feature_engine(goal_history, batch, goal_totals)
+        _append_xg(
+            xg_histories["match_stats"], xg_totals["match_stats"], batch,
+            "match_stats_home_xg", "match_stats_away_xg",
+        )
+        _append_xg(
+            xg_histories["asa"], xg_totals["asa"], batch,
+            "asa_home_xg", "asa_away_xg",
+        )
+        baseline.append(batch, day)
+
+    features = {}
+    for feature, parameters in FEATURE_CANDIDATES.items():
+        reports = []
+        eligible = []
+        for parameter in parameters:
+            stats = candidate_stats[feature][parameter]
+            validation = _metric_for(stats, "validation")
+            test = _metric_for(stats, "test")
+            reports.append({
+                "parameter": parameter,
+                "incremental_parameter": _is_incremental_parameter(feature, parameter),
+                "validation": validation,
+                "test": test,
+            })
+            improvement = validation["improvement_vs_12m_baseline_pct"]
+            active_improvement = validation["improvement_vs_active_formula_pct"]
+            if (
+                _is_incremental_parameter(feature, parameter)
+                and validation["evaluated_matches"] >= MIN_VALIDATION_MATCHES
+                and improvement is not None and improvement > 0
+                and active_improvement is not None and active_improvement > 0
+            ):
+                eligible.append((improvement, parameter))
+        if not eligible:
+            features[feature] = {
+                "status": "no_candidate_beats_validation_baseline",
+                "selected_parameter": None,
+                "validation": None,
+                "test": None,
+                "eligible_in_test": False,
+                "candidates": reports,
+            }
+            continue
+        eligible.sort(key=lambda item: (item[0], -abs(item[1])), reverse=True)
+        selected_parameter = eligible[0][1]
+        selected_report = next(item for item in reports if item["parameter"] == selected_parameter)
+        test_metrics = selected_report["test"]
+        test_eligible = (
+            test_metrics["evaluated_matches"] >= MIN_VALIDATION_MATCHES
+            and test_metrics["improvement_vs_12m_baseline_pct"] is not None
+            and test_metrics["improvement_vs_12m_baseline_pct"] > 0
+            and test_metrics["improvement_vs_active_formula_pct"] is not None
+            and test_metrics["improvement_vs_active_formula_pct"] > 0
+        )
+        features[feature] = {
+            "status": "evaluated" if test_metrics["evaluated_matches"] else "insufficient_test_feature_data",
+            "selected_parameter": selected_parameter,
+            "validation": selected_report["validation"],
+            "test": test_metrics,
+            "eligible_in_test": bool(test_eligible),
+            "selection_rule": "best_positive_validation_improvement_only",
+            "candidates": reports,
+        }
+
+    return {
+        "season": test_season,
+        "validation_season": validation_season,
+        "status": "evaluated" if test_rows else "insufficient_test_data",
+        "training_cutoff": training_cutoff,
+        "evaluation_start": evaluation_start,
+        "evaluation_end": evaluation_end,
+        "source_rows_in_validation_season": validation_rows,
+        "source_rows_in_test_season": test_rows,
+        "comparison_formula_version": ACTIVE_CONFIG.version,
+        "base_parameters": {
+            "formula_version": base_config.version,
+            "window": base_config.window,
+            "prior_matches": base_config.prior_matches,
+        },
+        "features": features,
+        "opponent_strength": "already_in_active_formula",
+        "small_sample_control": "active_prior_and_minimum_three_samples",
+        "data_leakage": False,
+        "active_formula_changed": False,
+        "formula_approval_required_before_promotion": True,
+    }
+
+
+def _append_state_for_feature_engine(history, batch, totals) -> None:
+    for row in batch:
+        home, away = _team_id(row, "home"), _team_id(row, "away")
+        if not home or not away:
+            continue
+        home_goals, away_goals = float(row["home_goals"]), float(row["away_goals"])
+        history[(home, "home_scored")].append(home_goals)
+        history[(home, "home_conceded")].append(away_goals)
+        history[(away, "away_scored")].append(away_goals)
+        history[(away, "away_conceded")].append(home_goals)
+        totals[0] += home_goals
+        totals[1] += away_goals
+        totals[2] += 1
+
+
+def _parameter_label(value: float) -> str:
+    return str(value).replace("-", "m").replace(".", "p")
+
+
+def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> dict[str, Any]:
+    availability = feature_availability_report(database_feature_rows(max(seasons)))
+    base_parameter_reports = {
+        season: evaluate_season(database_feature_rows, season)
+        for season in seasons
+    }
+    base_configs = {}
+    for season, base_report in base_parameter_reports.items():
+        selected = base_report.get("selected_parameters") or {}
+        base_configs[season] = LambdaConfig(
+            version=selected.get("formula_version", ACTIVE_CONFIG.version),
+            window=int(selected.get("window", ACTIVE_CONFIG.window)),
+            prior_matches=float(selected.get("prior_matches", ACTIVE_CONFIG.prior_matches)),
+        )
+    reports = [
+        evaluate_feature_season(database_feature_rows, season, base_configs[season])
+        for season in seasons
+    ]
+    feature_names = tuple(FEATURE_CANDIDATES)
+    eligibility = {}
+    for feature in feature_names:
+        season_checks = []
+        for report in reports:
+            result = report["features"][feature]
+            season_checks.append({
+                "season": report["season"],
+                "eligible": result["status"] == "evaluated" and result["eligible_in_test"],
+                "improvement_pct": (
+                    result["test"]["improvement_vs_12m_baseline_pct"]
+                    if result["test"] else None
+                ),
+                "evaluated_matches": result["test"]["evaluated_matches"] if result["test"] else 0,
+                "selected_parameter": result["selected_parameter"],
+            })
+        eligibility[feature] = {
+            "eligible_all_test_seasons": len(season_checks) == len(seasons)
+                and all(item["eligible"] for item in season_checks),
+            "season_checks": season_checks,
+        }
+
+    writer = connect_lambda_writer()
+    try:
+        with writer.cursor() as cursor:
+            for report in reports:
+                for feature, result in report["features"].items():
+                    if result["status"] != "evaluated" or result["selected_parameter"] is None:
+                        continue
+                    test_metrics = result["test"]
+                    if not test_metrics or not test_metrics["evaluated_matches"]:
+                        continue
+                    base_parameters = report["base_parameters"]
+                    formula_version = (
+                        f"candidate-{feature}-{_parameter_label(result['selected_parameter'])}"
+                        f"-w{base_parameters['window']}-p{_parameter_label(base_parameters['prior_matches'])}"
+                    )
+                    cursor.execute(
+                        """
+                        INSERT INTO usa_mls.test_results
+                            (season, formula_version, training_cutoff, evaluation_start,
+                             evaluation_end, evaluated_matches, model_poisson_deviance,
+                             baseline_poisson_deviance, improvement_pct, report)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (season, formula_version, training_cutoff)
+                        DO UPDATE SET
+                            evaluation_start = EXCLUDED.evaluation_start,
+                            evaluation_end = EXCLUDED.evaluation_end,
+                            evaluated_matches = EXCLUDED.evaluated_matches,
+                            model_poisson_deviance = EXCLUDED.model_poisson_deviance,
+                            baseline_poisson_deviance = EXCLUDED.baseline_poisson_deviance,
+                            improvement_pct = EXCLUDED.improvement_pct,
+                            report = EXCLUDED.report,
+                            created_at = clock_timestamp()
+                        """,
+                        (
+                            report["season"], formula_version, report["training_cutoff"],
+                            report["evaluation_start"], report["evaluation_end"],
+                            test_metrics["evaluated_matches"],
+                            test_metrics["model_poisson_deviance_per_match"],
+                            test_metrics["baseline_12m_poisson_deviance_per_match"],
+                            test_metrics["improvement_vs_12m_baseline_pct"],
+                            Json({"feature": feature, "season_report": report}),
+                        ),
+                    )
+        writer.commit()
+    except Exception:
+        writer.rollback()
+        raise
+    finally:
+        if not writer.closed:
+            writer.close()
+
+    return {
+        "engine_id": "mls-feature-candidate-benchmark",
+        "status": "completed" if all(item["status"] == "evaluated" for item in reports) else "partial",
+        "test_seasons": list(seasons),
+        "feature_availability": availability,
+        "base_parameter_selection": base_parameter_reports,
+        "comparison_formula_version": ACTIVE_CONFIG.version,
+        "results": reports,
+        "eligibility_all_three_seasons": eligibility,
+        "eligible_features": [
+            feature for feature, result in eligibility.items()
+            if result["eligible_all_test_seasons"]
+        ],
+        "opponent_strength": "already_in_active_formula",
+        "small_sample_control": "active_prior_and_minimum_three_samples",
+        "active_formula_changed": False,
+        "formula_approval_required_before_promotion": True,
+    }
+
+
+def main() -> int:
+    report = run_database_feature_benchmarks()
+    print(json.dumps(report, ensure_ascii=False, default=str))
+    return 0 if report["status"] == "completed" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

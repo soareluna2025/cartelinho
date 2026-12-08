@@ -100,6 +100,10 @@ def fetch_asa(endpoint: str, params: dict[str, Any] | None = None) -> dict[str, 
     }
 
 
+def get_teams() -> dict[str, Any]:
+    return fetch_asa("teams")
+
+
 def get_games(season: int) -> dict[str, Any]:
     return fetch_asa("games", {"season_name": season})
 

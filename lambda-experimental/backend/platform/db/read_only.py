@@ -1,7 +1,7 @@
 """Shared SELECT-only query helper; connection identity is fixed in backend.core."""
 from __future__ import annotations
 from typing import Any
-from backend.core.read_only_db import connect_read_only as _connect_read_only
+from backend.platform.db.lambda_database import connect_lambda_read_only as _connect_read_only
 
 
 class ReadOnlyDatabaseError(RuntimeError):

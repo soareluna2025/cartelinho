@@ -1,0 +1,23 @@
+[Unit]
+Description=Daily MLS source synchronization into the isolated Lambda database
+Requires=postgresql@14-lambda.service
+After=network-online.target postgresql@14-lambda.service
+
+[Service]
+Type=oneshot
+User=lambda-sync
+Group=lambda-web
+WorkingDirectory=/opt/lambda-experimental/current
+Environment=PYTHONPATH=/opt/lambda-experimental/current:/opt/lambda-experimental/current/src
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=LAMBDA_SOURCE_PGPASSFILE=/opt/lambda-experimental/secrets/source.pgpass
+Environment=LAMBDA_SYNC_PGPASSFILE=/opt/lambda-experimental/secrets/lambda-sync.pgpass
+ExecStart=/opt/lambda-experimental/.venv/bin/python -m backend.platform.sync.mls_sync
+TimeoutStartSec=30min
+MemoryMax=512M
+CPUQuota=50%
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

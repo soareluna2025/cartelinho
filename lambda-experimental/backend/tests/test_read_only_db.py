@@ -8,7 +8,7 @@ def test_custom_dsn_is_rejected():
         connect_read_only("postgresql://anything")
 
 
-def test_connect_uses_only_fixed_core_reader():
+def test_connect_uses_only_fixed_lambda_web_reader():
     connection = MagicMock()
     with patch("backend.platform.db.read_only._connect_read_only", return_value=connection) as connect:
         assert connect_read_only() is connection

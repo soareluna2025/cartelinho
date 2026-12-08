@@ -1,6 +1,7 @@
-"""Chromium tests for the Lambda mobile screens and real-data placeholders."""
+"""Real Chromium journey tests at the requested 390px mobile viewport."""
 import json
 import re
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from playwright.sync_api import expect, sync_playwright
@@ -8,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 from backend.platform.api.app import app
 
 
-def test_mobile_navigation_team_logos_and_match_sections():
+def test_mobile_usa_expand_conferences_team_and_screenshots():
     html = TestClient(app).get("/").text.replace(
         "<head>", '<head><base href="http://lambda.test/">', 1
     )
@@ -21,7 +22,10 @@ def test_mobile_navigation_team_logos_and_match_sections():
 
     def payload(path):
         if path == "/api/v1/mls/overview":
-            return {"data": {"lambda_total": "2,71"}, "database": "connected_read_only"}
+            return {"data": {"lambda_total": "2,71", "sections": [
+                {"id": "west", "name": "MLS Vest", "group_name": "Western Conference", "available": True},
+                {"id": "east", "name": "MLS Est", "group_name": "Eastern Conference", "available": True},
+            ]}, "database": "connected_read_only"}
         if path == "/api/v1/mls/standings/west":
             return {"data": west, "database": "connected_read_only"}
         if path == "/api/v1/mls/standings/east":
@@ -49,29 +53,68 @@ def test_mobile_navigation_team_logos_and_match_sections():
             }, "database": "connected_read_only", "fixtures_access": "available"}
         return {"data": {}, "database": "connected_read_only"}
 
+    artifacts = Path("artifacts")
+    artifacts.mkdir(exist_ok=True)
     errors = []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        page = browser.new_page()
+        page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.route("http://lambda.test/api/v1/**", lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
         ))
         page.set_content(html, wait_until="domcontentloaded")
+        expect(page.locator("#bottomNav")).to_be_hidden()
+        page.screenshot(path=str(artifacts / "01-splash-390x844.png"), full_page=False)
         page.get_by_role("button", name="Intră în Lambda").click()
         expect(page.locator("#home")).to_be_visible()
-        expect(page.locator("#home button.card")).to_have_count(1)
-        page.locator("#openMls").click()
-        expect(page.locator("#mls")).to_be_visible()
+        expect(page.locator("#bottomNav")).to_be_visible()
+        expect(page.locator("#bottomNav")).to_contain_text("⌂ ACASĂ")
+        expect(page.locator("#bottomNav")).to_contain_text("◈ CAMPIONATE")
+        expect(page.locator("#bottomNav")).to_contain_text("◉ SELECȚII")
+        expect(page.locator("#usaPanel")).to_be_hidden()
+        expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "false")
+        expect(page.locator("#usaArrow")).to_have_text("▾")
+        expect(page.locator("#home .card")).to_have_count(1)
+        expect(page.locator("#countryFooter")).to_have_text("ASA")
+        expect(page.locator("#home")).not_to_contain_text("30 echipe")
+        page.screenshot(path=str(artifacts / "02-home-collapsed-390x844.png"), full_page=False)
+        page.locator("#usaToggle").click()
+        expect(page.locator("#usaPanel")).to_be_visible()
+        expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "true")
+        expect(page.locator("#usaArrow")).to_have_text("▴")
+        expect(page.locator("#usaPanel")).to_be_visible()
+        assert page.locator("#usaPanel").evaluate("(panel) => panel.parentElement.id") == "usaCard"
+        expect(page.get_by_text("Major League Soccer")).to_be_visible()
+        logo_url = "https://media.api-sports.io/football/leagues/253.png"
+        for selector in ("#usaPanel img[alt='Sigla Major League Soccer']",
+                         "#openWest img[alt='Sigla MLS Vest']",
+                         "#openEast img[alt='Sigla MLS Est']"):
+            logo = page.locator(selector)
+            expect(logo).to_have_count(1)
+            expect(logo).to_be_visible()
+            expect(logo).to_have_attribute("src", logo_url)
+            assert logo.evaluate("(img) => img.tagName.toLowerCase() === 'img'")
+            box = logo.bounding_box()
+            assert box is not None and box["width"] == 44 and box["height"] == 44
         expect(page.locator("#leagueLambda")).to_have_text("2,71")
+        page.screenshot(path=str(artifacts / "03-usa-expanded-390x844.png"), full_page=False)
+        page.locator("#usaToggle").click()
+        expect(page.locator("#usaPanel")).to_be_hidden()
+        expect(page.locator("#usaArrow")).to_have_text("▾")
+        page.locator("#usaToggle").click()
+        expect(page.locator("#usaPanel")).to_be_visible()
 
-        page.locator('[data-conference="west"]').click()
+        page.locator("#openWest").click()
+        expect(page.locator("#conference")).to_be_visible()
+        expect(page.locator("#bottomNav")).to_be_visible()
         expect(page.locator("#conferenceTitle")).to_have_text("MLS Vest")
         expect(page.locator("#teams button.team")).to_have_count(15)
         expect(page.locator("#teams button.team img").first).to_have_attribute(
             "src", "https://cdn.example/west-0.png"
         )
+        page.screenshot(path=str(artifacts / "04-west-standings-390x844.png"), full_page=False)
         page.locator("#teams button.team").first.click()
         expect(page.locator("#team")).to_be_visible()
         expect(page.locator("#teamName")).to_have_text("Team 100")
@@ -81,13 +124,15 @@ def test_mobile_navigation_team_logos_and_match_sections():
         expect(page.get_by_text("Opponent FC")).to_be_visible()
         expect(page.get_by_text("07.12.2026")).to_be_visible()
         expect(page.get_by_text("1 : 2")).to_be_visible()
+        page.screenshot(path=str(artifacts / "06-team-390x844.png"), full_page=False)
         page.locator("#teamBack").click()
         expect(page.locator("#conference")).to_be_visible()
-
-        page.locator("#conference .back").click()
-        expect(page.locator("#mls")).to_be_visible()
-        page.locator('[data-conference="east"]').click()
+        page.locator('[data-back="home"]').click()
+        expect(page.locator("#home")).to_be_visible()
+        page.locator("#openEast").click()
+        expect(page.locator("#conferenceTitle")).to_have_text("MLS Est")
         expect(page.locator("#teams button.team")).to_have_count(15)
+        page.screenshot(path=str(artifacts / "05-east-standings-390x844.png"), full_page=False)
         page.locator("#teams button.team").last.click()
         expect(page.locator("#teamName")).to_have_text("Team 214")
         assert errors == []
@@ -101,7 +146,10 @@ def test_no_schedule_uses_exact_unavailable_message():
 
     def payload(path):
         if path == "/api/v1/mls/overview":
-            return {"data": {"lambda_total": "—"}, "database": "connected_read_only"}
+            return {"data": {"lambda_total": "—", "sections": [
+                {"id": "west", "name": "MLS Vest", "group_name": "Western Conference", "available": True},
+                {"id": "east", "name": "MLS Est", "group_name": "Eastern Conference", "available": True},
+            ]}, "database": "connected_read_only"}
         if path == "/api/v1/mls/standings/west":
             return {"data": [{"id": 1, "name": "No Schedule FC", "position": 1,
                               "team_logo": None, "lambda": "—"}],
@@ -115,15 +163,61 @@ def test_no_schedule_uses_exact_unavailable_message():
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        page = browser.new_page()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
         page.route("http://lambda.test/api/v1/**", lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
         ))
         page.set_content(html, wait_until="domcontentloaded")
         page.locator("#enterLambda").click()
-        page.locator("#openMls").click()
-        page.locator('[data-conference="west"]').click()
+        page.locator("#usaToggle").click()
+        page.locator("#openWest").click()
         page.locator("#teams button.team").click()
         expect(page.get_by_text("Programul nu este disponibil încă")).to_be_visible()
+        browser.close()
+
+
+
+def test_2027_28_divisions_are_rendered_from_calendar_configuration():
+    html = TestClient(app).get("/").text.replace(
+        "<head>", '<head><base href="http://lambda.test/">', 1
+    )
+    divisions = [
+        {"id": "northeast", "name": "Northeast Division", "group_name": "Northeast Division", "available": True},
+        {"id": "southeast", "name": "Southeast Division", "group_name": "Southeast Division", "available": True},
+        {"id": "northwest", "name": "Northwest Division", "group_name": "Northwest Division", "available": True},
+        {"id": "southwest", "name": "Southwest Division", "group_name": "Southwest Division", "available": True},
+        {"id": "central", "name": "Central Division", "group_name": "Central Division", "available": True},
+    ]
+
+    def payload(path):
+        if path == "/api/v1/mls/overview":
+            return {"data": {"lambda_total": "2,70", "sections": [
+                {"id": "overall", "name": "Clasament general", "group_name": "Overall", "available": True},
+                *divisions,
+            ]}, "database": "connected_read_only"}
+        if path == "/api/v1/mls/standings/northeast":
+            return {"data": [{"id": 10, "name": "Northeast FC", "position": 1,
+                              "team_logo": "https://cdn.example/northeast.png", "lambda": "1,4"}],
+                    "database": "connected_read_only"}
+        return {"data": [], "database": "connected_read_only"}
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.route("http://lambda.test/api/v1/**", lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
+        ))
+        page.set_content(html, wait_until="domcontentloaded")
+        page.locator("#enterLambda").click()
+        page.locator("#usaToggle").click()
+        expect(page.locator("#openOverall")).to_be_visible()
+        for section_id in ("Northeast", "Southeast", "Northwest", "Southwest", "Central"):
+            logo = page.locator(f"#open{section_id} img")
+            expect(logo).to_have_count(1)
+            expect(logo).to_have_attribute("src", "https://media.api-sports.io/football/leagues/253.png")
+        page.locator("#openNortheast").click()
+        expect(page.locator("#conferenceTitle")).to_have_text("Northeast Division")
+        expect(page.locator("#teams button.team")).to_have_count(1)
         browser.close()

@@ -1,13 +1,12 @@
 from pathlib import Path
 import subprocess
 
-
 PROJECT = Path(__file__).resolve().parents[1]
 DEPLOY = PROJECT / "deploy"
 
 
-def test_install_and_rollback_scripts_have_valid_bash_syntax():
-    for name in ("install-lambda.sh", "rollback-lambda.sh"):
+def test_existing_install_updater_and_rollback_have_valid_bash_syntax():
+    for name in ("update-existing-install.sh", "rollback-existing-install.sh"):
         result = subprocess.run(
             ["bash", "-n", str(DEPLOY / name)],
             capture_output=True,
@@ -17,49 +16,61 @@ def test_install_and_rollback_scripts_have_valid_bash_syntax():
         assert result.returncode == 0, result.stderr
 
 
-def test_installer_is_scoped_and_contains_no_firewall_or_alohascan_actions():
-    installer = (DEPLOY / "install-lambda.sh").read_text().lower()
-    for forbidden in (
-        "/root/scannerv2", "scannerv2", "pm2", "nginx",
-        "iptables", "ip6tables", "ufw", "firewall-cmd",
-    ):
-        assert forbidden not in installer
-    assert ' archive "$commit" lambda-experimental' in installer
-    assert "-m backend.leagues.mls.preflight" in installer
-    assert "lambda-web" in installer
-    assert "lambda-mls-api.service" in installer
-    assert "curl --silent --show-error --fail http://127.0.0.1:8502/health" in installer
-    assert "lambda-mls-learning.timer" in installer
+def test_updater_targets_existing_web_service_without_disabling_it():
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
+    assert "WEB_SERVICE=lambda-mls-web.service" in updater
+    assert "BRANCH=feat/lambda-stage2-isolated-db" in updater
+    assert "PERSISTENT_DATA=$ROOT/data" in updater
+    assert "cp -an" in updater
+    assert "LAMBDA_MLS_DATA_DIR=$PERSISTENT_DATA" in updater
+    assert "systemctl restart" in updater
+    assert "lambda-mls-api.service" not in updater
+    assert 'systemctl disable "$WEB_SERVICE"' not in updater
+    assert 'systemctl stop "$OLD_SERVICE"' not in updater
+    for forbidden in ("scannerv2", "pm2", "nginx", "iptables", "ufw", "firewall-cmd"):
+        assert forbidden not in updater.lower()
 
 
-def test_systemd_units_use_non_root_user_limits_and_port_8502():
-    web = (DEPLOY / "systemd" / "lambda-mls-web.service").read_text()
-    learning = (DEPLOY / "systemd" / "lambda-mls-learning.service").read_text()
-    timer = (DEPLOY / "systemd" / "lambda-mls-learning.timer").read_text()
-    for unit in (web, learning):
-        assert "User=lambda-web" in unit
-        assert "Group=lambda-web" in unit
-        assert "CPUQuota=50%" in unit
-        assert "MemoryMax=384M" in unit
-        assert "NoNewPrivileges=true" in unit
-        assert "ProtectSystem=strict" in unit
-        assert "ReadWritePaths=@RELEASE@/data" in unit
-        assert "LAMBDA_PGPASSFILE=@RELEASE@/.pgpass" in unit
-    assert "--port 8502" in web
-    assert "OnCalendar=*-*-* 04:15:00" in timer
-    assert "Persistent=true" in timer
+def test_updater_preflights_before_switch_and_keeps_releases_for_rollback():
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
+    assert updater.index("-m backend.platform.db.lambda_preflight") < updater.index("SWITCH_STARTED=1")
+    assert "automatic rollback" in updater
+    assert "rm -rf \"$RELEASE\"" in updater
+    assert "rm -rf \"$PERSISTENT_DATA\"" not in updater
+    assert "rm -rf \"$ROOT/releases\"" not in updater
 
 
-def test_rollback_restores_old_service_and_does_not_remove_release():
-    rollback = (DEPLOY / "rollback-lambda.sh").read_text()
-    assert "lambda-mls-api.service" in rollback
-    assert "systemctl start" in rollback
-    assert 'rm -rf "$RELEASE"' not in rollback
-    assert "lambda-mls-learning.timer" in rollback
-    assert "LEARNING_BACKUP" in rollback
-    assert "PREV_TIMER_ENABLED" in rollback
-    assert "install -o root -g root -m 0644" in rollback
-    installer = (DEPLOY / "install-lambda.sh").read_text()
-    assert "lambda-mls-previous-units-" in installer
-    assert 'systemctl disable --now "$LEARNING_TIMER"' in installer
-    assert "PREV_SERVICE_ACTIVE" in installer
+def test_updater_preserves_service_user_port_and_systemd_sandbox():
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
+    assert "User=lambda-web" in updater or "property=User" in updater
+    assert "--port 8502" in updater
+    assert "ReadWritePaths=$PERSISTENT_DATA" in updater
+    assert "ln -sfn \"$RELEASE\" \"$CURRENT_LINK\"" in updater
+    assert "systemctl enable --now \"$SYNC_TIMER\"" in updater
+    assert 'systemctl restart "$LEARNING_SERVICE"' in updater
+    assert "LAMBDA_WEB_PGPASSFILE=$PASSFILE" in updater
+
+
+def test_manual_rollback_restores_dropins_without_deleting_data_or_release():
+    rollback = (DEPLOY / "rollback-existing-install.sh").read_text()
+    assert "zz-lambda-update.conf" in rollback
+    assert "systemctl daemon-reload" in rollback
+    assert "systemctl restart" in rollback
+    assert "rm -rf" not in rollback
+    assert "PERSISTENT_DATA" not in rollback
+    assert "current-target" in rollback
+    assert "sync-timer-was-enabled" in rollback
+
+
+
+def test_setup_and_updater_apply_ordered_idempotent_migrations_only_to_lambda_db():
+    setup = (DEPLOY / "setup-isolated-postgres.sh").read_text()
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
+    migration_glob = '[0-9][0-9][0-9]-*.sql'
+    assert f'"$PROJECT"/deploy/sql/{migration_glob}' in setup
+    assert f'"$RELEASE"/deploy/sql/{migration_glob}' in updater
+    assert '-p "$PG_PORT" -U "$SYNC_ROLE" -d lambda' in setup
+    assert '-f "$migration"' in setup
+    assert "-p 5433 -d lambda -f \"$migration\"" in updater
+    assert updater.index('for migration in') < updater.index("-m backend.platform.db.lambda_preflight")
+    assert "002-mls-calendar-2027.sql" not in updater
