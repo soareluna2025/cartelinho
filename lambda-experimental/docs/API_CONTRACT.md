@@ -1,143 +1,72 @@
-# Lambda Experimental — API Contract
+# Lambda API — implemented contract
 
-**Version:** v1 draft  
-**Status:** foundation endpoints implemented; Lambda calculation and learning endpoints pending  
-**First selected engine:** `mls-usa` — Major League Soccer
-
-This API exposes competition-specific Lambda calculation engines and their
-continuous-learning process. It is not an API for tips, odds, selections or
-match predictions. The frontend consumes this API only.
+**Version:** v1  
+**Scope:** standalone MLS Lambda application  
+**Status:** the routes below are mounted by `backend.platform.api.app` on the current application branch. This document distinguishes implemented routes from code that exists but is not mounted.
 
 ## 1. Conventions
 
-- Base path: `/api/v1`
-- Content type: `application/json`
-- Timestamps: ISO 8601 UTC strings.
-- Engine identifiers: stable lowercase slugs.
-- Missing/unavailable values: `null`, never fabricated zeroes.
-- Responses use the `data/meta/error` envelope.
-- Every engine-specific payload identifies its engine and competition.
-- Every calculated Lambda value identifies its formula/version, observation
-  time, input-data snapshot and calculation run.
+- JSON responses; timestamps are UTC ISO 8601 unless a field explicitly says local time.
+- Missing or unavailable values are represented as `null` or an explicit status, never as fabricated zeroes.
+- A healthy `/health` response proves only that the HTTP process responds. It does not prove database connectivity, source freshness, completed Lambda calculations, or successful learning.
+- The web API uses the isolated Lambda database through the read-only `lambda_web` role.
+- ASA data views are read-only. They return data already synchronized to the isolated database, except the reconciliation endpoint, which makes read-only requests to ASA and compares the returned records with the isolated database.
 
-## 2. First selected engine
-
-| Engine ID | Competition | Country |
-|---|---|---|
-| `mls-usa` | Major League Soccer | USA |
-
-MLS is the first laboratory. It is not the final purpose of the platform.
-Other competitions are added sequentially only after the current engine and
-its learning process are validated and the next competition is selected.
-
-## 3. Implemented endpoints
+## 2. Implemented routes
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/health` | Process health only |
-| GET | `/api/v1/mls/sources/asa/status?season=2026` | ASA connectivity and MLS xG coverage |
-| GET | `/api/v1/mls/sources/asa/games?season=2026` | ASA MLS games |
-| GET | `/api/v1/mls/sources/asa/games/xgoals?season=2026` | ASA match-level xG |
-| GET | `/api/v1/mls/sources/asa/teams/xgoals?season=2026` | ASA team-level xG |
-| GET | `/api/v1/mls/sources/asa/players/xgoals?season=2026` | ASA player-level xG |
-| GET | `/api/v1/mls/sources/asa/games/{game_id}/shots` | ASA shot-level records for one ASA game ID |
-| GET | `/api/v1/mls/sources/asa/reconciliation?season=2026&tolerance_minutes=15` | Read-only ASA-to-PostgreSQL match reconciliation plus same-denominator ASA/Elefant xG coverage, overlap, freshness and reconciliation-quality report |
-| GET | `/api/v1/engines` | List registered engines |
-| GET | `/api/v1/engines/{engine_id}` | Engine metadata |
-| GET | `/api/v1/engines/{engine_id}/status` | Engine and source status |
+| GET | `/health` | HTTP process health only |
+| GET | `/api/v1/leagues` | Registered league list |
+| GET | `/api/v1/mls/calendar` | Verified MLS season calendar and selected phase |
+| GET | `/api/v1/mls/overview` | Current season, format, standings sections, 12-month historical goals, 30-day pre-match snapshot summary and job telemetry |
+| GET | `/api/v1/mls/standings/{group}` | Standings for a configured MLS conference, table or division |
+| GET | `/api/v1/mls/teams/{team_id}` | Team Lambda, next fixtures and completed-match history |
+| GET | `/api/v1/mls/sources/match-stats/status` | Elefant match-stats xG reconciliation coverage |
+| GET | `/api/v1/mls/sources/asa/status?season=2026` | Synchronized ASA teams, games and xG counts for a season |
+| GET | `/api/v1/mls/sources/asa/games?season=2026` | Synchronized ASA MLS game records |
+| GET | `/api/v1/mls/sources/asa/games/xgoals?season=2026` | Synchronized ASA match-level xG records |
+| GET | `/api/v1/mls/sources/asa/teams/xgoals?season=2026` | Synchronized ASA team-level xG records |
+| GET | `/api/v1/mls/sources/asa/players/xgoals?season=2026` | Synchronized ASA player-level xG records |
+| GET | `/api/v1/mls/sources/asa/games/{game_id}/shots` | Explicit `not_synced` response; shot-level records are not persisted |
+| GET | `/api/v1/mls/sources/asa/reconciliation?season=2026&tolerance_minutes=15` | Read-only ASA-to-Elefant fixture reconciliation, xG coverage, overlap, freshness and quality report |
 
-The current MLS engine status remains stopped/not implemented until a real
-calculation and learning process exists. Process health does not imply that
-an engine has calculated Lambda or learned.
+## 3. Lambda semantics
 
-## 4. Planned Lambda and learning endpoints
+- The active MLS calculation version is `mls-lambda-w20-p8-v1`.
+- Active Lambda inputs are regulation-time FT goals and team IDs. ASA xG and Elefant match-stats xG remain separate experimental sources and are not active formula inputs.
+- `lambda_home`, `lambda_away` and `lambda_total` are expected-goal rates, with `lambda_total = lambda_home + lambda_away`.
+- The overview field `historical_goals_12m` is descriptive: average actual goals per match over the previous 12 calendar months.
+- The legacy overview field `lambda_total` remains a compatibility alias for `historical_goals_12m.total_goals_per_match`; it is not a forecast.
+- `forecast_lambda_30d` summarizes valid active-version, pre-kickoff snapshots for scheduled fixtures in the next 30 days. It distinguishes `no_upcoming_fixtures`, `no_pre_match_snapshots`, `available` and `unavailable`.
+- Missing snapshots are not replaced with historical goals or fabricated Lambda values.
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/v1/engines/{engine_id}/overview` | Current engine state and validated summary |
-| GET | `/api/v1/engines/{engine_id}/lambda` | Latest `lambda_home`, `lambda_away`, `lambda_total` calculations |
-| GET | `/api/v1/engines/{engine_id}/lambda/history` | Historical Lambda values and calculation versions |
-| GET | `/api/v1/engines/{engine_id}/learning/runs` | Daily learning-run history |
-| GET | `/api/v1/engines/{engine_id}/learning/runs/{run_id}` | Full learning-run details |
-| GET | `/api/v1/engines/{engine_id}/versions` | Active and candidate formula/parameter versions |
-| GET | `/api/v1/engines/{engine_id}/experiments` | Experiment definitions and measured outcomes |
-| GET | `/api/v1/engines/{engine_id}/activity` | Engine-scoped activity and errors |
-| GET | `/api/v1/engines/{engine_id}/sources` | Source freshness, coverage and validation |
+See `MLS-LAMBDA-LOGIC-CONTRACT.md` for the observed formula, time boundary, sample requirements and assumptions still requiring statistical validation.
 
-These endpoints are planned, not implemented. They must not return invented
-or placeholder metrics as if they were real.
+## 4. Source provenance and coverage
 
-## 5. Lambda calculation record
+ASA and Elefant match-stats xG are separate fields and separate reports. Coverage denominators must be explicit; coverage among records present in a provider table must not be presented as coverage of all MLS history.
 
-A calculation record must include, at minimum:
+The ASA reconciliation endpoint reports the provider data against completed MLS fixture records. It does not silently promote one provider over the other or feed external xG into the active Lambda formula.
 
-- `engine_id` and competition/season scope;
-- match or observation identity;
-- `lambda_home`, `lambda_away` and `lambda_total`;
-- documented units and mathematical meaning;
-- formula identifier and version;
-- parameter-set identifier and version;
-- input-data snapshot identifier and cutoff timestamp;
-- calculation timestamp and validation state.
+A source-priority/fallback rule is applied only after the same eligible records have been compared for completeness, partial/missing/invalid values, duplicates, identity reconciliation, freshness, provenance and metric-definition compatibility. Values from different providers must not be silently overwritten or relabelled.
 
-The exact mathematical definition and inputs of Lambda must be approved and
-documented before real calculation values are produced. External statistics
-such as xG remain distinct fields and must never be silently relabelled Lambda.
+## 5. Code present but not mounted as HTTP routes
 
-## 6. Learning-run record
+The following code is not exposed by the current FastAPI application because its router is not included in `backend.platform.api.app`:
 
-Every learning run must record:
+- `backend.leagues.mls.audit_api.router` — the manual MLS audit POST and latest-report GET routes.
+- `backend.leagues.mls.learning_api` — learning/schedule support functions.
+- The engine registry endpoints previously described as `/api/v1/engines...`.
 
-- engine and competition scope;
-- start/end time and status;
-- immutable data snapshot and temporal cutoff;
-- previous active version and candidate version;
-- formula/code version and parameter changes;
-- experiment hypothesis and evaluation method;
-- measured comparison, sample size and limitations;
-- outcome: promoted, rejected, unchanged or failed;
-- explicit reason and reproducibility references.
+Do not treat these as live HTTP endpoints until the router is mounted and the routes are covered by integration tests.
 
-A run may validly conclude that no improvement is justified. Candidate
-versions cannot be promoted merely because a scheduled run completed.
+## 6. Operational safety
 
-## 7. Status and data rules
-
-Engine status, source status, calculation status and learning status are
-separate fields. A healthy API process does not mean sources are connected,
-Lambda has been calculated, or learning has occurred.
-
-The frontend distinguishes LIVE, STALE, STOPPED, UNAVAILABLE, ERROR and
-NOT VALIDATED. Demo data, if ever used for layout development, must be
-explicitly labelled DEMO and never mixed with live values.
-
-## 8. Competition isolation
-
-Every endpoint is scoped to one engine. Each competition owns its data,
-Lambda definition, features, parameters, experiments, versions, learning
-history and evaluation. Shared code may provide common interfaces and tools,
-but fitted parameters and learning datasets are not shared by default.
-
-## 9. Data and operational safety
-
-- PostgreSQL access is SELECT-only through the dedicated
-  `cartelinho_reader` role.
+- The source Elefant database is read through the dedicated `cartelinho_reader` role; the application must not write source rows.
+- The web process uses the isolated Lambda database read-only role.
+- The sync/learning jobs use separate writer identities for the isolated Lambda database only.
 - No write to AlohaScan tables or schema.
-- The API opens no database connection during import/startup.
-- No secrets in repository or frontend.
-- No deployment, service start or public exposure without separate approval.
-
-
-## 10. ASA MLS source adapter
-
-The MLS backend exposes a read-only adapter for the public American Soccer Analysis API. It performs no network request during application startup and requires no API key. Requests are allow-listed, time-limited, and response-size limited.
-
-ASA payloads remain separate from PostgreSQL fixtures and from Lambda values. The adapter returns the original source payload alongside a convenience list of records, source URL, retrieval context, attribution and license. The frontend shows the ASA connection/coverage state and attribution.
-
-**License and attribution:** ASA states that data returned by its API is licensed under CC BY-SA 4.0. Lambda must preserve the ASA attribution and comply with the license's share-alike requirements for adapted material. Source data must not be presented as Lambda's own model output.
-
-The source status endpoint compares ASA game IDs with ASA game-xG IDs only. The separate reconciliation endpoint compares ASA games against `fixtures_history` and `fixtures` using an explicit 30-team name mapping and UTC-normalized kickoff timestamps. It also compares ASA game xG with Elefant `match_stats` xG on the same denominator of completed MLS fixtures, reports complete/partial/missing coverage, duplicate or invalid values, source retrieval timestamps, score-reconciliation quality and cross-source value differences. A source-priority decision remains explicitly undetermined until coverage, freshness, match identity and provider methodology have all been reviewed; no xG fallback or source promotion occurs from this report alone. It first applies the configured kickoff tolerance. Outside that window, it accepts only a unique final PostgreSQL record with an identical ASA score within a 180-minute ceiling; collisions are marked ambiguous. A unique non-final schedule row may be associated within 60 minutes, but is reported only as synchronization lag and never as a confirmed score match. Score conflicts are counted only when both records are final. No external xG is added to the Lambda engine until full-season reconciliation is validated.
-
-Source priority is assigned per data category/field, not globally to one provider. For every overlapping category, compare both providers on the same eligible fixture/player/team denominator and report completeness, partial/missing values, invalid values, duplicates, identity reconciliation, freshness and provenance. Review the providers' metric definitions before treating values as equivalent. Only after that audit is a primary source selected; the secondary source may then fill genuinely missing or invalid primary values under explicit identity and quality checks. Until the decision is recorded, no automatic fallback or source promotion is allowed.
-
-Current implementation scope: source connectivity, source payload retrieval, attribution, an on-dashboard source status card and a read-only PostgreSQL reconciliation report. Persistent ingestion and use of ASA xG as a model feature remain pending validation.
+- No API or database connection is opened at application import/startup.
+- No secrets are committed or exposed to the frontend.
+- No production deployment or formula promotion occurs without separate approval.
