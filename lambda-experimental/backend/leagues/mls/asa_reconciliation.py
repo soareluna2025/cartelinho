@@ -479,6 +479,31 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
             completed_fixture_ids, elefant_xg_rows, asa_xg_rows, elefant_unmapped_rows
         )
         xg_source_comparison["season"] = season
+
+        def latest_retrieval(records: list[dict[str, Any]]) -> str | None:
+            timestamps = [
+                str(record["_source_retrieved_at"])
+                for record in records if record.get("_source_retrieved_at") is not None
+            ]
+            return max(timestamps) if timestamps else None
+
+        xg_source_comparison["source_freshness"] = {
+            "elefant_match_stats_latest_retrieved_at": latest_retrieval(elefant_match_stats),
+            "elefant_match_stats_records_missing_retrieved_at": sum(
+                record.get("_source_retrieved_at") is None for record in elefant_match_stats
+            ),
+            "asa_game_xg_latest_retrieved_at": latest_retrieval(xgoals),
+            "asa_game_xg_records_missing_retrieved_at": sum(
+                record.get("_source_retrieved_at") is None for record in xgoals
+            ),
+        }
+        xg_source_comparison["asa_reconciliation_quality"] = {
+            "score_matched_games": history_report["score_match_count"],
+            "final_score_mismatches": history_report["final_score_mismatch_count"],
+            "ambiguous_games": history_report["ambiguous_count"],
+            "unmatched_games": history_report["unmatched_count"],
+            "games_with_postgres_status_lag": history_report["postgres_record_not_final_yet_count"],
+        }
     except Exception as exc:
         connection.rollback()
         raise asa_source.ASASourceError(f"PostgreSQL reconciliation failed: {type(exc).__name__}") from exc
