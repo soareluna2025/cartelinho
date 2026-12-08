@@ -74,3 +74,11 @@ def test_setup_and_updater_apply_ordered_idempotent_migrations_only_to_lambda_db
     assert "-p 5433 -d lambda -f \"$migration\"" in updater
     assert updater.index('for migration in') < updater.index("-m backend.platform.db.lambda_preflight")
     assert "002-mls-calendar-2027.sql" not in updater
+
+def test_source_preflight_runs_history_engine_from_elefant_before_lambda_sync():
+    preflight = (PROJECT / "backend" / "leagues" / "mls" / "preflight.py").read_text()
+    assert "from backend.core.read_only_db import connect_read_only" in preflight
+    assert "FROM public.fixtures_history" in preflight
+    assert "run_chronological_engine(history_rows, ACTIVE_CONFIG)" in preflight
+    assert "_read_mls_history" not in preflight
+

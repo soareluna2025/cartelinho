@@ -6,7 +6,7 @@ from typing import Any
 
 from backend.core.read_only_db import connect_read_only
 from backend.leagues.mls.engine import ACTIVE_CONFIG, run_chronological_engine
-from backend.leagues.mls.learning_api import _configured_league_id, _read_mls_history
+from backend.leagues.mls.learning_api import _configured_league_id
 
 FIXTURES_COLUMNS = (
     "fixture_id", "league_id", "season", "match_date",
@@ -111,6 +111,29 @@ def main() -> int:
                 season_row = cursor.fetchone()
                 latest_season = season_row[0] if season_row else None
             history_ready_for_total = all(item["exists"] and item["select"] for item in history_access)
+            history_rows: list[dict[str, Any]] = []
+            if history_ready_for_total:
+                cursor.execute(
+                    """
+                    SELECT fixture_id::text AS fixture_id,
+                           match_date::text AS match_date,
+                           to_char(match_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS match_day,
+                           home_team_id::text AS home_team_id,
+                           away_team_id::text AS away_team_id,
+                           home_goals, away_goals
+                    FROM public.fixtures_history
+                    WHERE league_id = %s AND status_short = 'FT'
+                      AND match_date IS NOT NULL
+                      AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
+                      AND home_goals IS NOT NULL AND away_goals IS NOT NULL
+                    ORDER BY match_date ASC, fixture_id ASC
+                    """,
+                    (league_id,),
+                )
+                history_names = [item[0] for item in cursor.description]
+                history_rows = [
+                    dict(zip(history_names, row)) for row in cursor.fetchall()
+                ]
             lambda_total_mls = None
             if history_ready_for_total and latest_season is not None:
                 cursor.execute(
@@ -180,8 +203,7 @@ def main() -> int:
     history_report: dict[str, Any]
     if all(item["exists"] and item["select"] for item in history_access):
         try:
-            rows = _read_mls_history()
-            engine = run_chronological_engine(rows, ACTIVE_CONFIG)
+            engine = run_chronological_engine(history_rows, ACTIVE_CONFIG)
             history_report = {
                 "status": engine["status"],
                 "matches_loaded": engine["matches_loaded"],
