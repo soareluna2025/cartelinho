@@ -44,3 +44,21 @@ def test_isolated_postgres_setup_exit_trap_restores_failed_cluster_configuration
     assert 'if [[ "$rc" -ne 0 && "$CONFIG_CHANGED" -eq 1 && "$KEEP_CLUSTER" -eq 0 ]]' in script
     assert 'pg_ctlcluster "$PG_VERSION" "$PG_CLUSTER" stop || true' in script
     assert 'cp -a "$BACKUP_DIR/postgresql.conf" "$CONFIG"' in script
+
+
+
+def test_isolated_postgres_setup_restores_systemd_units_and_timer_on_failure():
+    script = (
+        Path(__file__).resolve().parents[2]
+        / "deploy"
+        / "setup-isolated-postgres.sh"
+    ).read_text(encoding="utf-8")
+
+    assert 'SYSTEMD_CHANGED=1' in script
+    assert 'BACKUP_TIMER_WAS_ACTIVE=1' in script
+    assert 'BACKUP_TIMER_WAS_ENABLED=1' in script
+    assert 'cp -a "$BACKUP_DIR/$unit" "/etc/systemd/system/$unit"' in script
+    assert 'rm -f "/etc/systemd/system/$unit"' in script
+    assert 'systemctl daemon-reload >/dev/null 2>&1 || true' in script
+    assert 'systemctl start lambda-db-backup.timer' in script
+    assert 'systemctl stop lambda-db-backup.timer' in script
