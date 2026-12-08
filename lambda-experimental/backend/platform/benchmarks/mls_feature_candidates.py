@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict, deque
 from datetime import date, timedelta
-from math import exp
+from math import exp, log
 from typing import Any, Callable
 
 from psycopg2.extras import Json
