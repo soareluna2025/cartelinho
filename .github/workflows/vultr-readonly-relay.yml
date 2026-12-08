@@ -40,6 +40,10 @@ jobs:
           esac
           echo "command=$request" >> "$GITHUB_OUTPUT"
 
+      - name: Check relay wrapper syntax
+        shell: bash
+        run: bash -n ops/vultr-readonly-relay/vultr-readonly-relay
+
       - name: Connect runner to private Tailscale network
         uses: tailscale/github-action@v4
         with:
