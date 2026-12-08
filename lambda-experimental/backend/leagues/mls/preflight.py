@@ -24,10 +24,14 @@ TEAMS_COLUMNS = ("team_id", "logo", "venue_id")
 MATCH_STATS_COLUMNS = (
     "fixture_id", "team_id", "team_name", "expected_goals", "created_at", "goals_prevented",
 )
+MATCH_EVENTS_COLUMNS = (
+    "fixture_id", "elapsed", "elapsed_extra", "team_id", "player_id", "player_name",
+    "assist_id", "assist_name", "type", "detail", "comments",
+)
 
 
 def _column_access(cursor, table: str, required: tuple[str, ...]) -> list[dict[str, Any]]:
-    if table not in {"fixtures", "fixtures_history", "standings", "teams", "match_stats"}:
+    if table not in {"fixtures", "fixtures_history", "standings", "teams", "match_stats", "match_events"}:
         raise ValueError("Unsupported MLS table")
     relation = f"public.{table}"
     cursor.execute(
@@ -80,6 +84,7 @@ def main() -> int:
             standings = _column_access(cursor, "standings", STANDINGS_COLUMNS)
             teams = _column_access(cursor, "teams", TEAMS_COLUMNS)
             match_stats = _column_access(cursor, "match_stats", MATCH_STATS_COLUMNS)
+            match_events = _column_access(cursor, "match_events", MATCH_EVENTS_COLUMNS)
             cursor.execute("SELECT to_regclass('public.venues')")
             venues_exists = cursor.fetchone()[0] is not None
             venues = []
@@ -234,6 +239,13 @@ def main() -> int:
         item["column"] for item in match_stats if item["exists"] and not item["select"]
     ]
     match_stats_missing_schema = [item["column"] for item in match_stats if not item["exists"]]
+    match_events_missing_privilege = [
+        item["column"] for item in match_events if item["exists"] and not item["select"]
+    ]
+    match_events_missing_schema = [
+        item["column"] for item in match_events if not item["exists"]
+    ]
+    match_events_ready = all(item["exists"] and item["select"] for item in match_events)
     venues_missing_privilege = [item["column"] for item in venues if not item["select"]]
     report = {
         "database": "elefant",
@@ -254,6 +266,12 @@ def main() -> int:
         "standings": {
             "select_ready": standings_ready,
             "required_columns": standings,
+        },
+        "match_events": {
+            "select_ready": match_events_ready,
+            "required_columns": match_events,
+            "missing_or_denied_columns": match_events_missing_privilege + match_events_missing_schema,
+            "schema_missing_columns": match_events_missing_schema,
         },
         "match_stats_xg": {
             "select_ready": match_stats_ready,
@@ -285,7 +303,7 @@ def main() -> int:
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
     history_ready = history_report["status"] not in {"unavailable", "permission_or_schema_blocked"}
-    return 0 if read_only and standings_ready and logos_ready and history_ready and match_stats_ready and venues_ready else 2
+    return 0 if read_only and standings_ready and logos_ready and history_ready and match_stats_ready and venues_ready and match_events_ready else 2
 
 
 if __name__ == "__main__":
