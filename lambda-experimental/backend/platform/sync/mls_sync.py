@@ -364,7 +364,7 @@ def _sync_match_events(source_connection: Any, target_connection: Any) -> dict[s
     total = _sync_source_table(
         source_connection, target_connection,
         _match_events_query(), (LEAGUE_ID,), "lambda_match_events",
-        "match_events", "source_event_key", _match_event_row, MATCH_EVENTS_SQL,
+        "match_events", "source_event_key", _map_match_event_row, MATCH_EVENTS_SQL,
     )
     return {"status": "available", "source_rows": total}
 

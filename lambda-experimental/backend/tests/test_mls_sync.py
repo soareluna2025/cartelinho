@@ -5,7 +5,7 @@ from backend.platform.sync.mls_sync import (
     MATCH_EVENTS_COLUMNS, MATCH_EVENTS_SQL, STANDINGS_SQL, _asa_xg_rows, _history_row,
     _jsonable, _map_match_event_row, _map_match_stats_group, _map_venue_row,
     _match_events_query, _match_stats_query, _raw_values, _schedule_row,
-    _standing_row, _team_row, _teams_query, main,
+    _standing_row, _sync_match_events, _team_row, _teams_query, main,
 )
 
 
@@ -284,3 +284,50 @@ def test_match_event_source_columns_are_exactly_the_read_only_grant_contract():
         "player_name", "assist_id", "assist_name", "type", "detail", "comments",
     )
     assert "ON CONFLICT (fixture_id, event_key)" in MATCH_EVENTS_SQL
+
+
+
+def test_match_event_sync_delegates_to_streaming_upsert_with_the_mapper(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(
+        "backend.platform.sync.mls_sync._source_columns",
+        lambda _connection, _table: set(MATCH_EVENTS_COLUMNS),
+    )
+
+    def fake_sync_source_table(*args):
+        captured["args"] = args
+        return 12
+
+    monkeypatch.setattr(
+        "backend.platform.sync.mls_sync._sync_source_table",
+        fake_sync_source_table,
+    )
+    report = _sync_match_events(object(), object())
+
+    assert report == {"status": "available", "source_rows": 12}
+    args = captured["args"]
+    assert args[2] == _match_events_query()
+    assert args[3] == (253,)
+    assert args[4:7] == ("lambda_match_events", "match_events", "source_event_key")
+    assert args[7].__name__ == "_map_match_event_row"
+    assert args[8] == MATCH_EVENTS_SQL
+
+
+def test_match_event_sync_reports_missing_source_columns_without_writing(monkeypatch):
+    monkeypatch.setattr(
+        "backend.platform.sync.mls_sync._source_columns",
+        lambda _connection, _table: set(MATCH_EVENTS_COLUMNS) - {"comments"},
+    )
+    monkeypatch.setattr(
+        "backend.platform.sync.mls_sync._sync_source_table",
+        lambda *_args: (_ for _ in ()).throw(AssertionError("must not write")),
+    )
+
+    report = _sync_match_events(object(), object())
+
+    assert report == {
+        "status": "unavailable",
+        "reason": "missing_columns",
+        "missing_columns": ["comments"],
+        "source_rows": 0,
+    }
