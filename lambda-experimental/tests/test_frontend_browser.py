@@ -22,7 +22,10 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
 
     def payload(path):
         if path == "/api/v1/mls/overview":
-            return {"data": {"lambda_total": "2,71", "sections": [
+            return {"data": {"lambda_total": "2,71", "last_sync_success_at": "2026-12-08T03:00:00+00:00",
+                     "last_calibration_at": "2026-12-08T04:00:00+00:00",
+                     "last_calibration_status": "success", "calibration_has_candidate": False,
+                     "sections": [
                 {"id": "west", "name": "MLS Vest", "group_name": "Western Conference", "available": True},
                 {"id": "east", "name": "MLS Est", "group_name": "Eastern Conference", "available": True},
             ]}, "database": "connected_read_only"}
@@ -65,7 +68,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
             body=json.dumps(payload(route.request.url.split("lambda.test", 1)[-1])),
         ))
         page.set_content(html, wait_until="domcontentloaded")
-        expect(page.locator("#bottomNav")).to_be_hidden()
+        expect(page.locator("#bottomNav")).to_have_count(0)
         page.screenshot(path=str(artifacts / "01-splash-390x844.png"), full_page=False)
         page.get_by_role("button", name="Intră în Lambda").click()
         expect(page.locator("#home")).to_be_visible()
@@ -77,7 +80,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "false")
         expect(page.locator("#usaArrow")).to_have_text("▾")
         expect(page.locator("#home .card")).to_have_count(1)
-        expect(page.locator("#countryFooter")).to_have_text("ASA")
+        expect(page.locator("#countryFooter")).to_contain_text("xG: American Soccer Analysis, CC BY-SA 4.0")\n        expect(page.locator("#calibrationLine")).to_contain_text("nicio formulă mai bună")\n        expect(page.locator("#lastUpdated")).to_contain_text("Actualizat la")\n        expect(page.locator("#syncWarning")).to_be_hidden()\n        expect(page.locator("#sourceCoverage")).to_have_count(0)
         expect(page.locator("#home")).not_to_contain_text("30 echipe")
         page.screenshot(path=str(artifacts / "02-home-collapsed-390x844.png"), full_page=False)
         page.locator("#usaToggle").click()
