@@ -198,6 +198,9 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
     assert payload["data"]["home"]["logo"].endswith("home.png")
     assert payload["data"]["away"]["logo"].endswith("away.png")
     assert payload["data"]["stadium"] == {"name": "Example Stadium", "city": "Example City"}
+    match_sql = cursor.execute.call_args_list[0].args[0]
+    assert "COALESCE(m.venue_id, home.venue_id)" in match_sql
+    assert "LEFT JOIN usa_mls.venues AS v" in match_sql
     assert payload["data"]["xg"] == {
         "match_stats": {"home": 1.25, "away": 0.75},
         "asa": {"home": 1.1, "away": 0.6},
