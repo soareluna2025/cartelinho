@@ -24,6 +24,22 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    IF TG_OP = 'UPDATE'
+       AND OLD.frozen_at IS NULL
+       AND OLD.match_start <= clock_timestamp()
+       AND NEW.frozen_at = OLD.match_start
+       AND NEW.fixture_id = OLD.fixture_id
+       AND NEW.match_start = OLD.match_start
+       AND NEW.calculated_at = OLD.calculated_at
+       AND NEW.lambda_home = OLD.lambda_home
+       AND NEW.lambda_away = OLD.lambda_away
+       AND NEW.lambda_total = OLD.lambda_total
+       AND NEW.formula_version = OLD.formula_version
+       AND NEW.sample = OLD.sample
+       AND NEW.legacy_import = OLD.legacy_import THEN
+        RETURN NEW;
+    END IF;
+
     IF OLD.frozen_at IS NOT NULL OR OLD.match_start <= clock_timestamp()
        OR NEW.match_start <= clock_timestamp() THEN
         RAISE EXCEPTION 'Lambda snapshot is immutable at or after kickoff';
