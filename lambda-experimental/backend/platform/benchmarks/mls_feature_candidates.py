@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict, deque
-from datetime import date
+from datetime import date, timedelta
 from math import exp
 from typing import Any, Callable
 
@@ -329,7 +329,7 @@ def evaluate_opponent_strength_season(row_factory, test_season: int):
         day_text = _day(batch[0])
         day = date.fromisoformat(day_text)
         baseline.trim(day)
-        cutoff = day - __import__("datetime").timedelta(days=365)
+        cutoff = day - timedelta(days=365)
         while history_rows and date.fromisoformat(_day(history_rows[0])) < cutoff:
             history_rows.popleft()
         league_average = baseline.averages()
