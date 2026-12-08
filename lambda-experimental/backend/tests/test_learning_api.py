@@ -3,28 +3,32 @@ from unittest.mock import MagicMock
 from backend.leagues.mls import learning_api
 
 
-def test_upcoming_schedule_season_is_not_limited_to_legacy_conference_names(monkeypatch):
-    connection = MagicMock()
-    connection.closed = False
-    cursor = connection.cursor.return_value.__enter__.return_value
+def test_upcoming_schedule_reads_latest_season_from_lambda_writer(monkeypatch):
+    cursor = MagicMock()
     cursor.fetchone.return_value = (2027,)
     cursor.description = [
         ("fixture_id",), ("match_date",), ("match_day",),
         ("home_team_id",), ("away_team_id",),
     ]
     cursor.fetchall.return_value = []
-    monkeypatch.setattr(learning_api, "connect_read_only", lambda: connection)
 
-    rows, access = learning_api._read_upcoming_fixtures()
+    rows, access = learning_api._read_upcoming_fixtures(cursor)
 
     assert rows == []
     assert access == "available"
     statements = [call.args[0] for call in cursor.execute.call_args_list]
-    season_query = statements[1]
-    assert "SELECT MAX(season)" in season_query
-    assert "FROM usa_mls.standings" in season_query
-    assert "group_name" not in season_query
-    assert cursor.execute.call_args_list[1].args[1] == (253,)
-    assert cursor.execute.call_args_list[2].args[1] == (253, 2027)
-    connection.rollback.assert_called_once()
-    connection.close.assert_called_once()
+    assert len(statements) == 2
+    assert "SELECT MAX(season)" in statements[0]
+    assert "FROM usa_mls.standings" in statements[0]
+    assert "group_name" not in statements[0]
+    assert cursor.execute.call_args_list[0].args[1] == (253,)
+    assert cursor.execute.call_args_list[1].args[1] == (253, 2027)
+
+
+def test_web_recalculation_endpoint_is_disabled():
+    from fastapi import HTTPException
+    import pytest
+
+    with pytest.raises(HTTPException) as error:
+        learning_api.run_lambda_learning()
+    assert error.value.status_code == 405
