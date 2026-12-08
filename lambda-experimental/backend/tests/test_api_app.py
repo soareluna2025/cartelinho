@@ -163,7 +163,7 @@ def test_team_screen_reports_generic_fixture_error_as_unavailable(monkeypatch):
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.fetchone.side_effect = [(2025,), ("Example FC",)]
-    cursor.fetchall.side_effect = [[], [], []]
+    cursor.fetchall.side_effect = [[], [], [], []]
     monkeypatch.setattr(
         screens, "connect_read_only",
         MagicMock(side_effect=[connection, RuntimeError("permission denied")]),
@@ -177,10 +177,10 @@ def test_team_screen_reports_generic_fixture_error_as_unavailable(monkeypatch):
     assert payload["fixtures_access"] == "unavailable"
     assert payload["database"] == "connected_read_only"
     sql_calls = [call.args[0] for call in connection.cursor.return_value.__enter__.return_value.execute.call_args_list]
-    assert "FROM usa_mls.teams" in sql_calls[2]
-    assert "standings" not in sql_calls[2]
     assert "FROM usa_mls.teams" in sql_calls[3]
-    assert "WHERE team_id = %s" in sql_calls[3]
+    assert "standings" not in sql_calls[3]
+    assert "FROM usa_mls.teams" in sql_calls[4]
+    assert "WHERE team_id = %s" in sql_calls[4]
 
 
 def test_invalid_team_id_does_not_query_database():
@@ -191,9 +191,9 @@ def test_invalid_team_id_does_not_query_database():
 
 
 def test_team_screen_reads_completed_matches_only_and_converts_timezone():
-    from backend.leagues.mls.screens import _read_history
+    from backend.leagues.mls.screens import _read_completed_history
     cursor = MagicMock()
-    _read_history(cursor)
+    _read_completed_history(cursor)
     sql = cursor.execute.call_args.args[0]
     assert "FROM usa_mls.matches" in sql
     assert "status_short IN ('FT', 'AET', 'PEN')" in sql
