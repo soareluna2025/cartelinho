@@ -8,7 +8,8 @@ import pytest
 
 PROJECT = Path(__file__).resolve().parents[2]
 SCHEMA_SQL = PROJECT / "deploy" / "sql" / "001-lambda-schema.sql"
-CALENDAR_SQL = PROJECT / "deploy" / "sql" / "002-mls-calendar-2027.sql"\nSNAPSHOT_STATUS_SQL = PROJECT / "deploy" / "sql" / "003-mls-snapshot-job-status.sql"
+CALENDAR_SQL = PROJECT / "deploy" / "sql" / "002-mls-calendar-2027.sql"
+SNAPSHOT_STATUS_SQL = PROJECT / "deploy" / "sql" / "003-mls-snapshot-job-status.sql"
 
 
 def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
@@ -48,6 +49,7 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             cur.execute("SET ROLE lambda_sync")
             cur.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
             cur.execute(CALENDAR_SQL.read_text(encoding="utf-8"))
+            cur.execute(SNAPSHOT_STATUS_SQL.read_text(encoding="utf-8"))
             cur.execute("RESET ROLE")
             cur.execute("SELECT has_function_privilege('lambda_web', 'usa_mls.guard_lambda_snapshot_immutability()', 'EXECUTE')")
             assert cur.fetchone()[0] is False
