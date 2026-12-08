@@ -41,6 +41,8 @@ jobs:
       LAMBDA_TEST_DATABASE_URL: postgresql://lambda_test:lambda_test_ci_password@localhost:5432/lambda_test
       PYTHONPATH: lambda-experimental
     steps:
+      - name: Configure Git default branch
+        run: git config --global init.defaultBranch main
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
