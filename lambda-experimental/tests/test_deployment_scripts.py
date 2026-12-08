@@ -44,7 +44,8 @@ def test_updater_preserves_service_user_port_and_systemd_sandbox():
     updater = (DEPLOY / "update-existing-install.sh").read_text()
     assert "User=lambda-web" in updater or "property=User" in updater
     assert "--port 8502" in updater
-    assert "ReadWritePaths=$PERSISTENT_DATA" not in updater\n    assert "ReadWritePaths=" in updater
+    assert "ReadWritePaths=$PERSISTENT_DATA" not in updater
+    assert "ReadWritePaths=" in updater
     assert "ln -sfn \"$RELEASE\" \"$CURRENT_LINK\"" in updater
     assert "systemctl enable --now \"$SYNC_TIMER\"" in updater
     assert "CALIBRATION_SERVICE=lambda-mls-calibration.service" in updater
