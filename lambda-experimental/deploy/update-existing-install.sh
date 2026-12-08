@@ -220,7 +220,7 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
         cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
         fail "Served frontend does not contain the expected venue ordering; previous HTML was restored."
     fi
-    printf 'Lambda frontend-only update successful.\\nCommit: %s\\nFile: %s\\nBackup: %s\\nHTTP 8502: verified\\nNo database, service, timer, sync, calibration, or release changes were performed.\\n' \
+    printf 'Lambda frontend-only update successful.\nCommit: %s\nFile: %s\nBackup: %s\nHTTP 8502: verified\nNo database, service, timer, sync, calibration, or release changes were performed.\n' \
         "$COMMIT" "$LIVE_HTML" "$BACKUP_DIR"
     SUCCESS=1
     exit 0
