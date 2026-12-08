@@ -46,6 +46,7 @@ def test_simultaneous_poisson_ratings_adjust_for_opponents_and_home_advantage():
 
     assert ratings is not None
     assert ratings["training_matches"] == len(rows)
+    assert ratings["formula_version"] == "test-ratings"
     assert ratings["data_leakage"] is False
     assert ratings["home_advantage_ratio"] == 1.5 / 1.1
     assert ratings["attack"]["A"] > ratings["attack"]["B"]
@@ -55,6 +56,7 @@ def test_simultaneous_poisson_ratings_adjust_for_opponents_and_home_advantage():
         "home_team_id": "A", "away_team_id": "B",
     }, ratings)
     assert prediction is not None
+    assert prediction["formula_version"] == "test-ratings"
     assert prediction["lambda_home"] > prediction["lambda_away"]
     assert prediction["ratings"]["home_attack"] > prediction["ratings"]["away_attack"]
 
