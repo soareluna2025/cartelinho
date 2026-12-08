@@ -164,8 +164,7 @@ def run_calibration() -> dict[str, Any]:
         })
     eligible_candidates = (
         [{"kind": "12m_league_base", "formula_version": version} for version in eligible_base]
-        + [{"kind": "feature", "formula_version": item.get("formula_version"), **item}
-           for item in eligible_feature if isinstance(item, dict)]
+        + [{"kind": "feature", "feature": str(item)} for item in eligible_feature]
     )
     report = {
         "engine_id": "mls-usa-automatic-calibration",
