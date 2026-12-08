@@ -33,6 +33,21 @@ case "${SSH_ORIGINAL_COMMAND:-}" in
     printf '%s\n' '=== SOURCE DATABASE ==='
     /usr/bin/pg_isready -h 127.0.0.1 -p 5432 -d elefant || true
     ;;
+  "relay:lambda-api-audit")
+    base='http://127.0.0.1:8502'
+    printf '%s\n' '=== HTTP PROCESS HEALTH ==='
+    /usr/bin/curl --silent --show-error --connect-timeout 3 --max-time 15 \
+      --write-out '\nHTTP_STATUS=%{http_code}\n' "$base/health"
+    printf '%s\n' '=== MLS OVERVIEW / DATABASE / JOB TELEMETRY ==='
+    /usr/bin/curl --silent --show-error --connect-timeout 3 --max-time 30 \
+      --write-out '\nHTTP_STATUS=%{http_code}\n' "$base/api/v1/mls/overview"
+    printf '%s\n' '=== ELEFANT MATCH-STATS XG COVERAGE ==='
+    /usr/bin/curl --silent --show-error --connect-timeout 3 --max-time 20 \
+      --write-out '\nHTTP_STATUS=%{http_code}\n' "$base/api/v1/mls/sources/match-stats/status"
+    printf '%s\n' '=== ASA / ELEFANT RECONCILIATION 2026 ==='
+    /usr/bin/curl --silent --show-error --connect-timeout 3 --max-time 60 \
+      --write-out '\nHTTP_STATUS=%{http_code}\n' "$base/api/v1/mls/sources/asa/reconciliation?season=2026&tolerance_minutes=15"
+    ;;
   *)
     printf '%s\n' 'DENIED: command is not in the read-only allowlist' >&2
     exit 126
