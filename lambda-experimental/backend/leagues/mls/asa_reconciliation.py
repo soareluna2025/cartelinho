@@ -511,10 +511,20 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
     for item in history_report["matched"]:
         xg = xg_by_game.get(str(item["asa_game_id"]), {})
         item["asa_xg"] = [xg.get("home_team_xgoals"), xg.get("away_team_xgoals")]
-        item["has_complete_xg"] = all(_valid_xg(value) is not None for value in item["asa_xg"])
+        item["has_complete_xg"] = (
+            item["result_check"] == "score_match"
+            and all(_valid_xg(value) is not None for value in item["asa_xg"])
+        )
 
-    history_report["xg_complete_count"] = sum(item.get("has_complete_xg", False) for item in history_report["matched"])
-    history_report["xg_missing_count"] = history_report["matched_count"] - history_report["xg_complete_count"]
+    history_report["xg_complete_count"] = sum(
+        item.get("has_complete_xg", False) for item in history_report["matched"]
+    )
+    history_report["xg_missing_count"] = (
+        history_report["score_match_count"] - history_report["xg_complete_count"]
+    )
+    history_report["xg_ineligible_reconciliation_count"] = (
+        history_report["matched_count"] - history_report["score_match_count"]
+    )
     return {
         "source": asa_source.SOURCE_NAME,
         "season": season,
