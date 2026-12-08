@@ -584,18 +584,18 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
             "home": home,
             "away": away,
         }
-        if row[13] is not None and row[14] is not None:
-            data["half_time"] = {"home": int(row[13]), "away": int(row[14])}
-        if row[15] is not None and str(row[15]).strip():
-            data["referee"] = str(row[15]).strip()
+        if row[11] is not None and row[12] is not None:
+            data["half_time"] = {"home": int(row[11]), "away": int(row[12])}
+        if row[13] is not None and str(row[13]).strip():
+            data["referee"] = str(row[13]).strip()
         if row[1] is not None:
             data["date"] = _parse_match_datetime(row[1]).astimezone(
                 ZoneInfo("Europe/Berlin")
             ).strftime("%d.%m.%Y %H:%M")
         if row[9] is not None and row[10] is not None:
             data["score"] = {"home": int(row[9]), "away": int(row[10])}
-        if row[16] or row[17]:
-            data["stadium"] = {"name": row[16], "city": row[17]}
+        if row[14] or row[15]:
+            data["stadium"] = {"name": row[14], "city": row[15]}
         stat_fields = (
             "shots_on_goal", "shots_total", "blocked_shots", "shots_insidebox",
             "shots_outsidebox", "fouls", "corner_kicks", "offsides",
