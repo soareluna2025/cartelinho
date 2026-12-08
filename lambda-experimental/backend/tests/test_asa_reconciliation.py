@@ -336,3 +336,43 @@ def test_elefant_xg_coverage_is_still_reported_when_asa_is_not_synced(monkeypatc
     assert comparison["priority_assessment"]["status"] == "not_determined"
     connection.rollback.assert_called_once()
     connection.close.assert_called_once()
+
+
+
+def test_score_mismatched_asa_game_is_excluded_from_xg_coverage(monkeypatch):
+    from unittest.mock import MagicMock
+
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchall.side_effect = [
+        [
+            ({"team_id": "home", "team_name": "Vancouver Whitecaps FC"},),
+            ({"team_id": "away", "team_name": "San Jose Earthquakes"},),
+        ],
+        [({
+            "game_id": "asa-conflict", "home_team_id": "home", "away_team_id": "away",
+            "date_time_utc": "2026-12-06T23:30:00+00:00", "status": "FullTime",
+            "home_score": 2, "away_score": 1,
+        },)],
+        [({
+            "game_id": "asa-conflict", "home_team_xgoals": 1.2, "away_team_xgoals": 0.8,
+        },)],
+        [],
+        [(
+            991, datetime(2026, 12, 6, 23, 30, tzinfo=timezone.utc),
+            "Vancouver Whitecaps", "San Jose Earthquakes", "FT", 2, 0,
+        )],
+        [],
+        [(991,)],
+    ]
+    monkeypatch.setattr(reconciliation, "connect_read_only", lambda: connection)
+
+    report = reconciliation.reconcile_postgres(2026)
+
+    history = report["fixtures_history"]
+    assert history["final_score_mismatch_count"] == 1
+    assert history["xg_complete_count"] == 0
+    assert history["xg_missing_count"] == 0
+    assert history["xg_ineligible_reconciliation_count"] == 1
+    assert report["xg_source_comparison"]["asa_game_xg"]["complete_fixture_count"] == 0
