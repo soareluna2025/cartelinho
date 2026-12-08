@@ -79,8 +79,87 @@ exit 0
 MOCK_SYSTEMD_ANALYZE
 cat > "$MOCKBIN/systemd-run" <<'MOCK_SYSTEMD_RUN'
 #!/usr/bin/env bash
-exit 0
+set -Eeuo pipefail
+run_sync=0
+env_args=()
+command_args=()
+while (($#)); do
+  case "$1" in
+    --unit=lambda-sync-initial) run_sync=1; shift ;;
+    --setenv=*) env_args+=("${1#--setenv=}"); shift ;;
+    --quiet|--wait|--collect|--property=*) shift ;;
+    /*) command_args=("$@"); break ;;
+    *) shift ;;
+  esac
+done
+if [[ "$run_sync" == 1 ]]; then
+  [[ ${#command_args[@]} -gt 0 ]] || { echo "Missing initial sync command" >&2; exit 2; }
+  psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda <<'SQL'
+INSERT INTO usa_mls.match_events
+  (fixture_id,event_key,season,elapsed,team_id,player_id,event_type,detail,
+   source_name,retrieved_at,payload)
+VALUES
+  (10003,'ci-preserve',2026,12,10,999,'Card','Sentinel','ci',now(),
+   '{"fixture_id":10003,"event_type":"Card","detail":"Sentinel"}'::jsonb);
+SQL
+  pythonpath=""
+  for ((i=0; i<${#env_args[@]}; i++)); do
+    if [[ "${env_args[$i]}" == PYTHONPATH=* ]]; then
+      pythonpath="${env_args[$i]#PYTHONPATH=}"
+      env_args[$i]="PYTHONPATH=$MOCKBIN:$pythonpath"
+    fi
+  done
+  [[ -n "$pythonpath" ]] || env_args+=("PYTHONPATH=$MOCKBIN")
+  runuser -u lambda-sync -- env "${env_args[@]}" "${command_args[@]}"
+fi
 MOCK_SYSTEMD_RUN
+cat > "$MOCKBIN/sitecustomize.py" <<'MOCK_ASA'
+import json
+from urllib.request import urlopen as _real_urlopen
+
+class _Response:
+    status = 200
+    def __init__(self, payload):
+        self.body = json.dumps(payload).encode("utf-8")
+    def __enter__(self):
+        return self
+    def __exit__(self, *_args):
+        return False
+    def read(self, limit=-1):
+        return self.body if limit < 0 else self.body[:limit]
+
+def _asa_ci_urlopen(request, timeout=20):
+    url = request.full_url if hasattr(request, "full_url") else str(request)
+    if url.rstrip("/").endswith("/teams"):
+        payload = {"data": [
+            {"team_id": 10, "team_name": "San Diego FC"},
+            {"team_id": 20, "team_name": "Vancouver Whitecaps FC"}
+        ]}
+    elif "/games/xgoals?" in url:
+        season = url.split("season_name=")[-1]
+        payload = {"data": [{
+            "game_id": "asa-ci-" + season,
+            "home_team_xgoals": 1.2,
+            "away_team_xgoals": 0.8
+        }]}
+    elif "/games?" in url:
+        season = url.split("season_name=")[-1]
+        payload = {"data": [{
+            "game_id": "asa-ci-" + season,
+            "home_team_id": 10,
+            "away_team_id": 20,
+            "date_time_utc": "2026-12-01T20:00:00Z",
+            "status": "fulltime",
+            "home_score": 1,
+            "away_score": 0
+        }]}
+    else:
+        raise AssertionError("Unexpected ASA CI request: " + url)
+    return _Response(payload)
+
+import urllib.request
+urllib.request.urlopen = _asa_ci_urlopen
+MOCK_ASA
 cat > "$MOCKBIN/curl" <<'MOCK_CURL'
 #!/usr/bin/env bash
 set -Eeuo pipefail
@@ -108,31 +187,34 @@ BEGIN
 END
 \$role\$;
 ALTER ROLE cartelinho_reader PASSWORD '$READER_PASSWORD';
+CREATE TABLE IF NOT EXISTS public.venues (
+  venue_id BIGINT PRIMARY KEY, name TEXT, city TEXT, country TEXT,
+  latitude NUMERIC, longitude NUMERIC, altitude NUMERIC
+);
 CREATE TABLE IF NOT EXISTS public.fixtures (
   fixture_id BIGINT PRIMARY KEY, league_id INTEGER, season INTEGER,
   match_date TIMESTAMPTZ, home_team_id BIGINT, home_team_name TEXT,
-  away_team_id BIGINT, away_team_name TEXT, venue_id BIGINT,
+  away_team_id BIGINT, away_team_name TEXT, venue_id BIGINT REFERENCES public.venues(venue_id),
   venue_name TEXT, venue_city TEXT, status_short TEXT, status_long TEXT
 );
 CREATE TABLE IF NOT EXISTS public.fixtures_history (
   fixture_id BIGINT PRIMARY KEY, league_id INTEGER, season INTEGER,
   match_date TIMESTAMPTZ, status_short TEXT, home_team_id BIGINT,
-  away_team_id BIGINT, home_goals INTEGER, away_goals INTEGER
+  home_team_name TEXT, away_team_id BIGINT, away_team_name TEXT,
+  home_goals INTEGER, away_goals INTEGER, home_ht INTEGER, away_ht INTEGER,
+  referee TEXT, venue_id BIGINT, venue_name TEXT, venue_city TEXT
 );
 CREATE TABLE IF NOT EXISTS public.standings (
   league_id INTEGER, season INTEGER, group_name TEXT, team_id BIGINT,
   team_name TEXT, rank INTEGER
 );
 CREATE TABLE IF NOT EXISTS public.teams (
-  team_id BIGINT PRIMARY KEY, logo TEXT, venue_id BIGINT
+  team_id BIGINT PRIMARY KEY, team_name TEXT, logo TEXT,
+  venue_id BIGINT REFERENCES public.venues(venue_id)
 );
 CREATE TABLE IF NOT EXISTS public.match_stats (
   fixture_id BIGINT, team_id BIGINT, team_name TEXT,
   expected_goals NUMERIC, created_at TIMESTAMPTZ, goals_prevented NUMERIC
-);
-CREATE TABLE IF NOT EXISTS public.venues (
-  venue_id BIGINT PRIMARY KEY, name TEXT, city TEXT, country TEXT,
-  latitude NUMERIC, longitude NUMERIC, altitude NUMERIC
 );
 CREATE TABLE IF NOT EXISTS public.match_events (
   fixture_id BIGINT, elapsed INTEGER, elapsed_extra INTEGER,
@@ -146,12 +228,15 @@ INSERT INTO public.fixtures VALUES
   (10001,253,2026,now()-interval '1 day',10,'Home',20,'Away',7,'Stadium','City','FT','Match Finished'),
   (10002,253,2027,now()+interval '2 days',10,'Home',20,'Away',7,'Stadium','City','NS','Not Started');
 INSERT INTO public.fixtures_history VALUES
-  (10001,253,2026,now()-interval '1 day','FT',10,20,1,0);
+  (10001,253,2026,now()-interval '1 day','FT',10,'Home',20,'Away',1,0,1,0,'Test Referee',7,'Stadium','City'),
+  (10003,253,2026,now()-interval '2 days','FT',10,'Home',20,'Away',0,0,0,0,'Test Referee',7,'Stadium','City');
 INSERT INTO public.standings VALUES (253,2026,'Western Conference',10,'Home',1);
-INSERT INTO public.teams VALUES (10,'https://example.test/home.png',7),(20,'https://example.test/away.png',7);
+INSERT INTO public.teams VALUES
+  (10,'Home','https://example.test/home.png',7),
+  (20,'Away','https://example.test/away.png',7);
 INSERT INTO public.match_stats VALUES (10001,10,'Home',1.1,now(),NULL),(10001,20,'Away',0.7,now(),NULL);
-INSERT INTO public.venues VALUES (7,'Stadium','City','USA',1.0,2.0,3.0);
 INSERT INTO public.match_events VALUES
+  (10001,73,2,10,101,'Home Player',NULL,NULL,'Goal','Normal Goal',NULL,'private'),
   (10001,73,2,10,101,'Home Player',NULL,NULL,'Goal','Normal Goal',NULL,'private');
 GRANT CONNECT ON DATABASE elefant TO cartelinho_reader;
 GRANT USAGE ON SCHEMA public TO cartelinho_reader;
@@ -224,7 +309,9 @@ for cycle in 1 2; do
 INSERT INTO usa_mls.matches
   (fixture_id, league_id, season, match_date, status_short,
    home_team_id, home_team_name, away_team_id, away_team_name, home_goals, away_goals)
-VALUES (10001,253,2026,now()-interval '1 day','FT',10,'Home',20,'Away',1,0);
+VALUES
+ (10001,253,2026,now()-interval '1 day','FT',10,'Home',20,'Away',1,0),
+ (10003,253,2026,now()-interval '2 days','FT',10,'Home',20,'Away',0,0);
 INSERT INTO usa_mls.schedule
   (fixture_id, league_id, season, match_date, home_team_id, home_team_name,
    away_team_id, away_team_name)
