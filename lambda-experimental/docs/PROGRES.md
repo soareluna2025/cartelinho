@@ -2,7 +2,7 @@
 
 Ultima actualizare: 2026-12-08
 Branch: `feat/lambda-stage2-isolated-db`
-Baza de lucru verificată: `459a87f796bdfd4e0ca5f7a02f7960c654d45d8e`
+Baza de lucru verificată: `33e875be7dcc8c11ebcef9bb441f98fb4a789b82`
 Scope: exclusiv `lambda-experimental/` și workflow-urile Lambda.
 
 ## E1 — Reprogramări și rollback
