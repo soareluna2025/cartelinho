@@ -152,6 +152,14 @@ def test_team_screen_reads_completed_matches_only_and_converts_timezone():
     assert "to_char(match_date AT TIME ZONE 'UTC'" in sql
 
 
+def test_played_match_date_uses_berlin_timezone():
+    from backend.leagues.mls.screens import _parse_match_datetime
+    from zoneinfo import ZoneInfo
+
+    instant = _parse_match_datetime("2026-03-29T01:30:00+00:00")
+    assert instant.astimezone(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M") == "29.03.2026 03:30"
+
+
 def test_frontend_uses_reference_structure_and_real_logo_fields():
     response = client.get("/")
     assert response.status_code == 200
