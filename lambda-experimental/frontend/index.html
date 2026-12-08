@@ -132,7 +132,7 @@ function renderSections(sections){
 function formatLocalDate(value){
  if(!value)return '—';
  const date=new Date(value);
- return Number.isNaN(date.getTime())?'—':date.toLocaleString('ro-RO',{dateStyle:'short',timeStyle:'short'});
+ return Number.isNaN(date.getTime())?'—':date.toLocaleString('ro-RO',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Berlin'});
 }
 async function loadOverview(){
  const r=await api('/mls/overview');
