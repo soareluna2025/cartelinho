@@ -697,6 +697,18 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
 
             cursor.execute(
                 """
+                SELECT elapsed, elapsed_extra, team_id, player_id, player_name,
+                       assist_id, assist_name, event_type, detail, comments
+                FROM usa_mls.match_events
+                WHERE fixture_id = %s
+                ORDER BY elapsed ASC NULLS LAST, elapsed_extra ASC NULLS FIRST, event_key
+                """,
+                (numeric_fixture_id,),
+            )
+            event_rows = cursor.fetchall()
+
+            cursor.execute(
+                """
                 SELECT lambda_home, lambda_away, lambda_total, formula_version,
                        calculated_at, frozen_at
                 FROM usa_mls.lambda_snapshots
@@ -722,9 +734,12 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
         if row[16] is not None and str(row[16]).strip():
             data["status_detail"] = str(row[16]).strip()
         if row[1] is not None:
-            data["date"] = _parse_match_datetime(row[1]).astimezone(
+            local_kickoff = _parse_match_datetime(row[1]).astimezone(
                 ZoneInfo("Europe/Berlin")
-            ).strftime("%d.%m.%Y %H:%M")
+            )
+            data["date"] = local_kickoff.strftime("%d.%m.%Y %H:%M")
+            data["kickoff_time"] = local_kickoff.strftime("%H:%M")
+            data["date_label"] = local_kickoff.strftime("%d.%m.%Y")
         if row[9] is not None and row[10] is not None:
             data["score"] = {"home": int(row[9]), "away": int(row[10])}
         if row[14] or row[15]:
@@ -793,6 +808,58 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
                 team_stats[side].update(values)
         if any(team_stats.values()):
             data["statistics"] = team_stats
+
+        events = []
+        for item in event_rows:
+            (elapsed, elapsed_extra, team_id, player_id, player_name,
+             assist_id, assist_name, event_type, detail, comments) = item
+            side = (
+                "home" if team_id is not None and row[3] is not None and int(team_id) == int(row[3])
+                else "away" if team_id is not None and row[6] is not None and int(team_id) == int(row[6])
+                else None
+            )
+            if side is None:
+                continue
+            type_text = str(event_type or "").strip().lower()
+            detail_text = str(detail or "").strip()
+            combined = (detail_text + " " + str(comments or "")).lower()
+            if "penalty shootout" in combined or "penalty shoot-out" in combined or "shootout" in combined:
+                kind = "shootout"
+            elif "own goal" in combined or "autogol" in combined:
+                kind = "own_goal"
+            elif "missed penalty" in combined or "penalty missed" in combined:
+                kind = "penalty_missed"
+            elif "penalty" in combined:
+                kind = "penalty"
+            elif type_text == "goal":
+                kind = "goal"
+            elif type_text == "card" and "red" in combined:
+                kind = "red_card"
+            elif type_text == "card":
+                kind = "yellow_card"
+            elif type_text in {"subst", "substitution"} or "substitution" in combined:
+                kind = "substitution"
+            else:
+                kind = "other"
+            minute = None
+            if elapsed is not None:
+                minute = str(int(elapsed))
+                if elapsed_extra is not None:
+                    minute += "+" + str(int(elapsed_extra))
+                minute += "'"
+            events.append({
+                "side": side,
+                "minute": minute,
+                "kind": kind,
+                "event_type": event_type,
+                "detail": detail_text or None,
+                "player": player_name,
+                "assist": assist_name,
+                "comments": comments,
+            })
+        if events:
+            data["events"] = events
+
         if match_stats_xg is not None:
             data["xg"] = {"match_stats": {
                 "home": float(match_stats_xg[0]) if match_stats_xg[0] is not None else None,
