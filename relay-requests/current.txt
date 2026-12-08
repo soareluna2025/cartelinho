@@ -1,1 +1,1 @@
-lambda-api-audit
+lambda-journal-errors
