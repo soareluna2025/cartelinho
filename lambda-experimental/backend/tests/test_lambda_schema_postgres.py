@@ -172,6 +172,14 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             assert cur.fetchone() == (True, True)
             with pytest.raises(psycopg2.errors.RaiseException):
                 cur.execute("UPDATE usa_mls.lambda_snapshots SET lambda_total=2.1 WHERE fixture_id=900004")
+            # A future date alone is not proof of rescheduling: the schedule row
+            # must already carry exactly the same revised kickoff.
+            with pytest.raises(psycopg2.errors.RaiseException):
+                cur.execute("""
+                    UPDATE usa_mls.lambda_snapshots
+                    SET match_start = now() + interval '1 day'
+                    WHERE fixture_id=900004
+                """)
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'SELECT')")
             assert cur.fetchone()[0] is True
             cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'INSERT')")

@@ -428,6 +428,8 @@ SQL
   # snapshots after additive migration 005, before exercising rollback.
   LEGACY_STAGE=$(mktemp -d "$ROOT/.legacy-3556fef.XXXXXX")
   git -C "$ROOT" archive 3556fef lambda-experimental | tar -x -C "$LEGACY_STAGE"
+  LEGACY_PROJECT=$(find "$LEGACY_STAGE" -type f -path '*/backend/leagues/mls/snapshots.py' -print -quit | sed 's#/backend/leagues/mls/snapshots.py$##')
+  [[ -n "$LEGACY_PROJECT" ]] || { echo "Could not locate release 3556fef Python package." >&2; exit 1; }
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda <<'SQL'
 INSERT INTO usa_mls.schedule
   (fixture_id,league_id,season,match_date,status_short)
@@ -445,7 +447,7 @@ WHERE usa_mls.lambda_snapshots.frozen_at IS NULL
 SQL
   runuser -u lambda-web -- env \
     PGPASSFILE="$ROOT/secrets/lambda-web.pgpass" \
-    PYTHONPATH="$LEGACY_STAGE/lambda-experimental:$LEGACY_STAGE/lambda-experimental/src" \
+    PYTHONPATH="$LEGACY_PROJECT:$LEGACY_PROJECT/src" \
     "$LAMBDA_CI_PYTHON" - <<'PY'
 import psycopg2
 from backend.leagues.mls.snapshots import read_database_snapshot

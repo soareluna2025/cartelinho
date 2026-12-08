@@ -22,6 +22,11 @@ Stare: în lucru; nu declara etapa gata până când ambele workflow-uri CI sunt
 - Codul snapshot folosește `ON CONFLICT (fixture_id)`; permite update numai pentru snapshot neînghețat încă viitor sau pentru reprogramare reală către viitor.
 - Testele PostgreSQL și backup/restore verifică un singur rând curent, arhivarea versiunii anterioare, privilegiile și restaurarea istoricului.
 
+### Reverificare CI pe fd550b1d99e7aa18e669c26887f9fd11ae6d2fc0
+- Updater/rollback a eșuat doar în testul nou de compatibilitate: arhiva Git a fost extrasă într-un prefix diferit de cel presupus. Testul caută acum automat rădăcina pachetului vechi.
+- CI MLS a identificat două probleme de test: aserțiunea căutând literal `WHERE ... frozen_at` nu corespundea expresiei SQL grupate, iar testul backup/restore reutiliza schema de integrare cu trigger și încerca să rescrie un snapshot istoric. Aserțiunea a fost corectată; backup/restore folosește acum baze izolate.
+- Triggerul verifică suplimentar că noul kickoff este deja salvat în `usa_mls.schedule`, nu doar că timestamp-ul este în viitor.
+
 ### Verificare rămasă
 - Rulare CI completă pe un singur SHA pentru ambele workflow-uri.
 - Verificare de compatibilitate a codului instalat `3556fef` după migrarea 005.

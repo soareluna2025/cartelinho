@@ -45,7 +45,13 @@ BEGIN
             (OLD.frozen_at IS NOT NULL OR OLD.match_start <= clock_timestamp())
             AND NEW.fixture_id = OLD.fixture_id
             AND NEW.match_start IS DISTINCT FROM OLD.match_start
-            AND NEW.match_start > clock_timestamp();
+            AND NEW.match_start > clock_timestamp()
+            AND EXISTS (
+                SELECT 1
+                FROM usa_mls.schedule AS scheduled
+                WHERE scheduled.fixture_id = OLD.fixture_id
+                  AND scheduled.match_date = NEW.match_start
+            );
 
         IF rescheduled_frozen_row THEN
             INSERT INTO usa_mls.lambda_snapshots_history

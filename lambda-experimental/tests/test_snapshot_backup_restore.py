@@ -20,8 +20,10 @@ import pytest
 def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
     source_url = os.environ["LAMBDA_TEST_DATABASE_URL"]
     parsed = urlsplit(source_url)
+    source_name = "lambda_backup_source_test"
     target_name = "lambda_restore_test"
     admin_url = urlunsplit((parsed.scheme, parsed.netloc, "/postgres", parsed.query, parsed.fragment))
+    source_url = urlunsplit((parsed.scheme, parsed.netloc, f"/{source_name}", parsed.query, parsed.fragment))
     target_url = urlunsplit((parsed.scheme, parsed.netloc, f"/{target_name}", parsed.query, parsed.fragment))
 
     admin = psycopg2.connect(admin_url)
@@ -29,6 +31,8 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
     try:
         with admin.cursor() as cursor:
             cursor.execute(f'DROP DATABASE IF EXISTS "{target_name}"')
+            cursor.execute(f'DROP DATABASE IF EXISTS "{source_name}"')
+            cursor.execute(f'CREATE DATABASE "{source_name}"')
             cursor.execute(f'CREATE DATABASE "{target_name}"')
     finally:
         admin.close()
@@ -174,5 +178,6 @@ def test_custom_backup_restores_lambda_snapshots_and_job_status(tmp_path):
         try:
             with admin.cursor() as cursor:
                 cursor.execute(f'DROP DATABASE IF EXISTS "{target_name}"')
+                cursor.execute(f'DROP DATABASE IF EXISTS "{source_name}"')
         finally:
             admin.close()

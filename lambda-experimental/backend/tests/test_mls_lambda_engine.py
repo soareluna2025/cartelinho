@@ -124,7 +124,7 @@ def test_database_snapshot_refreshes_before_kickoff_and_freezes_after():
     assert second["created_or_refreshed"] == 1
     upserts = [sql for sql, _ in cursor.statements if "INSERT INTO usa_mls.lambda_snapshots" in sql]
     assert len(upserts) == 2
-    assert all("WHERE usa_mls.lambda_snapshots.frozen_at IS NULL" in sql for sql in upserts)
+    assert all("frozen_at IS NULL" in sql for sql in upserts)
     assert all("match_start > clock_timestamp()" in sql for sql in upserts)
 
     cursor.freeze_rowcount = 1
