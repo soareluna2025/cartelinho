@@ -1,0 +1,215 @@
+from pathlib import Path
+import os
+
+import psycopg2
+import pytest
+
+
+PROJECT = Path(__file__).resolve().parents[2]
+SCHEMA_SQL = PROJECT / "deploy" / "sql" / "001-lambda-schema.sql"
+CALENDAR_SQL = PROJECT / "deploy" / "sql" / "002-mls-calendar-2027.sql"
+
+
+def _dsn_for_user(dsn: str, user: str) -> str:
+    from urllib.parse import urlsplit, urlunsplit
+    parsed = urlsplit(dsn)
+    return urlunsplit((parsed.scheme, f"{user}@{parsed.hostname}:{parsed.port}", parsed.path,
+                       parsed.query, parsed.fragment))
+
+
+def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
+    dsn = os.environ.get("LAMBDA_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("CI-only real PostgreSQL integration test")
+
+    admin = psycopg2.connect(dsn)
+    admin.autocommit = True
+    try:
+        with admin.cursor() as cur:
+            cur.execute("DROP SCHEMA IF EXISTS usa_mls CASCADE")
+            cur.execute("DROP SCHEMA IF EXISTS common CASCADE")
+            cur.execute("""
+                DO $roles$
+                BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'lambda_sync') THEN
+                        CREATE ROLE lambda_sync LOGIN;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'lambda_web') THEN
+                        CREATE ROLE lambda_web LOGIN;
+                    END IF;
+                END
+                $roles$
+            """)
+            cur.execute("GRANT CONNECT, CREATE ON DATABASE lambda_test TO lambda_sync")
+            cur.execute("GRANT CONNECT ON DATABASE lambda_test TO lambda_web")
+            cur.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
+            cur.execute("REVOKE ALL ON SCHEMA public FROM lambda_sync")
+            cur.execute("REVOKE ALL ON SCHEMA public FROM lambda_web")
+            cur.execute("ALTER ROLE lambda_web SET default_transaction_read_only = on")
+            cur.execute("ALTER ROLE lambda_sync SET default_transaction_read_only = off")
+            cur.execute("SET ROLE lambda_sync")
+            cur.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
+            cur.execute(CALENDAR_SQL.read_text(encoding="utf-8"))
+            cur.execute("RESET ROLE")
+            cur.execute("SELECT has_function_privilege('lambda_web', 'usa_mls.guard_lambda_snapshot_immutability()', 'EXECUTE')")
+            assert cur.fetchone()[0] is False
+            cur.execute("SELECT count(*) FROM usa_mls.season_calendar WHERE season_key IN ('2027-sprint', '2027-28')")
+            assert cur.fetchone()[0] == 2
+            cur.execute("SELECT source_url FROM usa_mls.season_calendar WHERE season_key='2027-28'")
+            assert "cbssports.com" in cur.fetchone()[0]
+            cur.execute("""
+                INSERT INTO usa_mls.schedule
+                    (fixture_id, league_id, season, match_date)
+                VALUES (900002, 253, 2026, now() + interval '1 day')
+            """)
+            cur.execute("""
+                INSERT INTO usa_mls.lambda_snapshots
+                    (fixture_id, match_start, calculated_at, lambda_home,
+                     lambda_away, lambda_total, formula_version)
+                VALUES (900002, now() + interval '1 day', now(),
+                        1.2, 0.8, 2.0, 'test-v1')
+            """)
+            cur.execute("""
+                UPDATE usa_mls.lambda_snapshots
+                SET lambda_total = 2.1
+                WHERE fixture_id = 900002
+            """)
+            with pytest.raises(psycopg2.errors.RaiseException):
+                cur.execute("""
+                    UPDATE usa_mls.lambda_snapshots
+                    SET match_start = now() - interval '1 second'
+                    WHERE fixture_id = 900002
+                """)
+
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.matches', 'INSERT')")
+            assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_stats_xg', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.venues', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.season_calendar', 'SELECT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("SELECT has_table_privilege('lambda_sync', 'usa_mls.matches', 'INSERT')")
+            assert cur.fetchone()[0] is True
+            cur.execute("""
+                INSERT INTO usa_mls.standings
+                    (league_id, season, group_name, team_id, team_name, rank)
+                VALUES (253, 2026, 'Western Conference', 1, 'Home', 1)
+            """)
+            cur.execute("""
+                INSERT INTO usa_mls.teams (team_id, team_name, logo, venue_id)
+                VALUES (1, 'Home', 'https://example.test/home.png', 123)
+            """)
+            cur.execute("""
+                INSERT INTO common.sync_journal (source_name, status, details)
+                VALUES ('elefant+ASA', 'completed',
+                        '{"source_match_count":1,"lambda_match_count":1}'::jsonb)
+            """)
+    finally:
+        admin.close()
+
+    from datetime import datetime, timezone
+    from backend.platform.sync.mls_sync import HISTORY_SQL, _history_row, _raw_values, _write_batch
+
+    retrieved = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    history_row = {
+        "fixture_id": 900001, "league_id": 253, "season": 2026,
+        "match_date": datetime(2026, 1, 1, tzinfo=timezone.utc),
+        "status_short": "FT", "home_team_id": 1, "home_team_name": "Home",
+        "away_team_id": 2, "away_team_name": "Away", "home_goals": 2, "away_goals": 1,
+        "venue_id": 123, "venue_name": "Stadium", "venue_city": "Denver",
+    }
+    writer = psycopg2.connect(dsn, user="lambda_sync")
+    try:
+        for _ in range(2):
+            _write_batch(
+                writer, HISTORY_SQL, [_history_row(history_row, retrieved)],
+                _raw_values("elefant", "fixtures_history", [history_row], retrieved, "fixture_id"),
+            )
+        with writer.cursor() as cur:
+            cur.execute("SELECT count(*) FROM usa_mls.matches WHERE fixture_id = 900001")
+            assert cur.fetchone()[0] == 1
+            cur.execute("""
+                SELECT count(*) FROM common.raw_source_records
+                WHERE source_name='elefant' AND entity_type='fixtures_history'
+                  AND source_id='900001' AND season=2026
+            """)
+            assert cur.fetchone()[0] == 1
+            cur.execute("""
+                INSERT INTO usa_mls.venues
+                    (venue_id, name, city, country, latitude, longitude, altitude_m,
+                     source_name, retrieved_at, payload)
+                VALUES (123, 'Stadium', 'Denver', 'USA', 39.7392, -104.9903, 1609,
+                        'elefant', now(), '{"id":123}'::jsonb)
+                ON CONFLICT (venue_id) DO UPDATE SET latitude=EXCLUDED.latitude
+            """)
+            cur.execute("""
+                INSERT INTO usa_mls.match_stats_xg
+                    (fixture_id, season, home_team_id, away_team_id, home_xg,
+                     away_xg, reconciliation_status, source_name, retrieved_at, payload)
+                VALUES (900001, 2026, 1, 2, 1.45, 0.72, 'matched',
+                        'match_stats', now(), '{"fixture_id":900001}'::jsonb)
+                ON CONFLICT (fixture_id) DO UPDATE SET home_xg=EXCLUDED.home_xg
+            """)
+            cur.execute("SELECT count(*) FROM usa_mls.venues WHERE venue_id=123")
+            assert cur.fetchone()[0] == 1
+            cur.execute("SELECT count(*) FROM usa_mls.match_stats_xg WHERE fixture_id=900001")
+            assert cur.fetchone()[0] == 1
+            benchmark_insert = """
+                INSERT INTO usa_mls.test_results
+                    (season, formula_version, training_cutoff, evaluation_start,
+                     evaluation_end, evaluated_matches, model_poisson_deviance,
+                     baseline_poisson_deviance, improvement_pct, report)
+                VALUES (2026, 'integration-test', '2025-12-31', '2026-01-01',
+                        '2026-01-02', 1, 0.5, 0.6, 16.6667, %s::jsonb)
+                ON CONFLICT (season, formula_version, training_cutoff)
+                DO UPDATE SET report = EXCLUDED.report
+            """
+            cur.execute(benchmark_insert, ('{"run":1}',))
+            cur.execute(benchmark_insert, ('{"run":2}',))
+            cur.execute("""
+                SELECT count(*) FROM usa_mls.test_results
+                WHERE season=2026 AND formula_version='integration-test'
+            """)
+            assert cur.fetchone()[0] == 1
+        writer.commit()
+    finally:
+        writer.close()
+
+    from backend.platform.db.lambda_preflight import run_lambda_preflight
+
+    preflight_connection = psycopg2.connect(_dsn_for_user(dsn, "lambda_web"))
+    preflight_connection.autocommit = True
+    report = run_lambda_preflight(lambda: preflight_connection)
+    assert report["ready"] is True
+    assert report["finished_matches"] == 1
+
+    web = psycopg2.connect(_dsn_for_user(dsn, "lambda_web"))
+    web.autocommit = True
+    try:
+        with web.cursor() as cur:
+            cur.execute("SHOW transaction_read_only")
+            assert cur.fetchone()[0] == "on"
+            cur.execute("SELECT fixture_id FROM usa_mls.matches WHERE fixture_id = 900001")
+            assert cur.fetchone() == (900001,)
+            cur.execute("SELECT venue_id FROM usa_mls.matches WHERE fixture_id = 900001")
+            assert cur.fetchone() == (123,)
+            cur.execute("SELECT count(*) FROM usa_mls.match_stats_xg WHERE fixture_id = 900001")
+            assert cur.fetchone()[0] == 1
+            cur.execute("SELECT count(*) FROM usa_mls.venues WHERE venue_id = 123")
+            assert cur.fetchone()[0] == 1
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.match_stats_xg', 'INSERT')")
+            assert cur.fetchone()[0] is False
+            cur.execute("SELECT has_table_privilege('lambda_web', 'usa_mls.venues', 'INSERT')")
+            assert cur.fetchone()[0] is False
+            cur.execute("SET default_transaction_read_only = off")
+            with pytest.raises(psycopg2.errors.InsufficientPrivilege):
+                cur.execute("""
+                    INSERT INTO usa_mls.matches
+                        (fixture_id, league_id, status_short)
+                    VALUES (900003, 253, 'FT')
+                """)
+    finally:
+        web.close()

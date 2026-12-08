@@ -41,3 +41,41 @@ def test_match_lambdas_are_oriented_to_home_team():
 
 def test_score_is_team_goals_first_for_away_team():
     assert _team_oriented_score(1, 3, False) == "3 : 1"
+
+
+
+def test_conference_format_sections_are_configured_and_data_aware():
+    from backend.leagues.mls.screens import _sections_from_phase
+
+    phase = {
+        "rules": {
+            "standings_mode": "conference",
+            "conference_groups": [
+                {"id": "west", "name": "MLS Vest", "group_name": "Western Conference"},
+                {"id": "east", "name": "MLS Est", "group_name": "Eastern Conference"},
+            ],
+        }
+    }
+    sections = _sections_from_phase(phase, ["Western Conference", "Eastern Conference"])
+    assert [item["id"] for item in sections] == ["west", "east"]
+    assert all(item["available"] for item in sections)
+
+
+def test_single_table_format_waits_for_confirmed_overall_group_and_division_data():
+    from backend.leagues.mls.screens import _sections_from_phase
+
+    phase = {
+        "rules": {
+            "standings_mode": "single_table",
+            "single_table_group_name": None,
+            "divisions": [
+                {"id": "northeast", "name": "Northeast Division"},
+                {"id": "central", "name": "Central Division"},
+            ],
+        }
+    }
+    sections = _sections_from_phase(phase, ["Northeast Division"])
+    assert sections[0]["id"] == "overall"
+    assert sections[0]["available"] is False
+    assert sections[1]["available"] is True
+    assert sections[2]["available"] is False

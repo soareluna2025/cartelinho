@@ -1,0 +1,82 @@
+from datetime import date, timedelta
+
+from backend.leagues.mls.engine import ACTIVE_CONFIG, _rate
+from backend.platform.benchmarks.mls_feature_candidates import (
+    _adjust,
+    _blend,
+    _weighted_rate,
+    evaluate_feature_season,
+)
+
+
+def test_recency_decay_one_matches_active_rate_exactly():
+    from collections import defaultdict, deque
+
+    history = defaultdict(lambda: deque(maxlen=20))
+    history[("1", "home_scored")].extend([0.5, 1.0, 2.0, 1.5])
+    active = _rate(history, "1", "home_scored", 1.2, ACTIVE_CONFIG.prior_matches)
+    weighted = _weighted_rate(
+        history, "1", "home_scored", 1.2, ACTIVE_CONFIG.prior_matches, 1.0
+    )
+    assert weighted == active
+
+
+def test_zero_weight_feature_adjustments_and_xg_blend_equal_base():
+    base = {"lambda_home": 1.4, "lambda_away": 0.9}
+    xg = {"lambda_home": 1.1, "lambda_away": 1.0}
+    assert _adjust(base, "incremental_home_advantage", 1.0, 0.0) == base
+    assert _adjust(base, "altitude_difference", 900.0, 0.0) == base
+    assert _adjust(base, "away_travel_distance", 1200.0, 0.0) == base
+    assert _adjust(base, "rest_days_difference", 3.0, 0.0) == base
+    assert _blend(base, xg, 0.0) == base
+
+
+def _feature_rows():
+    rows = []
+    fixture_id = 1
+    for season in (2022, 2023, 2024, 2025):
+        start = date(season, 3, 1)
+        for index in range(40):
+            day = start + timedelta(days=index)
+            home = 1 if index % 2 == 0 else 2
+            away = 2 if home == 1 else 1
+            home_goals = 1 + (index % 3 == 0)
+            away_goals = 1 if index % 4 == 0 else 0
+            rows.append({
+                "fixture_id": fixture_id, "season": season, "match_date": day.isoformat(),
+                "home_team_id": home, "away_team_id": away,
+                "home_goals": home_goals, "away_goals": away_goals,
+                "match_stats_home_xg": max(0.1, home_goals - 0.1),
+                "match_stats_away_xg": max(0.1, away_goals + 0.1),
+                "asa_home_xg": max(0.1, home_goals - 0.05),
+                "asa_away_xg": max(0.1, away_goals + 0.05),
+                "altitude_difference_m": 800.0,
+                "away_travel_km": 500.0,
+                "rest_difference_days": 1,
+            })
+            fixture_id += 1
+    return rows
+
+
+def test_feature_parameter_selection_uses_previous_season_not_test_outcomes():
+    rows = _feature_rows()
+    normal = evaluate_feature_season(
+        lambda maximum: [row for row in rows if row["season"] <= maximum], 2025
+    )
+    changed_rows = []
+    for row in rows:
+        changed = dict(row)
+        if changed["season"] == 2025:
+            changed["home_goals"] = 6
+            changed["away_goals"] = 5
+        changed_rows.append(changed)
+    changed = evaluate_feature_season(
+        lambda maximum: [row for row in changed_rows if row["season"] <= maximum], 2025
+    )
+    assert normal["data_leakage"] is False
+    assert normal["active_formula_changed"] is False
+    assert normal["formula_approval_required_before_promotion"] is True
+    assert normal["comparison_formula_version"] == ACTIVE_CONFIG.version
+    for feature in normal["features"]:
+        assert normal["features"][feature]["selected_parameter"] == changed["features"][feature]["selected_parameter"]
+        assert normal["features"][feature]["validation"] == changed["features"][feature]["validation"]

@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily isolated Lambda PostgreSQL backup
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=lambda-db-backup.service
+
+[Install]
+WantedBy=timers.target

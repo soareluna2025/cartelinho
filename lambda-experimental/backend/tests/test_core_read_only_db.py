@@ -12,7 +12,7 @@ def test_reader_uses_lambda_local_passfile_and_fixed_read_only_identity(tmp_path
     passfile = release / ".pgpass"
     passfile.write_text("not-a-real-secret\n")
     passfile.chmod(0o600)
-    monkeypatch.setenv("LAMBDA_PGPASSFILE", str(passfile))
+    monkeypatch.setenv("LAMBDA_SOURCE_PGPASSFILE", str(passfile))
 
     connection = MagicMock()
     cursor = connection.cursor.return_value.__enter__.return_value
@@ -36,16 +36,17 @@ def test_reader_rejects_passfile_outside_lambda(tmp_path, monkeypatch):
     outside = tmp_path / "outside.pgpass"
     outside.write_text("not-a-real-secret\n")
     outside.chmod(0o600)
-    monkeypatch.setenv("LAMBDA_PGPASSFILE", str(outside))
+    monkeypatch.setenv("LAMBDA_SOURCE_PGPASSFILE", str(outside))
     with pytest.raises(RuntimeError, match="inside Lambda"):
         read_only_db._passfile()
 
 
 def test_reader_rejects_unsafe_passfile_permissions(tmp_path, monkeypatch):
     monkeypatch.setattr(read_only_db, "LAMBDA_ROOT", tmp_path)
-    passfile = tmp_path / ".pgpass"
+    passfile = tmp_path / "secrets" / "source.pgpass"
+    passfile.parent.mkdir()
     passfile.write_text("not-a-real-secret\n")
     passfile.chmod(0o644)
-    monkeypatch.delenv("LAMBDA_PGPASSFILE", raising=False)
+    monkeypatch.delenv("LAMBDA_SOURCE_PGPASSFILE", raising=False)
     with pytest.raises(RuntimeError, match="mode 0600"):
         read_only_db._passfile()

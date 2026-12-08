@@ -1,11 +1,12 @@
 """Read-only reconciliation of ASA MLS games against central PostgreSQL fixtures."""
 from __future__ import annotations
 
+import json
 import unicodedata
 from datetime import datetime, timezone
 from typing import Any
 
-from backend.core.read_only_db import connect_read_only
+from backend.platform.db.lambda_database import connect_lambda_read_only as connect_read_only
 from backend.leagues.mls import asa_source
 
 # Explicit, reviewed ASA display-name -> canonical PostgreSQL display-name mapping.
@@ -222,33 +223,69 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
     """Compare ASA games with fixtures and fixtures_history using UTC and explicit team aliases."""
     if not 0 <= tolerance_minutes <= 180:
         raise ValueError("tolerance_minutes must be between 0 and 180")
-    teams = asa_source.fetch_asa("teams")["items"]
-    games = asa_source.get_games(season)["items"]
-    xgoals = asa_source.get_game_xgoals(season)["items"]
-    team_names = {str(row.get("team_id")): str(row.get("team_name")) for row in teams if row.get("team_id") is not None}
-    xg_by_game = {str(row.get("game_id")): row for row in xgoals if row.get("game_id") is not None}
-
-    active_team_ids = {
-        str(game.get(key))
-        for game in games
-        for key in ("home_team_id", "away_team_id")
-        if game.get(key) is not None
-    }
-    active_team_names = {team_names.get(team_id, "") for team_id in active_team_ids}
-    unknown_asa_teams = sorted(name for name in active_team_names if name and name not in ASA_TO_POSTGRES_TEAM)
     connection = connect_read_only()
     try:
         with connection.cursor() as cursor:
+            def read_payloads(entity_type: str, source_season: int):
+                cursor.execute(
+                    """
+                    SELECT payload
+                    FROM common.raw_source_records
+                    WHERE source_name = 'ASA' AND entity_type = %s AND season = %s
+                    ORDER BY source_id
+                    """,
+                    (entity_type, source_season),
+                )
+                values = []
+                for item in cursor.fetchall():
+                    payload = item[0]
+                    if isinstance(payload, str):
+                        payload = json.loads(payload)
+                    if isinstance(payload, dict):
+                        values.append(payload)
+                return values
+
+            teams = read_payloads("teams", 0)
+            games = read_payloads("games", season)
+            xgoals = read_payloads("game_xgoals", season)
+            team_names = {
+                str(row.get("team_id")): str(row.get("team_name"))
+                for row in teams if row.get("team_id") is not None
+            }
+            xg_by_game = {
+                str(row.get("game_id")): row for row in xgoals
+                if row.get("game_id") is not None
+            }
+            active_team_ids = {
+                str(game.get(key))
+                for game in games
+                for key in ("home_team_id", "away_team_id")
+                if game.get(key) is not None
+            }
+            active_team_names = {team_names.get(team_id, "") for team_id in active_team_ids}
+            unknown_asa_teams = sorted(
+                name for name in active_team_names
+                if name and name not in ASA_TO_POSTGRES_TEAM
+            )
+            if not teams or not games:
+                return {
+                    "source": asa_source.SOURCE_NAME,
+                    "season": season,
+                    "status": "not_synced",
+                    "reason": "ASA team/game records are not available in the Lambda database",
+                    "asa_games_count": len(games),
+                    "asa_game_xg_rows_count": len(xgoals),
+                }
             cursor.execute(
                 "SELECT fixture_id, match_date, home_team_name, away_team_name, "
-                "status_short, home_goals, away_goals FROM public.fixtures_history "
+                "status_short, home_goals, away_goals FROM usa_mls.matches "
                 "WHERE league_id = %s AND season = %s",
                 (253, season),
             )
             history_rows = cursor.fetchall()
             cursor.execute(
                 "SELECT fixture_id, match_date, home_team_name, away_team_name, "
-                "status_short, home_goals, away_goals FROM public.fixtures "
+                "status_short, home_goals, away_goals FROM usa_mls.schedule "
                 "WHERE league_id = %s AND season = %s",
                 (253, season),
             )
@@ -272,6 +309,8 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
     return {
         "source": asa_source.SOURCE_NAME,
         "season": season,
+        "status": "available",
+        "database": "lambda_read_only",
         "license": asa_source.SOURCE_LICENSE,
         "attribution": asa_source.SOURCE_ATTRIBUTION,
         "timezone_policy": "All ASA and PostgreSQL kickoff timestamps are normalized to UTC before comparison.",
@@ -286,8 +325,8 @@ def reconcile_postgres(season: int, tolerance_minutes: int = 15) -> dict[str, An
             "kickoff_tolerance_minutes": tolerance_minutes,
             "extended_time_fallback_minutes": 180,
             "extended_time_rule": "Only a unique final PostgreSQL record with the exact ASA score can match outside the primary tolerance; a unique non-final schedule row may match within 60 minutes and is reported as synchronization lag.",
-            "historical_validation_table": "public.fixtures_history",
-            "current_schedule_table": "public.fixtures",
+            "historical_validation_table": "usa_mls.matches",
+            "current_schedule_table": "usa_mls.schedule",
             "status_lag_policy": "ASA final with PostgreSQL non-final is reported as postgres_record_not_final_yet, not as a score mismatch.",
         },
         "asa_games_count": len(games),

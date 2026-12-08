@@ -171,3 +171,44 @@ def test_nearby_nonfinal_schedule_is_reported_as_sync_lag():
     assert report["matched_count"] == 1
     assert report["postgres_record_not_final_yet_count"] == 1
     assert report["matched"][0]["match_method"] == "unique_nearby_nonfinal_schedule_row"
+
+
+
+def test_reconciliation_reads_asa_snapshots_from_lambda_database_only(monkeypatch):
+    from unittest.mock import MagicMock
+
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchall.side_effect = [
+        [
+            ({"team_id": "home", "team_name": "Vancouver Whitecaps FC"},),
+            ({"team_id": "away", "team_name": "San Jose Earthquakes"},),
+        ],
+        [({
+            "game_id": "asa-db-1", "home_team_id": "home", "away_team_id": "away",
+            "date_time_utc": "2026-12-06T23:30:00+00:00", "status": "FullTime",
+            "home_score": 2, "away_score": 1,
+        },)],
+        [({
+            "game_id": "asa-db-1", "home_team_xgoals": 1.4, "away_team_xgoals": 0.8,
+        },)],
+        [(
+            901, datetime(2026, 12, 6, 23, 30, tzinfo=timezone.utc),
+            "Vancouver Whitecaps", "San Jose Earthquakes", "FT", 2, 1,
+        )],
+        [],
+    ]
+    monkeypatch.setattr(reconciliation, "connect_read_only", lambda: connection)
+
+    report = reconciliation.reconcile_postgres(2026)
+
+    assert report["status"] == "available"
+    assert report["asa_games_count"] == 1
+    assert report["fixtures_history"]["score_match_count"] == 1
+    assert report["fixtures_history"]["matched"][0]["asa_xg"] == [1.4, 0.8]
+    statements = [call.args[0] for call in cursor.execute.call_args_list]
+    assert sum("common.raw_source_records" in sql for sql in statements) == 3
+    assert all("common.raw_source_records" not in sql or "source_name = 'ASA'" in sql for sql in statements)
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()
