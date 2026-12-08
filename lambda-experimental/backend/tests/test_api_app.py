@@ -119,7 +119,7 @@ def test_team_screen_reports_generic_fixture_error_as_unavailable(monkeypatch):
     connection.closed = False
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.fetchone.side_effect = [(2025,), ("Example FC",)]
-    cursor.fetchall.side_effect = [[], []]
+    cursor.fetchall.side_effect = [[], [], []]
     monkeypatch.setattr(
         screens, "connect_read_only",
         MagicMock(side_effect=[connection, RuntimeError("permission denied")]),
