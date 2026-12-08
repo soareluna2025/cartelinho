@@ -203,7 +203,7 @@ def main() -> int:
         "report_path": str(_report_dir() / "latest.json"),
     }
     print(json.dumps(summary, ensure_ascii=False))
-    return 0 if report["status"] in {"completed", "skipped"} else 2
+    return 0 if report["status"] in {"completed", "partial", "skipped"} else 2
 
 
 if __name__ == "__main__":
