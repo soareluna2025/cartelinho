@@ -6,6 +6,7 @@ on:
       - feat/vultr-readonly-ssh-relay
     paths:
       - 'relay-requests/current.txt'
+      - 'ops/vultr-readonly-relay/**'
       - '.github/workflows/vultr-readonly-relay.yml'
 
 permissions:
@@ -35,7 +36,7 @@ jobs:
           set -euo pipefail
           request="$(cat relay-requests/current.txt)"
           case "$request" in
-            host-health|lambda-service-status|lambda-release-info|postgres-status|lambda-api-audit) ;;
+            host-health|lambda-service-status|lambda-release-info|postgres-status|lambda-api-audit|lambda-journal-errors) ;;
             *) echo "Invalid request; refusing to connect." >&2; exit 1 ;;
           esac
           echo "command=$request" >> "$GITHUB_OUTPUT"
