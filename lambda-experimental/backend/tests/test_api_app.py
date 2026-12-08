@@ -266,6 +266,13 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png'" in html
     assert "team_logo" in html
     assert 'id="teamMatches"' in html
+    assert 'id="match"' in html
+    assert 'id="matchContent"' in html
+    assert "openMatch(m.fixture_id)" in html
+    assert "api('/mls/matches/'+encodeURIComponent(fixtureId))" in html
+    assert "teamScrollY" in html
+    assert "Aloha xG" in html and "ASA xG" in html
+    assert "Λ gazde" in html and "Λ oaspeți" in html
     assert "ULTIMELE 5 MECIURI · URMĂTOARELE 3" in html
     assert "team-match-side selected" in html
     assert "team-match-total-label" in html
