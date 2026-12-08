@@ -73,7 +73,8 @@ def test_daily_sync_and_backup_units_are_separate_and_backup_is_enabled():
     assert "06:30:00 UTC" in sync_timer
     assert "User=root" in backup_unit
     assert "OnSuccess=lambda-mls-calibration.service" in backup_unit
-    assert "9999-12-31 00:00:00 UTC" in backup_timer
+    assert "OnCalendar=*-*-* 00:00:00" in backup_timer
+    assert "systemctl disable --now lambda-db-backup.timer" in script
     assert "pg_dump" in backup_script and "pg_restore --list" in backup_script
     assert "-mtime +14" in backup_script
 
