@@ -4,37 +4,63 @@ Platformă independentă pentru motoare Lambda separate pe fiecare competiție. 
 
 ## Prima interfață: MLS
 
-Interfața mobilă are următoarele ecrane:
+Interfața mobilă include:
 1. Ecran de intrare: Λ LAMBDA.
-2. Alegerea competiției: un singur cartonaș Major League Soccer (MLS).
-3. MLS: Lambda total și două module, MLS Vest și MLS Est.
-4. Clasamente Vest/Est, cu poziția exactă din clasament, numele echipei și placeholder Lambda.
-5. Ecran echipă: numele, Lambda, ultimele cinci meciuri încheiate și Lambda total.
+2. Alegerea competiției și cardul SUA extensibil.
+3. Major League Soccer, cu Lambda total și modulele MLS Vest / MLS Est.
+4. Clasamentele conferințelor, cu poziția, echipa și Lambda calculat când istoricul este suficient.
+5. Pagina echipei, cu Lambda al echipei, următoarele trei meciuri și ultimele cinci meciuri încheiate.
 
-Valorile Lambda sunt intenționat afișate ca —. În această etapă nu se execută formule, învățare sau calcule și nu se afișează rezultate ale motorului existent. Clasamentele provin din standings pentru MLS (league_id=253, season=2026), separate prin group_name și ordonate după rank. Pentru echipe duplicate se păstrează rândul cu updated_at cel mai nou. Meciurile echipei provin din ultimele cinci înregistrări încheiate din fixtures_history.
+Datele interfeței provin din baza izolată PostgreSQL `14-lambda`. Dacă o valoare nu poate fi calculată din istoricul disponibil, interfața afișează —; nu fabrică valori sau echipe. Interfața mobilă este verificată automat la lățimea de 390 px cu date API simulate; verificarea vizuală a tuturor siglelor pe serverul live rămâne separată.
 
-Dacă baza de date nu răspunde sau nu furnizează înregistrări, interfața comunică explicit indisponibilitatea. Nu se inventează echipe, poziții, date sau scoruri.
+## Motorul MLS
+
+Formula activă este fixă: `mls-lambda-w20-p8-v1` (fereastră de maximum 20 de meciuri și prior de 8 meciuri). Ratele de atac și apărare sunt estimate separat pentru acasă/deplasare și regularizate către media ligii. Calculul istoric este cronologic și exclude meciurile din aceeași zi sau din viitor. Sunt necesare cel puțin trei observații pentru fiecare componentă atac/apărare; în lipsa lor rezultatul rămâne indisponibil.
+
+- Lambda pentru meci: `lambda_home`, `lambda_away`, `lambda_total`, cu `lambda_total = lambda_home + lambda_away`.
+- Lambda pentru echipă: media ratelor regularizate de goluri marcate acasă și în deplasare.
+- Lambda total al ligii din ecranul MLS: media golurilor marcate acasă plus media golurilor marcate în deplasare în ultimele 12 luni. Este un reper agregat al ligii, nu suma Lambda-urilor tuturor echipelor.
+
+Jobul zilnic MLS recalculează diagnosticul formulei active și creează/actualizează snapshot-uri pre-meci pentru partidele viitoare. Snapshot-urile sunt actualizate numai înainte de kickoff și nu sunt rescrise după kickoff. Jobul nu promovează automat formule, parametri sau caracteristici experimentale. Orice schimbare a formulei necesită validare cronologică și aprobare explicită.
+
+## Surse și validare
+
+- Istoricul meciurilor, clasamentele, programul și echipele sunt sincronizate în baza izolată Lambda.
+- ASA xG este păstrat separat de Lambda. Reconcilierea ASA disponibilă este raportată distinct; xG ASA nu este introdus automat în formula activă.
+- `match_stats` xG are propriul indicator de acoperire și nu este confundat cu acoperirea ASA.
+- Testele cronologice evaluează separat sezoanele 2024, 2025 și 2026, aleg parametrii numai pe date anterioare sezonului testat și compară devianța Poisson cu reperul mediei ligii pe ultimele 12 luni.
+- Rezultatele testelor nu modifică formula activă. Parametrii experimentali nu sunt promovați doar pentru că au performanță bună pe eșantionul de test.
 
 ## API
 
-- GET /health
-- GET /api/v1/leagues
-- GET /api/v1/mls/overview
-- GET /api/v1/mls/standings/west
-- GET /api/v1/mls/standings/east
-- GET /api/v1/mls/teams/{team_id}
+Endpoint-uri implementate:
+- `GET /health`
+- `GET /api/v1/leagues`
+- `GET /api/v1/mls/calendar`
+- `GET /api/v1/mls/overview`
+- `GET /api/v1/mls/standings/{group}`
+- `GET /api/v1/mls/teams/{team_id}`
+- `GET /api/v1/mls/sources/match-stats/status`
+- Endpoint-urile read-only ASA documentate în `docs/API_CONTRACT.md`.
 
-API-ul de prezentare folosește exclusiv conexiune PostgreSQL read-only prin rolul cartelinho_reader și fișierul de parole protejat /opt/lambda-experimental/.pgpass, prin helperul backend.core.read_only_db.connect_read_only. Nu citește credențiale AlohaScan și nu face apeluri API externe.
+API-ul de prezentare folosește exclusiv conexiune PostgreSQL read-only prin rolul `lambda_web` și fișierul de parole protejat din `/opt/lambda-experimental/secrets`. Jobul de sincronizare folosește separat rolul `lambda_sync`. Jobul de learning citește baza în mod read-only și scrie rapoarte/snapshot-uri numai în directorul persistent de date.
 
-## Reguli de date și siguranță
+## Operare și date
 
-- Baza elefant este accesată numai cu rolul cartelinho_reader, în tranzacții read-only.
-- Nu se execută INSERT, UPDATE, DELETE, DDL, migrații sau modificări de permisiuni.
+- Baza sursă `elefant` este accesată numai SELECT de către rolul dedicat de citire.
+- Scrierile sincronizării se limitează la baza izolată `lambda` și la rolul `lambda_sync`.
+- API-ul web folosește numai `lambda_web`, cu tranzacții read-only.
+- Datele persistente MLS sunt păstrate în `/opt/lambda-experimental/data`, în afara directoarelor release.
+- Timer-ele systemd pentru sincronizare, learning și backup sunt independente. Backup-ul folosește format PostgreSQL custom, verifică arhiva cu `pg_restore --list` și păstrează 14 zile.
 - Nu se folosesc site-ul, domeniile, API-urile sau datele oficiale MLS.
 - Nu se apelează direct API-Football.
 - Nu se modifică AlohaScan, PM2, cron, Nginx, firewall sau serviciile sale.
 - Nu se comit credențiale, parole, IP-uri private sau stringuri de conexiune.
 - Orice câmp neverificat sau indisponibil este reprezentat prin —.
+
+## Calendar MLS
+
+Configurația de calendar este păstrată în baza izolată și poate conține faze viitoare cu date exacte încă neconfirmate. Regulile fără surse suficiente rămân marcate pending; nu se inventează date sau structuri de competiție.
 
 ## Rulare locală
 
@@ -44,10 +70,10 @@ Din directorul proiectului:
 PYTHONPATH=. .venv/bin/uvicorn backend.platform.api.app:app --host 127.0.0.1 --port 8765
 ```
 
-Testele contractului API și ale interacțiunii browser:
+Testele contractului API, PostgreSQL și interacțiunii browser:
 
 ```bash
 PYTHONPATH=. .venv/bin/pytest -q backend/tests tests
 ```
 
-Aceste comenzi sunt instrucțiuni; testele și pornirea pe server trebuie confirmate separat înainte de a declara aplicația verificată sau funcțională.
+Testele browser folosesc date simulate pentru a verifica navigarea și layout-ul mobil. Ele nu înlocuiesc verificarea endpoint-urilor și a siglelor pe serverul live.
