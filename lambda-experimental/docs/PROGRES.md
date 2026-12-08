@@ -40,6 +40,7 @@ Stare: implementare în branch; CI-ul pentru această etapă urmează. Formula a
 - Toate variantele sunt evaluate pe exact același eșantion; raportul include devianță Poisson vs reper și formula activă, medii Lambda/goluri reale, benzi Lambda mică/medie/mare și ratingurile pe echipă.
 - O versiune este eligibilă numai dacă bate atât reperul de 12 luni, cât și formula activă în validare și în test pentru toate cele trei sezoane. Testul este poartă finală, nu este folosit la alegerea parametrilor.
 - Rezultatele rămân în benchmark/calibrare backend; nu se schimbă UI-ul sau formula activă.
+- CI validează logica pe fixture-uri de test; benchmarkul 2024–2026 nu a fost executat pe baza reală de pe server în această sesiune. Nu declar un candidat superior și nu activez nicio formulă fără acel rezultat.
 
 ## Etape ulterioare
 - E4: semnal separat goluri/xG ASA/xG Aloha și tranziție între sezoane/echipe noi.
