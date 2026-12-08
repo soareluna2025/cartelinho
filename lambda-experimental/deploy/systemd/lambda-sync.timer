@@ -1,10 +1,9 @@
 [Unit]
-Description=Daily MLS source synchronization
+Description=Daily MLS source synchronization after AlohaScan data refresh
 
 [Timer]
-OnCalendar=*-*-* 03:00:00
+OnCalendar=*-*-* 06:30:00 UTC
 Persistent=true
-RandomizedDelaySec=180
 Unit=lambda-sync.service
 
 [Install]
