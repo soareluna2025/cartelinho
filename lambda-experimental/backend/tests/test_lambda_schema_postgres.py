@@ -11,6 +11,7 @@ SCHEMA_SQL = PROJECT / "deploy" / "sql" / "001-lambda-schema.sql"
 CALENDAR_SQL = PROJECT / "deploy" / "sql" / "002-mls-calendar-2027.sql"
 SNAPSHOT_STATUS_SQL = PROJECT / "deploy" / "sql" / "003-mls-snapshot-job-status.sql"
 MATCH_EVENTS_SQL = PROJECT / "deploy" / "sql" / "004-mls-match-events.sql"
+SNAPSHOT_RESCHEDULE_SQL = PROJECT / "deploy" / "sql" / "005-mls-rescheduled-snapshots.sql"
 
 
 def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
@@ -53,6 +54,8 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             cur.execute(SNAPSHOT_STATUS_SQL.read_text(encoding="utf-8"))
             cur.execute(MATCH_EVENTS_SQL.read_text(encoding="utf-8"))
             cur.execute(MATCH_EVENTS_SQL.read_text(encoding="utf-8"))
+            cur.execute(SNAPSHOT_RESCHEDULE_SQL.read_text(encoding="utf-8"))
+            cur.execute(SNAPSHOT_RESCHEDULE_SQL.read_text(encoding="utf-8"))
             cur.execute("RESET ROLE")
             cur.execute("SELECT has_function_privilege('lambda_web', 'usa_mls.guard_lambda_snapshot_immutability()', 'EXECUTE')")
             assert cur.fetchone()[0] is False
@@ -68,6 +71,43 @@ def test_lambda_schema_roles_and_snapshot_immutability_on_real_postgres():
             """)
             cur.execute("SELECT status_short, status_long FROM usa_mls.schedule WHERE fixture_id=900002")
             assert cur.fetchone() == ("PST", "Match postponed")
+            # A postponed fixture keeps its original frozen Lambda record and
+            # receives a separate snapshot for the revised kickoff.
+            cur.execute("""
+                INSERT INTO usa_mls.schedule
+                    (fixture_id, league_id, season, match_date, status_short)
+                VALUES (900005, 253, 2026, now() - interval '2 days', 'PST')
+            """)
+            cur.execute("""
+                INSERT INTO usa_mls.lambda_snapshots
+                    (fixture_id, match_start, calculated_at, lambda_home,
+                     lambda_away, lambda_total, formula_version, frozen_at, legacy_import)
+                VALUES (900005, now() - interval '2 days',
+                        now() - interval '2 days 1 hour', 1.1, 0.9, 2.0,
+                        'before-reschedule', now() - interval '2 days', TRUE)
+            """)
+            cur.execute("""
+                UPDATE usa_mls.schedule
+                SET match_date = now() + interval '2 days', status_short = 'NS'
+                WHERE fixture_id = 900005
+            """)
+            cur.execute("""
+                INSERT INTO usa_mls.lambda_snapshots
+                    (fixture_id, match_start, calculated_at, lambda_home,
+                     lambda_away, lambda_total, formula_version)
+                SELECT 900005, match_date, now(), 1.4, 1.0, 2.4, 'after-reschedule'
+                FROM usa_mls.schedule WHERE fixture_id = 900005
+            """)
+            cur.execute("SELECT count(*) FROM usa_mls.lambda_snapshots WHERE fixture_id=900005")
+            assert cur.fetchone()[0] == 2
+            cur.execute("""
+                SELECT s.lambda_total, s.formula_version
+                FROM usa_mls.schedule f
+                JOIN usa_mls.lambda_snapshots s
+                  ON s.fixture_id=f.fixture_id AND s.match_start=f.match_date
+                WHERE f.fixture_id=900005
+            """)
+            assert (float(cur.fetchone()[0]), "after-reschedule") == (2.4, "after-reschedule")
             cur.execute("SELECT has_column_privilege('lambda_web', 'usa_mls.schedule', 'status_short', 'SELECT')")
             assert cur.fetchone()[0] is True
             cur.execute("""
