@@ -87,3 +87,40 @@ def test_import_legacy_snapshot_writes_original_created_at_only_when_pre_kickoff
     assert params[2] == datetime(2025, 6, 1, 17, 15, tzinfo=timezone.utc)
     assert params[7] == "{}"
     assert params[8] == datetime(2025, 6, 1, 18, 0, tzinfo=timezone.utc)
+
+
+
+def test_persist_rescheduled_fixture_uses_fixture_and_kickoff_as_snapshot_identity(
+    tmp_path, monkeypatch
+):
+    from unittest.mock import MagicMock
+
+    from backend.leagues.mls import snapshots
+
+    monkeypatch.setattr(
+        snapshots,
+        "calculate_fixture_lambda",
+        lambda history, fixture, config: {
+            "lambda_home": 1.3,
+            "lambda_away": 0.9,
+            "lambda_total": 2.2,
+            "sample": {"matches": 20},
+        },
+    )
+    cursor = MagicMock()
+    cursor.rowcount = 1
+    kickoff = datetime(2026, 12, 12, 18, 0, tzinfo=timezone.utc)
+
+    report = snapshots.persist_database_snapshots(
+        cursor,
+        [],
+        [{"fixture_id": 900005, "match_date": kickoff}],
+        tmp_path,
+        now=datetime(2026, 12, 8, tzinfo=timezone.utc),
+    )
+
+    assert report["created_or_refreshed"] == 1
+    sql, params = cursor.execute.call_args.args
+    assert "ON CONFLICT (fixture_id, match_start) DO UPDATE" in sql
+    assert params[0] == 900005
+    assert params[1] == kickoff
