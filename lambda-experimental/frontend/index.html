@@ -49,6 +49,26 @@ main{max-width:520px;margin:auto;padding:12px 12px calc(24px + env(safe-area-ins
 .stats b{display:block;font-size:15px;font-weight:800;margin-top:2px}.stats .t b{color:var(--ac)}
 h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;letter-spacing:1px;margin:18px 6px 10px}
 .detail{display:block}.detail .row{padding:12px 14px}.detail .meta{font-size:12px;color:var(--mu2);margin-top:3px}
+#teamHeader{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+#teamHeader .team-header-name{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#teamHeader .team-header-lambda{margin-left:auto;flex:none;text-align:right;color:var(--ac);font-size:20px;font-weight:900}
+.team-matches{padding:0 10px}
+.team-match{padding:10px 2px;border-bottom:1px solid var(--bor)}
+.team-match:last-child{border-bottom:0}
+.team-match-meta{display:flex;justify-content:space-between;gap:8px;color:var(--mu2);font-size:10px;padding:0 3px 8px}
+.team-match-meta span:last-child{text-align:right;white-space:nowrap}
+.team-match-grid{display:grid;grid-template-columns:minmax(0,1fr) 68px minmax(0,1fr);align-items:center;gap:5px}
+.team-match-side{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 4px;border:1px solid transparent;border-radius:12px;min-height:94px}
+.team-match-side.selected{background:var(--ac2);border-color:var(--ac3)}
+.team-match-side .crest,.team-match-side .crest img{width:36px;height:36px}
+.team-match-name{width:100%;font-size:11px;font-weight:800;line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;min-height:26px;margin-top:5px}
+.team-match-lambda{font-size:16px;font-weight:900;color:var(--ac);margin-top:4px}
+.team-match-center{text-align:center;min-width:0}
+.team-match-score{font-size:20px;font-weight:900;white-space:nowrap}
+.team-match-programmed{font-size:10px;font-weight:900;color:var(--ac);letter-spacing:.3px}
+.team-match-total-label{font-size:8px;color:var(--mu);font-weight:800;text-transform:uppercase;margin-top:5px}
+.team-match-total{font-size:15px;color:var(--ac);font-weight:900}
+.team-match-retro{font-size:9px;color:var(--mu2);text-align:center;padding:5px 0 0}
 .empty{padding:16px 14px;color:var(--mu2);font-size:13px;line-height:1.5}
 .source-footer{padding:12px 6px 4px;color:var(--mu);font-size:11px;line-height:1.5;text-align:center}
 .hidden{display:none!important}
@@ -91,11 +111,10 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
   <main><h1 id="conferenceTitle" class="title" style="margin:8px 6px 14px"></h1><div class="card list" id="teams"></div></main>
 </section>
 <section id="team" class="hidden">
-  <header class="hdr"><button class="back" id="teamBack" aria-label="Înapoi">‹</button><div id="teamHeader"><span class="crest head" id="teamHeaderCrest"></span><div class="logo">Λ <span>LAMBDA</span></div></div></header>
+  <header class="hdr"><button class="back" id="teamBack" aria-label="Înapoi">‹</button><div id="teamHeader"><span class="crest head" id="teamHeaderCrest"></span><span class="team-header-name" id="teamName">—</span><span class="team-header-lambda" id="teamLambda">—</span></div></header>
   <main>
-    <div class="card hero"><div class="crest" id="teamHeroCrest" style="margin:0 auto 8px"></div><div class="title" id="teamName">—</div><div class="sub" id="teamConference"></div><div class="big" id="teamLambda">—</div><div class="lbl">Lambda echipă</div></div>
-    <h2>Următoarele 3 meciuri</h2><div id="upcoming"></div>
-    <h2>Ultimele 5 meciuri</h2><div id="played"></div>
+    <h2 id="teamConference">ULTIMELE 5 MECIURI · URMĂTOARELE 3</h2>
+    <div class="card team-matches" id="teamMatches"></div>
   </main>
 </section>
 <script>
@@ -148,11 +167,25 @@ async function loadOverview(){
 }
 function teamCard(t){const b=document.createElement('button');b.className='row team';b.type='button';b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));const name=text('span','grow name',t.name);b.append(name,text('span','pill',t.lambda??'—'));b.addEventListener('click',()=>loadTeam(t.id,t.name));return b}
 async function loadStandings(which,displayName,available=true){lastConference=which;lastGroupName=displayName;$('conferenceTitle').textContent=displayName;const box=$('teams');box.replaceChildren();if(!available){empty(box,'Clasamentul nu este disponibil încă pentru acest format.');show('conference');return}const r=await api('/mls/standings/'+encodeURIComponent(which));const rows=r?.data??[];if(r?.database==='unavailable'||!rows.length){empty(box,r?.error==='single_table_group_not_configured'?'Clasamentul general nu este încă mapat la sursa de date.':'Clasamentul nu este disponibil momentan.')}else rows.forEach(t=>box.append(teamCard(t)));show('conference')}
-function matchCard(m,upcoming){const card=document.createElement('div');card.className='card detail';const row=document.createElement('div');row.className='row';row.append(crest(m.opponent_logo,m.opponent));const body=document.createElement('div');body.className='grow';body.append(text('div','name',m.opponent));body.append(text('div','meta',(m.date??'—')+' · '+(m.venue??'—')));row.append(body);if(upcoming)row.append(text('span','vs','PROGRAMAT'));else row.append(text('span','score',m.score??'—'));card.append(row);card.append(statBlock(m.lambda_team,m.lambda_opponent,m.lambda_total));if(!upcoming&&m.lambda_source==='retroactiv'){const note=text('div','meta','retroactiv');note.style.padding='0 14px 10px';note.style.fontSize='10px';card.append(note)}return card}
-async function loadTeam(id,name){selectedTeamId=id;teamReturn='conference';$('teamBack').onclick=()=>show(teamReturn);$('teamName').textContent=name??'—';$('teamConference').textContent=lastGroupName;empty($('upcoming'),'Se încarcă…');empty($('played'),'Se încarcă…');show('team');const r=await api('/mls/teams/'+encodeURIComponent(id));const d=r?.data;if(!d){empty($('upcoming'),'Programul nu este disponibil încă');empty($('played'),'Meciurile nu sunt disponibile momentan.');return}
- $('teamName').textContent=d.name??name??'—';$('teamLambda').textContent=lambdaText(d.lambda);$('teamHeaderCrest').replaceChildren();if(d.team_logo){const headImg=document.createElement('img');headImg.src=d.team_logo;headImg.alt=d.name??'';$('teamHeaderCrest').append(headImg)}$('teamHeroCrest').replaceChildren();if(d.team_logo){const img=document.createElement('img');img.src=d.team_logo;img.alt=d.name??'';$('teamHeroCrest').append(img)}
- const upcoming=$('upcoming');upcoming.replaceChildren();if(!d.next_three?.length){empty(upcoming,d.schedule_message??'Programul nu este disponibil încă')}else d.next_three.forEach(m=>upcoming.append(matchCard(m,true)));
- const played=$('played');played.replaceChildren();if(!d.last_five?.length){empty(played,'Meciurile nu sunt disponibile momentan.')}else d.last_five.forEach(m=>played.append(matchCard(m,false)));
+function teamMatchCard(m,teamName,teamLogo,upcoming){
+ const card=document.createElement('div');card.className='team-match';
+ const meta=document.createElement('div');meta.className='team-match-meta';
+ meta.append(text('span','',m.date??'—'),text('span','',m.venue??'—'));card.append(meta);
+ const grid=document.createElement('div');grid.className='team-match-grid';
+ const side=(name,logo,value,selected)=>{const box=document.createElement('div');box.className='team-match-side'+(selected?' selected':'');box.append(crest(logo,name));box.append(text('div','team-match-name',name));box.append(text('div','team-match-lambda',lambdaText(value)));return box};
+ const left=side(teamName,teamLogo,m.lambda_team,true),right=side(m.opponent,m.opponent_logo,m.lambda_opponent,false);
+ const center=document.createElement('div');center.className='team-match-center';
+ center.append(text('div',upcoming?'team-match-programmed':'team-match-score',upcoming?'PROGRAMAT':(m.score??'—')));
+ center.append(text('div','team-match-total-label','Λ total'),text('div','team-match-total',lambdaText(m.lambda_total)));
+ grid.append(left,center,right);card.append(grid);
+ if(!upcoming&&m.lambda_source==='retroactiv')card.append(text('div','team-match-retro','retroactiv'));
+ return card;
+}
+async function loadTeam(id,name){selectedTeamId=id;teamReturn='conference';$('teamBack').onclick=()=>show(teamReturn);$('teamName').textContent=name??'—';$('teamConference').textContent='ULTIMELE 5 MECIURI · URMĂTOARELE 3';empty($('teamMatches'),'Se încarcă…');show('team');const r=await api('/mls/teams/'+encodeURIComponent(id));const d=r?.data;if(!d){empty($('teamMatches'),'Meciurile nu sunt disponibile momentan.');return}
+ $('teamName').textContent=d.name??name??'—';$('teamLambda').textContent=lambdaText(d.lambda);$('teamHeaderCrest').replaceChildren();if(d.team_logo){const headImg=document.createElement('img');headImg.src=d.team_logo;headImg.alt=d.name??'';$('teamHeaderCrest').append(headImg)}
+ const matches=$('teamMatches');matches.replaceChildren();const all=[...(d.last_five??[]).map(m=>({...m,_upcoming:false})),...(d.next_three??[]).map(m=>({...m,_upcoming:true}))];
+ if(!all.length){empty(matches,d.schedule_message??'Meciurile nu sunt disponibile momentan.');return}
+ all.forEach(m=>matches.append(teamMatchCard(m,d.name??name??'—',d.team_logo,m._upcoming)));
 }
 $('enterLambda').addEventListener('click',async()=>{show('home');await loadOverview()});
 $('usaToggle').addEventListener('click',async()=>{const open=$('usaToggle').getAttribute('aria-expanded')!=='true';$('usaToggle').setAttribute('aria-expanded',String(open));$('usaArrow').textContent=open?'▴':'▾';$('usaPanel').hidden=!open;if(open)await loadOverview()});

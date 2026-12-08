@@ -127,15 +127,17 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.locator("#teams button.team").first.click()
         expect(page.locator("#team")).to_be_visible()
         expect(page.locator("#teamName")).to_have_text("Team 100")
-        team_logo = page.locator("#teamHeroCrest img")
+        team_logo = page.locator("#teamHeaderCrest img")
         expect(team_logo).to_have_attribute("src", "https://cdn.example/100.png")
         assert team_logo.bounding_box()["width"] == 36
         assert team_logo.bounding_box()["height"] == 36
-        opponent_logo = page.locator("#team .detail img").first
+        opponent_logo = page.locator("#team .team-match img").first
         assert opponent_logo.bounding_box()["width"] == 36
         assert opponent_logo.bounding_box()["height"] == 36
-        expect(page.get_by_text("Următoarele 3 meciuri")).to_be_visible()
-        expect(page.get_by_text("Ultimele 5 meciuri")).to_be_visible()
+        expect(page.locator("#teamMatches .team-match")).to_have_count(2)
+        expect(page.locator("#teamMatches .team-match-side.selected")).to_have_count(2)
+        expect(page.locator("#teamMatches .team-match-grid").first.locator(".team-match-side").first).to_contain_text("Team 100")
+        expect(page.locator("#teamMatches .team-match-grid").first.locator(".team-match-side").last).to_contain_text("Past FC")
         expect(page.get_by_text("08.12.2026 20:30")).to_be_visible()
         expect(page.get_by_text("Opponent FC")).to_be_visible()
         expect(page.get_by_text("07.12.2026")).to_be_visible()
