@@ -53,7 +53,7 @@ def test_availability_report_exposes_each_feature_coverage_separately():
     assert report["altitude_complete"] == 1
     assert report["travel_distance_complete"] == 1
     assert report["rest_days_complete"] == 1
-    assert report["opponent_strength"].startswith("already_in_active_formula")
+    assert report["opponent_strength"] == "not_adjusted_for_strength_of_opponents_faced"
     assert report["active_formula_changed"] is False
 
 
