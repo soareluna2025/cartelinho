@@ -525,16 +525,8 @@ def overview() -> dict[str, Any]:
                 "season": season,
                 # Backward-compatible alias: this is historical goals/match, not forecast Lambda.
                 "lambda_total": _format_lambda(total),
-                "historical_goals_12m": {
-                    **historical_goals,
-                    "total_goals_per_match": _format_lambda(total),
-                },
-                "forecast_lambda_30d": {
-                    **forecast_lambda,
-                    "lambda_home": _format_lambda(forecast_lambda.get("lambda_home")),
-                    "lambda_away": _format_lambda(forecast_lambda.get("lambda_away")),
-                    "lambda_total": _format_lambda(forecast_lambda.get("lambda_total")),
-                },
+                "historical_goals_12m": historical_goals,
+                "forecast_lambda_30d": forecast_lambda,
                 "last_sync_success_at": sync_state.get("last_success_at"),
                 "last_sync_status": sync_state.get("status", "never_run"),
                 "last_calibration_at": calibration_state.get("last_finished_at"),
