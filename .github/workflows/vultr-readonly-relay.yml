@@ -1,6 +1,7 @@
 name: Vultr read-only relay
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feat/vultr-readonly-ssh-relay
