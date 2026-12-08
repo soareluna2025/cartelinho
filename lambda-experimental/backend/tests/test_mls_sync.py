@@ -347,7 +347,7 @@ def test_match_event_sync_deduplicates_identical_source_rows_before_insert(monke
     connection = MagicMock()
     cursor = connection.cursor.return_value.__enter__.return_value
     duplicate = _event_row()
-    monkeypatch.setattr(mls_sync, "_source_columns", lambda *_args: set(MATCH_EVENTS_COLUMNS))
+    monkeypatch.setattr(mls_sync, "_source_columns", lambda *args, **kwargs: set(MATCH_EVENTS_COLUMNS))
     monkeypatch.setattr(mls_sync, "_stream_rows", lambda *_args: [[duplicate, dict(duplicate)]])
     writes = []
     monkeypatch.setattr(mls_sync, "execute_values",
