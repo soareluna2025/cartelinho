@@ -395,6 +395,34 @@ systemd-run --quiet --wait --collect --unit=lambda-sync-initial \
     "$VENV/bin/python" -m backend.platform.sync.mls_sync \
     || fail "Initial full MLS source synchronization failed; automatic rollback will restore the previous release."
 
+# The initial sync is a transient systemd-run unit, so lambda-sync.service's
+# OnSuccess hook does not run. Execute the first learning pass explicitly,
+# then create and verify the first backup before exposing the new release.
+systemd-run --quiet --wait --collect --unit=lambda-mls-learning-initial \
+    --property=User=lambda-sync --property=Group=lambda-web \
+    --property=CPUQuota=50% --property=MemoryMax=384M \
+    --property=TimeoutStartSec=30min --property=UMask=0077 \
+    --setenv=PYTHONPATH="$RELEASE:$RELEASE/src" \
+    --setenv=LAMBDA_SYNC_PGPASSFILE="$SYNC_PASSFILE" \
+    --setenv=LAMBDA_MLS_DATA_DIR="$PERSISTENT_DATA" \
+    --setenv=LAMBDA_MLS_POSTGRES_LEAGUE_ID=253 \
+    --setenv=PYTHONUNBUFFERED=1 --setenv=PYTHONDONTWRITEBYTECODE=1 \
+    "$VENV/bin/python" -m backend.leagues.mls.learning_job \
+    || fail "Initial MLS Lambda recalculation or snapshot persistence failed; automatic rollback will restore the previous release."
+
+LEARNING_STATUS=$(runuser -u postgres -- psql -X -A -t -v ON_ERROR_STOP=1 -p 5433 -d lambda \
+    -c "SELECT status FROM common.job_status WHERE job_name='mls_learning'")
+[[ "$LEARNING_STATUS" == "success" ]] || fail "Initial MLS learning job did not record success."
+
+systemd-run --quiet --wait --collect --unit=lambda-db-backup-initial \
+    --property=TimeoutStartSec=30min --property=UMask=0077 \
+    /bin/bash "$RELEASE/deploy/backup-lambda-db.sh" \
+    || fail "Initial isolated Lambda database backup failed; automatic rollback will restore the previous release."
+
+BACKUP_STATUS=$(runuser -u postgres -- psql -X -A -t -v ON_ERROR_STOP=1 -p 5433 -d lambda \
+    -c "SELECT status FROM common.job_status WHERE job_name='lambda_backup'")
+[[ "$BACKUP_STATUS" == "success" ]] || fail "Initial Lambda database backup did not record success."
+
 # Exercise the real read-only team endpoint before enabling daily sync.
 TEAM_ID=$(curl --silent --show-error --fail --max-time 10 \
     http://127.0.0.1:8502/api/v1/mls/standings/west |
