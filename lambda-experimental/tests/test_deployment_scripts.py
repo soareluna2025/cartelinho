@@ -200,3 +200,21 @@ def test_source_preflight_requires_select_on_every_match_event_column():
     assert '_column_access(cursor, "match_events", MATCH_EVENTS_COLUMNS)' in preflight
     assert '"match_events": {' in preflight
     assert "and match_events_ready" in preflight
+
+def test_existing_updater_grants_only_required_match_event_columns_before_update_or_sync():
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
+    grant_start = updater.index("GRANT SELECT (fixture_id, elapsed, elapsed_extra, team_id, player_id, player_name,")
+    grant_end = updater.index("SQL", grant_start)
+    grant_block = updater[grant_start:grant_end]
+    required = (
+        "fixture_id", "elapsed", "elapsed_extra", "team_id", "player_id",
+        "player_name", "assist_id", "assist_name", "type", "detail", "comments",
+    )
+    for column in required:
+        assert column in grant_block
+    assert "ON TABLE public.match_events TO cartelinho_reader;" in grant_block
+    assert "information_schema.columns" in updater
+    assert "Required public.match_events columns are missing" in updater
+    assert updater.index("ON TABLE public.match_events TO cartelinho_reader;") < updater.index('git -C "$ROOT" fetch')
+    assert updater.index("ON TABLE public.match_events TO cartelinho_reader;") < updater.index('systemctl enable --now "$SYNC_TIMER"')
+
