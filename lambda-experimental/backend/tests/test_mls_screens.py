@@ -146,7 +146,7 @@ def test_forecast_summary_uses_only_future_pre_kickoff_snapshots():
     assert "s.calculated_at < s.match_start" in cursor.query
     assert "s.formula_version = %s" in cursor.query
     assert cursor.params == (screens.MLS_LEAGUE_ID, screens.ACTIVE_CONFIG.version)
-    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')" in cursor.query
+    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in cursor.query
     assert result["status"] == "available"
     assert result["matches_with_snapshot"] == 12
     assert result["lambda_total"] == 3.0
@@ -194,5 +194,5 @@ def test_future_fixtures_exclude_terminal_and_cancelled_statuses(monkeypatch):
     assert fixtures == []
     assert state == "available"
     assert "UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN" in connection.cursor_instance.query
-    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')" in connection.cursor_instance.query
+    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in connection.cursor_instance.query
     assert connection.cursor_instance.params == (screens.MLS_LEAGUE_ID, 123, 123)
