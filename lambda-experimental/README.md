@@ -53,7 +53,7 @@ API-ul de prezentare folosește exclusiv conexiune PostgreSQL read-only prin rol
 - Scrierile sincronizării se limitează la baza izolată `lambda` și la rolul `lambda_sync`.
 - API-ul web folosește numai `lambda_web`, cu tranzacții read-only.
 - Datele persistente MLS sunt păstrate în `/opt/lambda-experimental/data`, în afara directoarelor release.
-- Timer-ele systemd pentru sincronizare, learning și backup sunt independente. Backup-ul folosește format PostgreSQL custom, verifică arhiva cu `pg_restore --list` și păstrează 14 zile.
+- Sincronizarea zilnică pornește recalcularea MLS numai la succes; recalcularea pornește backupul, iar backupul declanșează calibrarea săptămânală. Timer-ele learning și backup sunt unități de compatibilitate dezactivate; calibrarea are timer săptămânal propriu. Updaterul existent execută la instalare sincronizarea inițială, recalcularea Lambda și backupul, apoi verifică joburile înainte să declare update-ul reușit. Backup-ul folosește format PostgreSQL custom, verifică arhiva cu `pg_restore --list` și păstrează 14 zile.
 - Nu se folosesc site-ul, domeniile, API-urile sau datele oficiale MLS.
 - Nu se apelează direct API-Football.
 - Nu se modifică AlohaScan, PM2, cron, Nginx, firewall sau serviciile sale.
