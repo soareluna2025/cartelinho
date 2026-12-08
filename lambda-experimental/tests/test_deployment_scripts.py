@@ -55,6 +55,15 @@ def test_updater_preserves_service_user_port_and_systemd_sandbox():
     assert "--property=CPUQuota=50%" in updater
     assert "--property=MemoryMax=768M" in updater
     assert "--setenv=LAMBDA_MLS_CALIBRATION_WEEKLY_ONLY=0" in updater
+    assert "lambda-mls-learning-initial" in updater
+    assert "backend.leagues.mls.learning_job" in updater
+    assert "lambda-db-backup-initial" in updater
+    assert "backend.platform.sync.mls_sync" in updater
+    assert updater.index("backend.platform.sync.mls_sync") < updater.index("backend.leagues.mls.learning_job")
+    assert updater.index("backend.leagues.mls.learning_job") < updater.index("lambda-db-backup-initial")
+    assert updater.index("lambda-db-backup-initial") < updater.index("lambda-mls-calibration-initial")
+    assert "SELECT status FROM common.job_status WHERE job_name='mls_learning'" in updater
+    assert "SELECT status FROM common.job_status WHERE job_name='lambda_backup'" in updater
     assert "restore_calibration_timer_state" in updater
     assert 'systemctl restart "$LEARNING_SERVICE"' in updater
     assert "LAMBDA_WEB_PGPASSFILE=$PASSFILE" in updater
