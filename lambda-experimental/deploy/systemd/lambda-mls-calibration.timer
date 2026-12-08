@@ -1,0 +1,11 @@
+[Unit]
+Description=Run isolated MLS calibration experiments weekly
+
+[Timer]
+OnCalendar=Mon *-*-* 05:15:00
+Persistent=true
+RandomizedDelaySec=180
+Unit=lambda-mls-calibration.service
+
+[Install]
+WantedBy=timers.target
