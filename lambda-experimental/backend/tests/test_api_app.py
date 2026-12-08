@@ -267,7 +267,9 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
         "home", "away", "home", "home", "away", "away"
     ]
     assert payload["data"]["events"][0]["assist"] == "Home Assist"
-    assert payload["data"]["events"][2]["assist"] == "Incoming Player"
+    assert payload["data"]["events"][3]["assist"] == "Incoming Player"
+    assert payload["data"]["events"][4]["kind"] == "own_goal"
+    assert payload["data"]["events"][5]["kind"] == "shootout"
     assert connection.rollback.call_count == 1
     assert connection.close.call_count == 1
 
