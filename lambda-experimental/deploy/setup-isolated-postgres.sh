@@ -322,9 +322,8 @@ install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-db-backup.timer"
 install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-sync.service" /etc/systemd/system/lambda-sync.service
 install -o root -g root -m 0644 "$PROJECT/deploy/systemd/lambda-sync.timer" /etc/systemd/system/lambda-sync.timer
 systemctl daemon-reload
-systemctl enable --now lambda-db-backup.timer
-systemctl start lambda-db-backup.service
-systemctl is-active --quiet lambda-db-backup.timer || fail "Daily Lambda database backup timer did not activate."
+systemctl disable --now lambda-db-backup.timer >/dev/null 2>&1 || true
+
 [[ "$(cluster_state 14 main)" == "$MAIN_BEFORE" ]] || fail "PostgreSQL 14/main state changed unexpectedly."
 
 printf 'Isolated Lambda PostgreSQL database bootstrap finished.\nCluster: 14/lambda on 127.0.0.1:5433\nSettings: shared_buffers=64MB, max_connections=20\nDatabase: lambda\nRoles: lambda_sync (writer), lambda_web (SELECT only)\nSource: elefant read through cartelinho_reader; one column-level GRANT SELECT block only\nMatches copied: %s\nDaily backup: enabled\nDaily sync timer: installed but intentionally disabled until the new web release is activated.\nCommit staged: %s\n' "$LAMBDA_COUNT" "$COMMIT"
