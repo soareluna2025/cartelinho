@@ -4,9 +4,9 @@
 
 - Cartelinho este singurul repository în care pot citi, crea, modifica, reorganiza sau șterge conținut, în baza permisiunii generale acordate de utilizator.
 - Nu accesez niciun alt repository GitHub fără confirmarea clară și explicită a utilizatorului, dată înainte de acces. Confirmarea de citire nu permite modificări.
-- Permisiunea pentru Cartelinho nu se extinde la VPS, baze de date, aplicații, servicii sau alte sisteme externe.
-- Nu execut comenzi pe server în locul utilizatorului.
-- Comenzile destinate Termius trebuie trimise una câte una, fiecare pe o singură linie. Explic scopul și dacă este read-only, apoi aștept rezultatul înainte de următoarea comandă.
+- Permisiunea pentru Cartelinho poate include acces la VPS-ul Vultr numai prin releul SSH dedicat, documentat în `ops/vultr-readonly-relay/README.md`, inițial strict read-only și limitat prin Tailscale + cheie SSH cu comandă forțată.
+- Releul poate executa numai comenzile read-only explicit permise de wrapper-ul instalat pe VPS; nu oferă shell interactiv, forwarding generic, acces root sau comenzi arbitrare.
+- Comenzile de bootstrap sau schimbările de configurare pe VPS se execută de utilizator prin Termius, una câte una, după explicație și aprobare. Releul read-only nu înlocuiește această aprobare pentru modificări.
 - Pentru analiza bazei de date folosim implicit numai SQL de citire (`SELECT`). Orice scriere sau modificare necesită cerere și aprobare explicită separată.
 - Nu includ parole, connection string-uri, tokenuri sau alte secrete în acest document ori în comenzile oferite.
 
