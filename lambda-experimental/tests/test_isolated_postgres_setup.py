@@ -20,8 +20,12 @@ def test_isolated_postgres_setup_never_reconfigures_main_cluster():
     script = (DEPLOY / "setup-isolated-postgres.sh").read_text()
     assert "PG_VERSION=14" in script
     assert "PG_CLUSTER=lambda" in script
-    assert "pg_conftool 14 lambda set shared_buffers 64MB" in script
-    assert "pg_conftool 14 lambda set max_connections 20" in script
+    assert '"shared_buffers": "64MB"' in script
+    assert '"max_connections": "20"' in script
+    assert "listen_addresses" in script and "127.0.0.1" in script
+    assert '"port": "5433"' in script
+    assert "-C max_connections" in script and "grep -qx '20'" in script
+    assert "-C port" in script and "grep -qx '5433'" in script
     assert "pg_conftool 14 main" not in script
     assert "pg_ctlcluster 14 main" not in script
     assert "systemctl restart postgresql@14-main" not in script

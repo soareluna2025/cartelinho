@@ -159,10 +159,10 @@ finally:
     if os.path.exists(temporary):
         os.unlink(temporary)
 PYCONFIG
-    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C listen_addresses -c config_file="$CONFIG" | grep -qx '127.0.0.1' \\
-        || fail "Normalized PostgreSQL configuration failed validation."
-    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C shared_buffers -c config_file="$CONFIG" | grep -qx '64MB' \\
-        || fail "shared_buffers validation failed."
+    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C listen_addresses -c config_file="$CONFIG" | grep -qx '127.0.0.1' || fail "listen_addresses validation failed."
+    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C port -c config_file="$CONFIG" | grep -qx '5433' || fail "port validation failed."
+    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C shared_buffers -c config_file="$CONFIG" | grep -qx '64MB' || fail "shared_buffers validation failed."
+    runuser -u postgres -- /usr/lib/postgresql/14/bin/postgres -D /var/lib/postgresql/14/lambda -C max_connections -c config_file="$CONFIG" | grep -qx '20' || fail "max_connections validation failed."
     pg_ctlcluster 14 lambda start
     STARTED_BY_SCRIPT=1
 fi

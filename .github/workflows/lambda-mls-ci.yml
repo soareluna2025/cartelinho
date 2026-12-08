@@ -8,12 +8,10 @@ on:
     paths:
       - "lambda-experimental/**"
       - ".github/workflows/lambda-mls-ci.yml"
-      - ".github/workflows/lambda-experimental-tests.yml"
   pull_request:
     paths:
       - "lambda-experimental/**"
       - ".github/workflows/lambda-mls-ci.yml"
-      - ".github/workflows/lambda-experimental-tests.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,11 +22,12 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:14
         env:
           POSTGRES_DB: lambda_test
           POSTGRES_USER: lambda_test
-          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_PASSWORD: lambda_test_ci_password
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
         ports:
           - 5432:5432
         options: >-
@@ -37,11 +36,13 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      LAMBDA_TEST_DATABASE_URL: postgresql://lambda_test@localhost:5432/lambda_test
+      LAMBDA_TEST_DATABASE_URL: postgresql://lambda_test:lambda_test_ci_password@localhost:5432/lambda_test
       PYTHONPATH: lambda-experimental
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Configure Git default branch
+        run: git config --global init.defaultBranch main
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
           cache: pip
@@ -60,7 +61,7 @@ jobs:
         run: python -m pytest -q backend/tests tests
       - name: Upload iPhone-width screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: lambda-iphone-screenshots
           path: lambda-experimental/artifacts/*.png
