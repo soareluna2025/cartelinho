@@ -82,3 +82,51 @@ def test_feature_parameter_selection_uses_previous_season_not_test_outcomes():
     for feature in normal["features"]:
         assert normal["features"][feature]["selected_parameter"] == changed["features"][feature]["selected_parameter"]
         assert normal["features"][feature]["validation"] == changed["features"][feature]["validation"]
+
+
+def test_recency_stability_report_aggregates_fixed_parameters_without_test_tuning():
+    from backend.platform.benchmarks.mls_feature_candidates import _recency_stability_report
+
+    reports = [
+        {"season": 2024, "validation_season": 2023, "features": {"recency_weighted_goals": {
+            "selected_parameter": 0.95, "eligible_in_test": True, "candidates": [
+                {"parameter": 0.95, "test": {"evaluated_matches": 100,
+                    "model_poisson_deviance_per_match": 2.0,
+                    "baseline_12m_poisson_deviance_per_match": 2.2,
+                    "active_formula_deviance_per_match": 2.1}},
+                {"parameter": 0.90, "test": {"evaluated_matches": 100,
+                    "model_poisson_deviance_per_match": 1.9,
+                    "baseline_12m_poisson_deviance_per_match": 2.2,
+                    "active_formula_deviance_per_match": 2.1}},
+            ]}}},
+        {"season": 2025, "validation_season": 2024, "features": {"recency_weighted_goals": {
+            "selected_parameter": 0.90, "eligible_in_test": True, "candidates": [
+                {"parameter": 0.95, "test": {"evaluated_matches": 300,
+                    "model_poisson_deviance_per_match": 2.4,
+                    "baseline_12m_poisson_deviance_per_match": 2.3,
+                    "active_formula_deviance_per_match": 2.5}},
+                {"parameter": 0.90, "test": {"evaluated_matches": 300,
+                    "model_poisson_deviance_per_match": 2.2,
+                    "baseline_12m_poisson_deviance_per_match": 2.3,
+                    "active_formula_deviance_per_match": 2.5}},
+            ]}}},
+    ]
+    result = _recency_stability_report(reports)
+    assert result["selection_consistent_across_seasons"] is False
+    assert [row["selected_parameter"] for row in result["selected_parameter_by_season"]] == [0.95, 0.90]
+    assert result["fixed_parameter_sensitivity"]["0.95"]["pooled_test"]["evaluated_matches"] == 400
+    assert result["fixed_parameter_sensitivity"]["0.95"]["pooled_test"]["model_poisson_deviance_per_match"] == 2.3
+    assert result["fixed_parameter_sensitivity"]["0.9"]["pooled_test"]["model_poisson_deviance_per_match"] == 2.125
+    assert result["test_metrics_used_for_parameter_selection"] is False
+    assert result["promotion_decision"] == "not_authorized"
+
+
+def test_recency_stability_report_handles_missing_test_samples():
+    from backend.platform.benchmarks.mls_feature_candidates import _recency_stability_report
+
+    result = _recency_stability_report([{"season": 2024, "validation_season": 2023,
+        "features": {"recency_weighted_goals": {"selected_parameter": None, "candidates": [
+            {"parameter": 0.95, "test": {"evaluated_matches": 0}}
+        ]}}}])
+    assert result["selection_consistent_across_seasons"] is False
+    assert result["fixed_parameter_sensitivity"]["0.95"]["pooled_test"]["evaluated_matches"] == 0

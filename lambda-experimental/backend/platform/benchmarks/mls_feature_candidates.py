@@ -429,6 +429,84 @@ def _parameter_label(value: float) -> str:
     return str(value).replace("-", "m").replace(".", "p")
 
 
+
+def _recency_stability_report(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize decay sensitivity; test metrics are descriptive, never tuning inputs."""
+    selected = []
+    by_parameter: dict[float, list[dict[str, Any]]] = defaultdict(list)
+    for report in reports:
+        feature = report.get("features", {}).get("recency_weighted_goals", {})
+        selected.append({
+            "season": report.get("season"),
+            "validation_season": report.get("validation_season"),
+            "selected_parameter": feature.get("selected_parameter"),
+            "eligible_in_test": bool(feature.get("eligible_in_test", False)),
+        })
+        for candidate in feature.get("candidates", []):
+            parameter = float(candidate["parameter"])
+            metric = candidate.get("test") or {}
+            by_parameter[parameter].append({
+                "season": report.get("season"),
+                "evaluated_matches": int(metric.get("evaluated_matches") or 0),
+                "model": metric.get("model_poisson_deviance_per_match"),
+                "baseline": metric.get("baseline_12m_poisson_deviance_per_match"),
+                "active": metric.get("active_formula_deviance_per_match"),
+                "improvement_vs_baseline_pct": metric.get("improvement_vs_12m_baseline_pct"),
+                "improvement_vs_active_pct": metric.get("improvement_vs_active_formula_pct"),
+            })
+
+    selected_values = [item["selected_parameter"] for item in selected]
+    known_selected = [value for value in selected_values if value is not None]
+    sensitivity = {}
+    for parameter, season_rows in sorted(by_parameter.items()):
+        valid = [row for row in season_rows if row["evaluated_matches"] > 0
+                 and row["model"] is not None and row["baseline"] is not None]
+        count = sum(row["evaluated_matches"] for row in valid)
+        if count:
+            model_mean = sum(row["model"] * row["evaluated_matches"] for row in valid) / count
+            baseline_mean = sum(row["baseline"] * row["evaluated_matches"] for row in valid) / count
+            active_rows = [row for row in valid if row["active"] is not None]
+            active_count = sum(row["evaluated_matches"] for row in active_rows)
+            active_mean = (
+                sum(row["active"] * row["evaluated_matches"] for row in active_rows) / active_count
+                if active_count else None
+            )
+            base_gain = (baseline_mean - model_mean) / baseline_mean * 100 if baseline_mean > 0 else None
+            active_gain = (
+                (active_mean - model_mean) / active_mean * 100
+                if active_mean is not None and active_mean > 0 else None
+            )
+            pooled = {
+                "evaluated_matches": count,
+                "model_poisson_deviance_per_match": round(model_mean, 6),
+                "baseline_12m_poisson_deviance_per_match": round(baseline_mean, 6),
+                "improvement_vs_12m_baseline_pct": round(base_gain, 3) if base_gain is not None else None,
+                "active_formula_deviance_per_match": round(active_mean, 6) if active_mean is not None else None,
+                "improvement_vs_active_formula_pct": round(active_gain, 3) if active_gain is not None else None,
+            }
+        else:
+            pooled = {
+                "evaluated_matches": 0,
+                "model_poisson_deviance_per_match": None,
+                "baseline_12m_poisson_deviance_per_match": None,
+                "improvement_vs_12m_baseline_pct": None,
+                "active_formula_deviance_per_match": None,
+                "improvement_vs_active_formula_pct": None,
+            }
+        sensitivity[str(parameter)] = {"pooled_test": pooled, "season_checks": season_rows}
+
+    return {
+        "selected_parameter_by_season": selected,
+        "selection_consistent_across_seasons": (
+            len(known_selected) == len(reports) and len(set(known_selected)) == 1
+        ),
+        "fixed_parameter_sensitivity": sensitivity,
+        "test_metrics_are_descriptive_only": True,
+        "test_metrics_used_for_parameter_selection": False,
+        "promotion_decision": "not_authorized",
+    }
+
+
 def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> dict[str, Any]:
     availability = feature_availability_report(database_feature_rows(max(seasons)))
     base_parameter_reports = {
@@ -529,6 +607,7 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
         "comparison_formula_version": ACTIVE_CONFIG.version,
         "results": reports,
         "eligibility_all_three_seasons": eligibility,
+        "recency_stability": _recency_stability_report(reports),
         "eligible_features": [
             feature for feature, result in eligibility.items()
             if result["eligible_all_test_seasons"]
