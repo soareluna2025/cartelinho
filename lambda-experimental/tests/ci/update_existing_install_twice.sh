@@ -215,6 +215,11 @@ for cycle in 1 2; do
     psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda
   git -C "$ROOT" show 89ed0cd:lambda-experimental/deploy/sql/002-mls-calendar-2027.sql | \
     psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda
+  export PGUSER=postgres
+  export PGPASSFILE=/tmp/lambda-update-ci-postgres.pgpass
+  psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda -c "REVOKE ALL ON DATABASE lambda FROM PUBLIC; REVOKE ALL ON SCHEMA public FROM PUBLIC; REVOKE ALL ON SCHEMA public FROM lambda_sync; REVOKE ALL ON SCHEMA public FROM lambda_web"
+  export PGUSER=lambda_sync
+  export PGPASSFILE="$ROOT/secrets/lambda-sync.pgpass"
   psql -X -v ON_ERROR_STOP=1 -p 5433 -d lambda <<'SQL'
 INSERT INTO usa_mls.matches
   (fixture_id, league_id, season, match_date, status_short,
