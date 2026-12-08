@@ -1,36 +1,77 @@
--- Preserve the immutable pre-match snapshot when a fixture is postponed.
--- A rescheduled kickoff gets a new row for the same fixture_id.
-DO $migration$
+-- Additive repair for the pre-existing single-key snapshot schema.
+-- This migration deliberately preserves PRIMARY KEY (fixture_id); no rollback
+-- or key rewrite is required when the release is rolled back.
+CREATE TABLE IF NOT EXISTS usa_mls.lambda_snapshots_history (
+    fixture_id BIGINT NOT NULL,
+    match_start TIMESTAMPTZ NOT NULL,
+    calculated_at TIMESTAMPTZ NOT NULL,
+    lambda_home NUMERIC(12, 4) NOT NULL,
+    lambda_away NUMERIC(12, 4) NOT NULL,
+    lambda_total NUMERIC(12, 4) NOT NULL,
+    formula_version TEXT NOT NULL,
+    sample JSONB NOT NULL DEFAULT '{}'::jsonb,
+    frozen_at TIMESTAMPTZ,
+    legacy_import BOOLEAN NOT NULL DEFAULT FALSE,
+    archived_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
+REVOKE ALL ON usa_mls.lambda_snapshots_history FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON usa_mls.lambda_snapshots_history TO lambda_sync;
+GRANT SELECT ON usa_mls.lambda_snapshots_history TO lambda_web;
+
+CREATE OR REPLACE FUNCTION usa_mls.guard_lambda_snapshot_immutability()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $function$
 DECLARE
-    primary_key_name TEXT;
-    primary_key_columns TEXT[];
+    rescheduled_frozen_row BOOLEAN := FALSE;
 BEGIN
-    SELECT c.conname,
-           array_agg(a.attname::text ORDER BY key_column.ordinality)
-      INTO primary_key_name, primary_key_columns
-    FROM pg_constraint AS c
-    JOIN LATERAL unnest(c.conkey) WITH ORDINALITY
-         AS key_column(attnum, ordinality) ON TRUE
-    JOIN pg_attribute AS a
-      ON a.attrelid = c.conrelid
-     AND a.attnum = key_column.attnum
-    WHERE c.conrelid = 'usa_mls.lambda_snapshots'::regclass
-      AND c.contype = 'p'
-    GROUP BY c.conname;
-
-    IF primary_key_name IS NOT NULL
-       AND primary_key_columns <> ARRAY['fixture_id', 'match_start']::TEXT[] THEN
-        EXECUTE format(
-            'ALTER TABLE usa_mls.lambda_snapshots DROP CONSTRAINT %I',
-            primary_key_name
-        );
-        primary_key_name := NULL;
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.match_start <= clock_timestamp()
+           AND NOT (NEW.legacy_import AND NEW.calculated_at < NEW.match_start) THEN
+            RAISE EXCEPTION 'Pre-match Lambda snapshot cannot be created after kickoff';
+        END IF;
+        IF NEW.legacy_import AND NEW.calculated_at < NEW.match_start THEN
+            NEW.frozen_at := COALESCE(NEW.frozen_at, NEW.match_start);
+        END IF;
+        RETURN NEW;
     END IF;
 
-    IF primary_key_name IS NULL THEN
-        ALTER TABLE usa_mls.lambda_snapshots
-            ADD CONSTRAINT lambda_snapshots_pkey
-            PRIMARY KEY (fixture_id, match_start);
+    IF TG_OP = 'UPDATE' THEN
+        -- A frozen snapshot may be replaced only by a genuinely new future
+        -- kickoff. Archive the complete old record before allowing the upsert.
+        rescheduled_frozen_row :=
+            (OLD.frozen_at IS NOT NULL OR OLD.match_start <= clock_timestamp())
+            AND NEW.fixture_id = OLD.fixture_id
+            AND NEW.match_start IS DISTINCT FROM OLD.match_start
+            AND NEW.match_start > clock_timestamp();
+
+        IF rescheduled_frozen_row THEN
+            INSERT INTO usa_mls.lambda_snapshots_history
+                (fixture_id, match_start, calculated_at, lambda_home,
+                 lambda_away, lambda_total, formula_version, sample,
+                 frozen_at, legacy_import, archived_at)
+            VALUES
+                (OLD.fixture_id, OLD.match_start, OLD.calculated_at,
+                 OLD.lambda_home, OLD.lambda_away, OLD.lambda_total,
+                 OLD.formula_version, OLD.sample, OLD.frozen_at,
+                 OLD.legacy_import, clock_timestamp());
+            NEW.frozen_at := NULL;
+            RETURN NEW;
+        END IF;
     END IF;
-END
-$migration$;
+
+    IF OLD.frozen_at IS NOT NULL OR OLD.match_start <= clock_timestamp()
+       OR NEW.match_start <= clock_timestamp() THEN
+        RAISE EXCEPTION 'Lambda snapshot is immutable at or after kickoff';
+    END IF;
+
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION usa_mls.guard_lambda_snapshot_immutability() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION usa_mls.guard_lambda_snapshot_immutability() TO lambda_sync;
