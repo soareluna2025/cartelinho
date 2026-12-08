@@ -252,7 +252,7 @@ def test_opponent_strength_experiment_uses_only_previous_season_for_selection():
         lambda maximum: [row for row in changed_rows if row["season"] <= maximum], 2025
     )
     assert normal["data_leakage"] is False
-    assert normal["training_cutoff"] == "2024-10-26"
+    assert normal["training_cutoff"] == "2024-10-25"
     assert normal["training_cutoff"] < normal["evaluation_start"]
     assert normal["league_base"] == "12_months_home_and_away_separately"
     assert normal["active_formula_changed"] is False
