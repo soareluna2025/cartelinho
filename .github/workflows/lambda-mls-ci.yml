@@ -61,7 +61,7 @@ jobs:
         run: python -m pytest -q backend/tests tests
       - name: Upload iPhone-width screenshots
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: lambda-iphone-screenshots
           path: lambda-experimental/artifacts/*.png
