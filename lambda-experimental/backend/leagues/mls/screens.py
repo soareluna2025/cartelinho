@@ -172,6 +172,7 @@ def _resolve_group_name(cursor, group: str, season: int | None) -> str | None:
 
 
 def _read_history(cursor) -> list[dict[str, Any]]:
+    """Read regulation-time FT history only; this is the canonical Lambda input."""
     cursor.execute(
         """
         SELECT fixture_id::text AS fixture_id,
@@ -182,7 +183,37 @@ def _read_history(cursor) -> list[dict[str, Any]]:
                away_team_id::text AS away_team_id,
                away_team_name,
                home_goals,
-               away_goals
+               away_goals,
+               status_short
+        FROM usa_mls.matches
+        WHERE league_id = %s
+          AND status_short = 'FT'
+          AND home_team_id IS NOT NULL
+          AND away_team_id IS NOT NULL
+          AND home_goals IS NOT NULL
+          AND away_goals IS NOT NULL
+          AND match_date IS NOT NULL
+        ORDER BY match_date ASC, fixture_id ASC
+        """,
+        (MLS_LEAGUE_ID,),
+    )
+    return _rows(cursor)
+
+
+def _read_completed_history(cursor) -> list[dict[str, Any]]:
+    """Read all completed result types for display; never use AET/PEN in Lambda."""
+    cursor.execute(
+        """
+        SELECT fixture_id::text AS fixture_id,
+               match_date::text AS match_date,
+               to_char(match_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS match_day,
+               home_team_id::text AS home_team_id,
+               home_team_name,
+               away_team_id::text AS away_team_id,
+               away_team_name,
+               home_goals,
+               away_goals,
+               status_short
         FROM usa_mls.matches
         WHERE league_id = %s
           AND status_short IN ('FT', 'AET', 'PEN')
@@ -196,6 +227,75 @@ def _read_history(cursor) -> list[dict[str, Any]]:
         (MLS_LEAGUE_ID,),
     )
     return _rows(cursor)
+
+
+def _read_historical_goals_12m(cursor) -> dict[str, Any]:
+    cursor.execute(
+        """
+        SELECT COUNT(*)::int,
+               AVG(home_goals),
+               AVG(away_goals)
+        FROM usa_mls.matches
+        WHERE league_id = %s AND status_short = 'FT'
+          AND match_date >= NOW() - INTERVAL '12 months'
+          AND match_date <= NOW()
+          AND home_goals IS NOT NULL AND away_goals IS NOT NULL
+        """,
+        (MLS_LEAGUE_ID,),
+    )
+    row = cursor.fetchone()
+    count = int(row[0] or 0) if row else 0
+    home = float(row[1]) if row and row[1] is not None else None
+    away = float(row[2]) if row and row[2] is not None else None
+    total = home + away if home is not None and away is not None else None
+    return {
+        "window": "previous_12_calendar_months",
+        "matches": count,
+        "home_goals_per_match": round(home, 4) if home is not None else None,
+        "away_goals_per_match": round(away, 4) if away is not None else None,
+        "total_goals_per_match": round(total, 4) if total is not None else None,
+    }
+
+
+def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
+    """Summarize actual pre-kickoff snapshots, never historical goal averages."""
+    cursor.execute(
+        """
+        SELECT COUNT(*)::int,
+               AVG(s.lambda_home),
+               AVG(s.lambda_away),
+               AVG(s.lambda_total),
+               MIN(s.match_start)::text,
+               MAX(s.match_start)::text
+        FROM usa_mls.lambda_snapshots AS s
+        INNER JOIN usa_mls.schedule AS f
+                ON f.fixture_id = s.fixture_id
+        WHERE f.league_id = %s
+          AND f.match_date > NOW()
+          AND f.match_date <= NOW() + INTERVAL '30 days'
+          AND s.match_start = f.match_date
+          AND s.calculated_at < s.match_start
+          AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN
+              ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')
+        """,
+        (MLS_LEAGUE_ID,),
+    )
+    row = cursor.fetchone()
+    count = int(row[0] or 0) if row else 0
+    home = float(row[1]) if row and row[1] is not None else None
+    away = float(row[2]) if row and row[2] is not None else None
+    total = float(row[3]) if row and row[3] is not None else None
+    return {
+        "status": "available" if count else "no_pre_match_snapshots",
+        "window_days": 30,
+        "matches_with_snapshot": count,
+        "lambda_home": round(home, 4) if home is not None else None,
+        "lambda_away": round(away, 4) if away is not None else None,
+        "lambda_total": round(total, 4) if total is not None else None,
+        "first_kickoff": row[4] if row else None,
+        "last_kickoff": row[5] if row else None,
+        "source": "future_schedule_pre_kickoff_lambda_snapshots",
+    }
 
 
 def _read_logo_map(cursor, season: int) -> dict[str, str | None]:
@@ -922,6 +1022,7 @@ def team(team_id: str) -> dict[str, Any]:
         with connection.cursor() as cursor:
             season = _latest_season(cursor)
             history = _read_history(cursor)
+            completed_history = _read_completed_history(cursor)
             logos = _read_all_logo_map(cursor)
             cursor.execute(
                 """
@@ -932,7 +1033,7 @@ def team(team_id: str) -> dict[str, Any]:
                 (numeric_team_id,),
             )
             name_row = cursor.fetchone()
-            team_history = [r for r in history
+            team_history = [r for r in completed_history
                             if str(r["home_team_id"]) == str(numeric_team_id)
                             or str(r["away_team_id"]) == str(numeric_team_id)]
             team_history.sort(key=lambda r: (str(r["match_date"]), str(r["fixture_id"])), reverse=True)
@@ -965,9 +1066,10 @@ def team(team_id: str) -> dict[str, Any]:
             is_home = str(row["home_team_id"]) == str(numeric_team_id)
             opponent_id = str(row["away_team_id"] if is_home else row["home_team_id"])
             item = frozen_by_id.get(str(row["fixture_id"]))
-            retroactive = item is None
+            lambda_source = "snapshot" if item is not None else None
             if item is None:
                 item = historical_by_id.get(str(row["fixture_id"]))
+                lambda_source = "retroactiv" if item is not None else "indisponibil"
             own_match_lambda, opponent_match_lambda, match_total = _team_oriented_lambdas(item, is_home)
             last_five.append({
                 "fixture_id": str(row["fixture_id"]),
@@ -981,7 +1083,7 @@ def team(team_id: str) -> dict[str, Any]:
                 "lambda_team": _format_lambda(own_match_lambda),
                 "lambda_opponent": _format_lambda(opponent_match_lambda),
                 "lambda_total": _format_lambda(match_total),
-                "lambda_source": "retroactiv" if retroactive else "snapshot",
+                "lambda_source": lambda_source,
             })
         team_lambda = calculate_team_lambda(history, numeric_team_id)
     except Exception:
