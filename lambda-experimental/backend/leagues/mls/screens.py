@@ -275,9 +275,10 @@ def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
           AND f.match_date <= NOW() + INTERVAL '30 days'
           AND s.match_start = f.match_date
           AND s.calculated_at < s.match_start
+          AND s.frozen_at IS NULL
           AND s.formula_version = %s
           AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN
-              ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')
+              ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')
         """,
         (MLS_LEAGUE_ID, ACTIVE_CONFIG.version),
     )
@@ -405,7 +406,7 @@ def _read_future_fixtures(team_id: int) -> tuple[list[dict[str, Any]], str]:
                 WHERE f.league_id = %s
                   AND f.match_date > NOW()
                   AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN
-                      ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO')
+                      ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')
                   AND (f.home_team_id = %s OR f.away_team_id = %s)
                 ORDER BY f.match_date ASC, f.fixture_id ASC
                 LIMIT 3
