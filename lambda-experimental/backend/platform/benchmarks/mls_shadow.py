@@ -58,8 +58,8 @@ WITH team_matches AS (
     UNION ALL
     SELECT away_team_id AS team_id, match_date::date AS match_day
     FROM usa_mls.matches
-    WHERE league_id = 253 AND status_short = 'FT'
-      AND competition_phase = 'regular_season' AND match_date IS NOT NULL
+    WHERE league_id = 253 AND status_short IN ('FT', 'AET', 'PEN')
+      AND match_date IS NOT NULL
 ), team_days AS (
     SELECT team_id, match_day FROM team_matches
     WHERE team_id IS NOT NULL GROUP BY team_id, match_day
@@ -103,8 +103,7 @@ LEFT JOIN LATERAL (
 ) home_previous ON TRUE
 LEFT JOIN LATERAL (
     SELECT previous.fixture_id FROM usa_mls.matches previous
-    WHERE previous.league_id = m.league_id AND previous.status_short = 'FT'
-      AND previous.competition_phase = 'regular_season'
+    WHERE previous.league_id = m.league_id AND previous.status_short IN ('FT', 'AET', 'PEN')
       AND (previous.home_team_id = m.away_team_id OR previous.away_team_id = m.away_team_id)
       AND previous.match_date::date < m.match_date::date
     ORDER BY previous.match_date DESC, previous.fixture_id DESC LIMIT 1
