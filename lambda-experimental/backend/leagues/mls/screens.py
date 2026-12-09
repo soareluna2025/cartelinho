@@ -415,7 +415,6 @@ def _read_future_match_snapshots(cursor, fixture_ids: list[int]) -> dict[str, di
            AND s.frozen_at IS NULL
            AND s.formula_version = %s
         WHERE f.fixture_id = ANY(%s::bigint[])
-          AND f.competition_phase = 'regular_season'
         """,
         (ACTIVE_CONFIG.version, fixture_ids),
     )
@@ -473,7 +472,6 @@ def _read_future_fixtures(team_id: int) -> tuple[list[dict[str, Any]], str]:
                 LEFT JOIN usa_mls.teams al ON al.team_id = f.away_team_id
                 WHERE f.league_id = %s
                   AND f.match_date > NOW()
-                  AND f.competition_phase = 'regular_season'
                   AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN
                       ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')
                   AND (f.home_team_id = %s OR f.away_team_id = %s)
