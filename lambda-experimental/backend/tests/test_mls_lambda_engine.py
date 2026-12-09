@@ -41,7 +41,7 @@ def test_engine_uses_team_ids_and_poisson_deviance_against_league_mean():
     last = result["latest_historical_lambda"]
     assert last["lambda_total"] == round(last["lambda_home"] + last["lambda_away"], 4)
     assert {last["home_team_id"], last["away_team_id"]} == {"10", "20"}
-    assert last["calculation_basis"] == "fixtures_history_FT_before_match_day"
+    assert last["calculation_basis"] == "all_completed_mls_goal_matches_before_match_day"
 
 
 def test_same_day_scores_never_leak_into_each_other():

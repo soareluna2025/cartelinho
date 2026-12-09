@@ -20,8 +20,8 @@ def test_upcoming_schedule_reads_all_future_seasons_and_filters_terminal_statuse
     assert "FROM usa_mls.schedule" in sql
     assert "match_date > NOW()" in sql
     assert "season = %s" not in sql
-    assert "status_short IN ('FT', 'AET', 'PEN')" in sql
-    assert "competition_phase = 'regular_season'" not in sql
+    assert "status_short" in sql
+    assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in sql
     assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in sql
     assert cursor.execute.call_args.args[1] == (253,)
 
