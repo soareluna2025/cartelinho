@@ -489,6 +489,7 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
     evaluation_start = None
     evaluation_end = None
     validation_rows = test_rows = 0
+    previous_season = None
 
     for batch in _iter_day_batches(row_factory(test_season), test_season):
         season = int(batch[0]["season"])
