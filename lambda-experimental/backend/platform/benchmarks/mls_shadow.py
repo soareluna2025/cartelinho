@@ -14,7 +14,9 @@ from backend.leagues.mls.engine import (
     ACTIVE_CONFIG, LambdaConfig, _calculate_from_state, _day, _poisson_deviance,
     _team_id, calculate_fixture_lambda,
 )
-from backend.platform.benchmarks.mls_feature_candidates import _adjust, _mixed_target
+from backend.platform.benchmarks.mls_feature_candidates import (
+    _adjust, _mixed_target, _opponent_strength_prediction,
+)
 from backend.platform.benchmarks.mls_feature_data import add_derived_features
 from backend.platform.db.lambda_database import connect_lambda_read_only, connect_lambda_writer
 
@@ -40,6 +42,13 @@ WHERE m.league_id = 253 AND m.status_short = 'FT'
   AND m.competition_phase = 'regular_season'
   AND m.match_date IS NOT NULL
 ORDER BY m.match_date, m.fixture_id
+"""
+CALIBRATION_REPORT_SQL = """
+SELECT result
+FROM common.job_status
+WHERE job_name = 'mls_calibration' AND status = 'success'
+ORDER BY updated_at DESC
+LIMIT 1
 """
 UPCOMING_SQL = """
 WITH team_matches AS (
@@ -159,6 +168,66 @@ def _fetch_all(connection, sql: str) -> list[dict[str, Any]]:
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
+def select_shadow_configuration(calibration_report: dict[str, Any] | None) -> dict[str, Any]:
+    """Read parameters selected on the prior season; never tune on current shadow outcomes."""
+    defaults = {
+        "xg_source": "asa", "xg_weight": 0.5,
+        "opponent_decay": 0.90, "opponent_prior_matches": 8.0,
+        "feature_weights": {}, "calibration_season": None,
+        "selection_source": "safe_defaults_no_completed_calibration",
+    }
+    if not calibration_report:
+        return defaults
+    feature_report = calibration_report.get("feature_benchmark") or {}
+    results = feature_report.get("results") or []
+    if not results:
+        return defaults
+    latest = max(results, key=lambda item: int(item.get("season") or 0))
+    features = latest.get("features") or {}
+    xg_candidates = []
+    for source, feature in (
+        ("asa", "asa_xg_blend"),
+        ("match_stats", "match_stats_xg_blend"),
+        ("combined", "combined_xg_rating"),
+    ):
+        result = features.get(feature) or {}
+        validation = result.get("validation") or {}
+        selected = result.get("selected_parameter")
+        if result.get("status") != "evaluated" or not result.get("eligible_in_test") or selected is None:
+            continue
+        deviance = validation.get("model_poisson_deviance_per_match")
+        if deviance is not None:
+            xg_candidates.append((float(deviance), source, float(selected)))
+    if xg_candidates:
+        _, defaults["xg_source"], defaults["xg_weight"] = min(xg_candidates)
+    e5_map = {
+        "altitude_difference": "altitude_difference",
+        "away_travel_distance": "away_travel_distance",
+        "rest_days_difference": "rest_days_difference",
+        "previous_match_red_card_advantage": "previous_match_red_card_advantage",
+        "previous_match_penalty_advantage": "previous_match_penalty_advantage",
+        "known_absence_advantage": "known_absence_advantage",
+    }
+    for key, feature in e5_map.items():
+        result = features.get(feature) or {}
+        if result.get("status") == "evaluated" and result.get("eligible_in_test"):
+            selected = result.get("selected_parameter")
+            if selected is not None:
+                defaults["feature_weights"][key] = float(selected)
+    opponent_reports = feature_report.get("opponent_strength_results") or []
+    if opponent_reports:
+        opponent = max(opponent_reports, key=lambda item: int(item.get("season") or 0))
+        selected = opponent.get("selected_parameters") or {}
+        if opponent.get("status") == "evaluated" and opponent.get("eligible_in_test"):
+            defaults["opponent_decay"] = float(selected.get("decay", defaults["opponent_decay"]))
+            defaults["opponent_prior_matches"] = float(
+                selected.get("prior_matches", defaults["opponent_prior_matches"])
+            )
+    defaults["calibration_season"] = latest.get("season")
+    defaults["selection_source"] = "latest_completed_prior-season_validation_with_test_gate"
+    return defaults
+
+
 def build_shadow_predictions(
     history_rows: Iterable[dict[str, Any]],
     upcoming_rows: Iterable[dict[str, Any]],
@@ -167,6 +236,8 @@ def build_shadow_predictions(
     xg_source: str = "asa",
     xg_weight: float = 0.5,
     feature_weights: dict[str, float] | None = None,
+    opponent_decay: float = 0.90,
+    opponent_prior_matches: float = 8.0,
 ) -> list[dict[str, Any]]:
     """Freeze active and goals+xG candidate Lambdas using only prior-day matches."""
     if xg_source not in ("asa", "match_stats"):
@@ -189,6 +260,7 @@ def build_shadow_predictions(
             continue
         mixed_history = defaultdict(lambda: deque(maxlen=candidate_config.window))
         totals = [0.0, 0.0, 0.0]
+        mixed_rows = []
         for row in prior:
             home, away = _team_id(row, "home"), _team_id(row, "away")
             if not home or not away:
@@ -199,6 +271,9 @@ def build_shadow_predictions(
             mixed_history[(home, "home_conceded")].append(ag)
             mixed_history[(away, "away_scored")].append(ag)
             mixed_history[(away, "away_conceded")].append(hg)
+            mixed_row = dict(row)
+            mixed_row["home_goals"], mixed_row["away_goals"] = hg, ag
+            mixed_rows.append(mixed_row)
             totals[0] += hg
             totals[1] += ag
             totals[2] += 1
@@ -208,7 +283,23 @@ def build_shadow_predictions(
             fixture, mixed_history, totals[0] / totals[2], totals[1] / totals[2],
             candidate_config,
         )
-        candidate = xg_rating
+        cutoff_day = (datetime.fromisoformat(fixture_day) - timedelta(days=365)).date()
+        mixed_12m = [
+            row for row in mixed_rows
+            if datetime.fromisoformat(_day(row)).date() >= cutoff_day
+        ]
+        opponent_candidate = None
+        if len(mixed_12m) >= 30:
+            league_home = sum(float(row["home_goals"]) for row in mixed_12m) / len(mixed_12m)
+            league_away = sum(float(row["away_goals"]) for row in mixed_12m) / len(mixed_12m)
+            opponent_candidate = _opponent_strength_prediction(
+                fixture, mixed_12m, league_home, league_away,
+                opponent_decay, opponent_prior_matches,
+            )
+        # The shadow candidate combines E3 opponent adjustment with E4's
+        # chronological mixed-target history; fall back to the E4 rating
+        # while the rolling opponent sample is not yet sufficient.
+        candidate = opponent_candidate or xg_rating
         if candidate is None:
             continue
         values = {
@@ -242,7 +333,9 @@ def build_shadow_predictions(
                     "calculation_basis": "FT regular-season matches before fixture day",
                     "xg_source": xg_source if role == "candidate" else None,
                     "xg_weight": xg_weight if role == "candidate" else None,
-                    "feature_weights": feature_weights or {} if role == "candidate" else {},
+                    "feature_weights": (feature_weights or {}) if role == "candidate" else {},
+                    "opponent_decay": opponent_decay if role == "candidate" else None,
+                    "opponent_prior_matches": opponent_prior_matches if role == "candidate" else None,
                     "data_leakage": False,
                     "active_formula_changed": False,
                 },
@@ -311,24 +404,49 @@ def run_shadow_cycle() -> dict[str, Any]:
         read_connection.rollback()
         read_connection.close()
 
-    xg_source = os.environ.get("LAMBDA_SHADOW_XG_SOURCE", "asa")
-    xg_weight = float(os.environ.get("LAMBDA_SHADOW_XG_WEIGHT", "0.5"))
-    candidate_config = LambdaConfig(
-        version=os.environ.get("LAMBDA_SHADOW_FORMULA_VERSION", f"mls-shadow-{xg_source}-xg-w{xg_weight:g}-p12-v1"),
-        window=int(os.environ.get("LAMBDA_SHADOW_WINDOW", "20")),
-        prior_matches=float(os.environ.get("LAMBDA_SHADOW_PRIOR_MATCHES", "12")),
+    calibration_rows = _fetch_all(read_connection, CALIBRATION_REPORT_SQL) if False else []
+    # The read-only connection is closed above; load the last completed calibration
+    # separately so no calibration write or active-formula mutation is possible.
+    calibration_connection = connect_lambda_read_only()
+    try:
+        calibration_rows = _fetch_all(calibration_connection, CALIBRATION_REPORT_SQL)
+    finally:
+        calibration_connection.rollback()
+        calibration_connection.close()
+    calibration_report = calibration_rows[0].get("result") if calibration_rows else None
+    if isinstance(calibration_report, str):
+        calibration_report = json.loads(calibration_report)
+    selected = select_shadow_configuration(calibration_report)
+    xg_source = os.environ.get("LAMBDA_SHADOW_XG_SOURCE", selected["xg_source"])
+    xg_weight = float(os.environ.get("LAMBDA_SHADOW_XG_WEIGHT", str(selected["xg_weight"])))
+    opponent_decay = float(os.environ.get("LAMBDA_SHADOW_OPPONENT_DECAY", str(selected["opponent_decay"])))
+    opponent_prior = float(os.environ.get("LAMBDA_SHADOW_OPPONENT_PRIOR", str(selected["opponent_prior_matches"])))
+    candidate_version = os.environ.get(
+        "LAMBDA_SHADOW_FORMULA_VERSION",
+        f"mls-shadow-{xg_source}-xg-w{xg_weight:g}-e3-d{opponent_decay:g}-p{opponent_prior:g}-v1",
     )
-    feature_weights = {
-        "altitude_difference": float(os.environ.get("LAMBDA_SHADOW_ALTITUDE_WEIGHT", "0")),
-        "away_travel_distance": float(os.environ.get("LAMBDA_SHADOW_TRAVEL_WEIGHT", "0")),
-        "rest_days_difference": float(os.environ.get("LAMBDA_SHADOW_REST_WEIGHT", "0")),
-        "previous_match_red_card_advantage": float(os.environ.get("LAMBDA_SHADOW_RED_CARD_WEIGHT", "0")),
-        "previous_match_penalty_advantage": float(os.environ.get("LAMBDA_SHADOW_PENALTY_WEIGHT", "0")),
-        "known_absence_advantage": float(os.environ.get("LAMBDA_SHADOW_ABSENCE_WEIGHT", "0")),
+    candidate_config = LambdaConfig(
+        version=candidate_version,
+        window=int(os.environ.get("LAMBDA_SHADOW_WINDOW", "20")),
+        prior_matches=opponent_prior,
+    )
+    feature_env = {
+        "altitude_difference": "LAMBDA_SHADOW_ALTITUDE_WEIGHT",
+        "away_travel_distance": "LAMBDA_SHADOW_TRAVEL_WEIGHT",
+        "rest_days_difference": "LAMBDA_SHADOW_REST_WEIGHT",
+        "previous_match_red_card_advantage": "LAMBDA_SHADOW_RED_CARD_WEIGHT",
+        "previous_match_penalty_advantage": "LAMBDA_SHADOW_PENALTY_WEIGHT",
+        "known_absence_advantage": "LAMBDA_SHADOW_ABSENCE_WEIGHT",
     }
-    predictions = build_shadow_predictions(history, upcoming, candidate_config,
-                                            xg_source=xg_source, xg_weight=xg_weight,
-                                            feature_weights=feature_weights)
+    feature_weights = {
+        feature: float(os.environ.get(env_name, str(selected["feature_weights"].get(feature, 0))))
+        for feature, env_name in feature_env.items()
+    }
+    predictions = build_shadow_predictions(
+        history, upcoming, candidate_config, xg_source=xg_source,
+        xg_weight=xg_weight, feature_weights=feature_weights,
+        opponent_decay=opponent_decay, opponent_prior_matches=opponent_prior,
+    )
     writer = connect_lambda_writer()
     try:
         with writer.cursor() as cursor:
@@ -362,6 +480,11 @@ def run_shadow_cycle() -> dict[str, Any]:
         "candidate_formula_version": candidate_config.version,
         "candidate_xg_source": xg_source,
         "candidate_xg_weight": xg_weight,
+        "candidate_opponent_decay": opponent_decay,
+        "candidate_opponent_prior_matches": opponent_prior,
+        "calibration_season": selected["calibration_season"],
+        "parameter_selection_source": selected["selection_source"],
+        "candidate_feature_weights": feature_weights,
         "scored_rows_updated": scored_rows,
         "scored_metrics": paired_shadow_metrics(scored_records),
         "read_only_source": True,
