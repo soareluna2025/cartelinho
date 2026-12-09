@@ -486,7 +486,7 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "openMatch(m.fixture_id)" in html
     assert "api('/mls/matches/'+encodeURIComponent(fixtureId))" in html
     assert "teamScrollY" in html
-    assert "xG Aloha" in html and "xG ASA" in html
+    assert "xG Aloha" in html and "xG ASA" not in html
     assert "Λ gazde" in html and "Λ total" in html and "Λ oaspeți" in html
     assert "pauză " in html
     assert "'STATISTICI'" in html
