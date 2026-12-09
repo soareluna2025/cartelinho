@@ -263,6 +263,8 @@ if group == "all":
         if int(row.get("position")) != next_rank:
             raise SystemExit("Lambda ranking positions are not consecutive")
         previous, next_rank = value, next_rank + 1
+    if missing_seen or next_rank != expected + 1:
+        raise SystemExit("Not every MLS team has a calculated Lambda; refusing an incomplete ranking")
 else:
     positions = [int(row["position"]) for row in rows]
     if positions != list(range(1, expected + 1)):
