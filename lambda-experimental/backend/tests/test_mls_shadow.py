@@ -173,6 +173,7 @@ def test_shadow_candidate_can_use_combined_xg_source_and_prior_season_e3_paramet
     }
     rows = build_shadow_predictions(
         history, [fixture], LambdaConfig(version="shadow-combined", prior_matches=10),
+        snapshot_at=datetime(2026, 2, 28, tzinfo=timezone.utc),
         xg_source="combined", xg_weight=0.5,
         opponent_decay=0.85, opponent_prior_matches=10,
     )
@@ -181,3 +182,17 @@ def test_shadow_candidate_can_use_combined_xg_source_and_prior_season_e3_paramet
     assert candidate["report"]["opponent_decay"] == 0.85
     assert candidate["report"]["opponent_prior_matches"] == 10
     assert candidate["report"]["opponent_strength_adjusted"] is True
+
+
+def test_shadow_does_not_create_snapshot_at_or_after_kickoff():
+    history = _shadow_history()
+    fixture = {
+        "fixture_id": 9003, "season": 2026,
+        "match_date": "2026-03-01T18:00:00+00:00",
+        "match_day": "2026-03-01", "home_team_id": 1, "away_team_id": 2,
+    }
+    rows = build_shadow_predictions(
+        history, [fixture], LambdaConfig(version="shadow-time-guard"),
+        snapshot_at=datetime(2026, 3, 1, 18, 0, tzinfo=timezone.utc),
+    )
+    assert rows == []
