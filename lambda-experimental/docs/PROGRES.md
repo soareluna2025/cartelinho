@@ -43,8 +43,8 @@ Stare: implementare în branch; CI-ul pentru această etapă urmează. Formula a
 - CI validează logica pe fixture-uri de test; benchmarkul 2024–2026 nu a fost executat pe baza reală de pe server în această sesiune. Nu declar un candidat superior și nu activez nicio formulă fără acel rezultat.
 
 ## Etape ulterioare
-- E4: în lucru. Adăugați primitivele pentru ținta mixtă (goluri+xG) și teste unitare; încă neintegrate în bucla de rating. Reluare: integrarea istoricului mixt pe sursă și greutate, apoi shrinkage la tranziția de sezon și validare CI.
-- E5: testare izolată a factorilor contextuali; păstrare numai dacă îmbunătățesc validarea.
-- E6: candidat shadow, snapshot înghețat înainte de meci, eroare comparativă după meci, calibrare și comandă de update cu rollback automat.
+- E4: integrare în branch. Ratingurile sunt reconstruite cronologic pentru fiecare sursă (match_stats_xg, ASA xG) și greutate, cu țintă mixtă goluri+xG; observațiile fără xG folosesc golurile. Candidatul combinat este media egală a celor două surse numai când ambele au valori complete. La schimbarea sezonului, istoricul echipelor este micșorat cu 25% spre media ligii separată pe venue; echipele noi pornesc implicit de la media ligii prin priorul motorului. Parametrii sunt selectați pe sezonul anterior. Testele deque au fost corectate cu list(...); CI pentru integrare este în așteptare.
+- E5: disponibile în query și testate ca factori pre-meci: diferența zilelor de odihnă, distanța de deplasare și diferența de altitudine. Absențele, cartonașele roșii și penalty-urile anterioare nu au fost integrate: branch-ul nu conține surse/tabele confirmate pentru aceste date; nu se inventează câmpuri sau join-uri. Acești factori rămân neevaluați.
+- E6: benchmarkul existent scrie rezultatele experimentale exclusiv prin connect_lambda_writer în usa_mls.test_results din baza Lambda izolată, fără acces de scriere la baza sursă. Nu există în acest branch o implementare verificată de job zilnic shadow cu snapshot pre-meci înghețat și scoring post-meci; nu se declară E6 complet. Nici benchmarkul real 2024–2026 și nici instalarea pe server nu au fost executate în această sesiune.
 
 Nu s-a rulat instalarea pe server. Nu s-a schimbat frontend-ul sau formula activă. Nu s-a atins AlohaScan.
