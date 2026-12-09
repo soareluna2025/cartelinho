@@ -142,8 +142,10 @@ def _new_stats() -> dict[str, float | int]:
         "test_model_sum": 0.0, "test_baseline_sum": 0.0,
         "test_active_sum": 0.0, "test_matches": 0,
         "validation_paired_differences": [], "test_paired_differences": [],
-        "lambda_home_sum": 0.0, "lambda_away_sum": 0.0,
-        "actual_home_sum": 0.0, "actual_away_sum": 0.0,
+        "validation_lambda_home_sum": 0.0, "validation_lambda_away_sum": 0.0,
+        "test_lambda_home_sum": 0.0, "test_lambda_away_sum": 0.0,
+        "validation_actual_home_sum": 0.0, "validation_actual_away_sum": 0.0,
+        "test_actual_home_sum": 0.0, "test_actual_away_sum": 0.0,
     }
 
 
@@ -170,10 +172,10 @@ def _record(stats: dict[str, Any], prediction: dict[str, float] | None,
     stats[f"{phase}_baseline_sum"] += baseline_deviance
     stats[f"{phase}_matches"] += 1
     stats[f"{phase}_paired_differences"].append(baseline_deviance - model_deviance)
-    stats["lambda_home_sum"] += float(prediction["lambda_home"])
-    stats["lambda_away_sum"] += float(prediction["lambda_away"])
-    stats["actual_home_sum"] += actual_home
-    stats["actual_away_sum"] += actual_away
+    stats[f"{phase}_lambda_home_sum"] += float(prediction["lambda_home"])
+    stats[f"{phase}_lambda_away_sum"] += float(prediction["lambda_away"])
+    stats[f"{phase}_actual_home_sum"] += actual_home
+    stats[f"{phase}_actual_away_sum"] += actual_away
 
 
 
@@ -303,10 +305,10 @@ def _metric_for(stats: dict[str, Any], phase: str) -> dict[str, Any]:
         metrics["deviance_improvement_ci95"] = [
             round(mean_difference - margin, 6), round(mean_difference + margin, 6)
         ]
-        metrics["mean_lambda_home"] = round(stats["lambda_home_sum"] / len(differences), 6)
-        metrics["mean_lambda_away"] = round(stats["lambda_away_sum"] / len(differences), 6)
-        metrics["mean_actual_home_goals"] = round(stats["actual_home_sum"] / len(differences), 6)
-        metrics["mean_actual_away_goals"] = round(stats["actual_away_sum"] / len(differences), 6)
+        metrics["mean_lambda_home"] = round(stats[f"{phase}_lambda_home_sum"] / len(differences), 6)
+        metrics["mean_lambda_away"] = round(stats[f"{phase}_lambda_away_sum"] / len(differences), 6)
+        metrics["mean_actual_home_goals"] = round(stats[f"{phase}_actual_home_sum"] / len(differences), 6)
+        metrics["mean_actual_away_goals"] = round(stats[f"{phase}_actual_away_sum"] / len(differences), 6)
     else:
         metrics["deviance_improvement_vs_12m_baseline"] = None
         metrics["deviance_improvement_ci95"] = None
