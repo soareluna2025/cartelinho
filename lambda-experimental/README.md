@@ -7,9 +7,12 @@ Platformă independentă pentru motoare Lambda separate pe fiecare competiție. 
 Interfața mobilă include:
 1. Ecran de intrare: Λ LAMBDA.
 2. Alegerea competiției și cardul SUA extensibil.
-3. Major League Soccer, cu media golurilor istorice, λ mediu al programului viitor și un clasament unic MLS.
-4. Clasamentul comun al tuturor echipelor MLS, sortat descrescător după Lambda calculat când istoricul este suficient.
-5. Pagina echipei, cu Lambda al echipei, următoarele trei meciuri și ultimele cinci meciuri încheiate.
+3. Major League Soccer, cu media golurilor istorice și λ mediu al programului viitor.
+4. Clasament Lambda unic: toate cele 30 de echipe, sortate descrescător după Lambda calculat când istoricul este suficient.
+5. Clasamente oficiale separate pentru Eastern Conference și Western Conference, afișând poziția echipei în conferință. Acestea nu influențează ordinea Lambda.
+6. Pagina echipei, cu Lambda al echipei, următoarele trei meciuri și ultimele cinci meciuri încheiate.
+
+Lambda și clasamentul oficial sunt două perspective independente: Lambda estimează forța ofensivă; clasamentul oficial reprezintă poziția sportivă în conferință. Schema sincronizată actuală păstrează poziția oficială, nu punctele/victoriile/egalurile/înfrângerile/golaverajul; aceste coloane nu sunt afișate până când sursa de date nu le furnizează.
 
 Datele interfeței provin din baza izolată PostgreSQL `14-lambda`. Dacă o valoare nu poate fi calculată din istoricul disponibil, interfața afișează —; nu fabrică valori sau echipe. Interfața mobilă este verificată automat la lățimea de 390 px cu date API simulate; verificarea vizuală a tuturor siglelor pe serverul live rămâne separată.
 
@@ -35,9 +38,15 @@ Un job separat de calibrare rulează săptămânal, luni la 05:15, după sincron
 - E6: după recalcularea zilnică reușită, `learning_job` rulează `backend.platform.benchmarks.mls_shadow`. Citește istoricul și programul din baza Lambda într-o tranzacție read-only sub identitatea lambda_sync, apoi îngheață predicția formulei active și a candidatului E3 opponent-adjusted Poisson construit pe ținte mixte E4 goluri+xG, cu ponderile E5 eligibile selectate pe toate cele trei sezoane; când fereastra E3 nu are suficiente meciuri, candidatul revine la ratingul E4. Snapshot-urile sunt insert-only și sunt permise numai strict înainte de kickoff; repetarea jobului nu rescrie Lambda deja înghețat. Scorarea compară active/candidat pe perechi cu același fixture și kickoff. La următoarele sincronizări, după ce meciul devine FT, rezultatul real este atașat snapshot-ului fără a modifica valorile pre-meci. Tabelul `usa_mls.shadow_predictions` este creat prin migrarea izolată `007-mls-shadow-predictions.sql`; rolul `lambda_web` are SELECT, iar `lambda_sync` are SELECT/INSERT/UPDATE.
 - Raportul săptămânal include `same_match_comparison`: fiecare parametru E3/E4/E5 pe eșantionul comun, reperul Poisson mobil 12 luni, formula activă, devianța candidatului, diferența pereche față de reper și intervalul CI95, media Lambda gazde/oaspeți, media golurilor reale și N. Pentru o singură observație CI95 este NULL. Factorii contextuali lipsă folosesc predicția de bază; selecția parametrilor rămâne blocată dacă validarea nu are acoperire minimă. Nicio formulă nu este promovată automat.
 - Shadow candidate: la prima rulare folosește fallback ASA xG 0.50, fereastră 20, E3 decay 0.90/prior 8. După o calibrare reușită, încarcă sursa xG și greutatea selectate pe sezonul anterior, parametrii E3 și ponderile E5 doar pentru factorii eligibili în toate cele trei sezoane; greutățile sunt selectate pe validare, iar testul este numai poartă de eligibilitate. Variabilele `LAMBDA_SHADOW_*` pot suprascrie explicit configurația. Absențele rămân dezactivate cât timp nu există feed confirmat.
-- Interfața marchează datele ASA cu mențiunea: **xG: American Soccer Analysis, CC BY-SA 4.0**.
+- Interfața Lambda nu mai afișează xG ASA sau mențiunile American Soccer Analysis. Datele ASA și atribuirea licenței rămân păstrate separat în backend pentru audit și experimente; nu sunt șterse din baza Lambda și nu sunt folosite ca valori afișate.
 
-Actualizarea instalării existente (rulează numai după revizuirea commitului și backupul necesar):
+Actualizarea numai a interfeței existente (fără migrare, recalculare, sincronizare sau restart de servicii):
+
+```bash
+sudo env LAMBDA_FRONTEND_ONLY=1 bash /opt/lambda-experimental/deploy/update-existing-install.sh
+```
+
+Actualizarea completă a instalării existente (rulează numai când este necesară o migrare/release completă și după backup):
 
 ```bash
 sudo bash /opt/lambda-experimental/deploy/update-existing-install.sh
