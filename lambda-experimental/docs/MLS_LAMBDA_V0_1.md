@@ -1,6 +1,6 @@
 # MLS Lambda — contract de calcul
 
-**Formula activă:** `mls-lambda-w20-p8-v1`  
+**Formula activă:** `mls-lambda-w20-p8-all-phases-v2`  
 **Fereastră:** 20 meciuri relevante pe rol de teren. **Prior:** 8.  
 **Promovare automată:** dezactivată. Formula activă rămâne W20/P8 până la o decizie manuală.
 

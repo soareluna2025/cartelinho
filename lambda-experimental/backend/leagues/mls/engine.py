@@ -10,7 +10,7 @@ from typing import Any, Iterable
 
 @dataclass(frozen=True)
 class LambdaConfig:
-    version: str = "mls-lambda-w20-p8-v1"
+    version: str = "mls-lambda-w20-p8-all-phases-v2"
     window: int = 20
     prior_matches: float = 8.0
 

@@ -276,6 +276,7 @@ def _read_recent_played_lambda_30d(cursor) -> dict[str, Any]:
               AND s.match_start = m.match_date
               AND s.calculated_at < s.match_start
               AND s.frozen_at IS NOT NULL
+              AND s.formula_version = %s
         WHERE m.league_id = %s
           AND m.status_short IN ('FT', 'AET', 'PEN')
           AND m.match_date >= NOW() - INTERVAL '30 days'
@@ -286,7 +287,7 @@ def _read_recent_played_lambda_30d(cursor) -> dict[str, Any]:
           AND m.away_goals IS NOT NULL
         ORDER BY m.match_date ASC, m.fixture_id ASC
         """,
-        (MLS_LEAGUE_ID,),
+        (ACTIVE_CONFIG.version, MLS_LEAGUE_ID),
     )
     matches = _rows(cursor)
     values = []

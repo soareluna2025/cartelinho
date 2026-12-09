@@ -127,6 +127,30 @@ def test_completed_display_history_keeps_ft_aet_and_pen_results():
     assert [row["status_short"] for row in rows] == ["FT", "AET", "PEN"]
 
 
+def test_recent_played_lambda_uses_only_active_formula_snapshots(monkeypatch):
+    from backend.leagues.mls import screens
+
+    class Cursor:
+        description = [("fixture_id",), ("match_date",), ("match_day",),
+                       ("home_team_id",), ("away_team_id",), ("home_goals",),
+                       ("away_goals",), ("competition_phase",), ("lambda_home",),
+                       ("lambda_away",), ("lambda_total",)]
+        def __init__(self):
+            self.calls = []
+        def execute(self, query, params=None):
+            self.calls.append((query, params))
+        def fetchall(self):
+            return []
+
+    cursor = Cursor()
+    monkeypatch.setattr(screens, "_read_history", lambda cursor: [])
+    screens._read_recent_played_lambda_30d(cursor)
+
+    query, params = cursor.calls[-1]
+    assert "s.formula_version = %s" in query
+    assert params == (screens.ACTIVE_CONFIG.version, screens.MLS_LEAGUE_ID)
+
+
 def test_forecast_summary_uses_only_future_pre_kickoff_snapshots():
     from backend.leagues.mls import screens
     from backend.leagues.mls.screens import _read_forecast_lambda_30d
