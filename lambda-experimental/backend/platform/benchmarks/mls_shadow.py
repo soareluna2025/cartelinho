@@ -317,17 +317,17 @@ def build_shadow_predictions(
             fixture, mixed_history, totals[0] / totals[2], totals[1] / totals[2],
             candidate_config,
         )
-        cutoff_day = (datetime.fromisoformat(fixture_day) - timedelta(days=365)).date()
-        mixed_12m = [
+        cutoff_day = (datetime.fromisoformat(fixture_day) - timedelta(days=730)).date()
+        mixed_24m = [
             row for row in mixed_rows
             if datetime.fromisoformat(_day(row)).date() >= cutoff_day
         ]
         opponent_candidate = None
-        if len(mixed_12m) >= 30:
-            league_home = sum(float(row["home_goals"]) for row in mixed_12m) / len(mixed_12m)
-            league_away = sum(float(row["away_goals"]) for row in mixed_12m) / len(mixed_12m)
+        if len(mixed_24m) >= 30:
+            league_home = sum(float(row["home_goals"]) for row in mixed_24m) / len(mixed_24m)
+            league_away = sum(float(row["away_goals"]) for row in mixed_24m) / len(mixed_24m)
             opponent_candidate = _opponent_strength_prediction(
-                fixture, mixed_12m, league_home, league_away,
+                fixture, mixed_24m, league_home, league_away,
                 opponent_decay, opponent_prior_matches,
             )
         # The shadow candidate combines E3 opponent adjustment with E4's
@@ -364,7 +364,7 @@ def build_shadow_predictions(
                 "baseline_away": float(active["baseline_away"]),
                 "report": {
                     "sample": prediction.get("sample"),
-                    "calculation_basis": "FT regular-season matches before fixture day",
+                    "calculation_basis": "all completed MLS goal matches before fixture day",
                     "xg_source": xg_source if role == "candidate" else None,
                     "xg_weight": xg_weight if role == "candidate" else None,
                     "feature_weights": (feature_weights or {}) if role == "candidate" else {},
