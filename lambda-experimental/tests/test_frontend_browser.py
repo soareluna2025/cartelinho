@@ -158,21 +158,24 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.screenshot(path=str(artifacts / "03-home-expanded-390x844.png"), full_page=False)
         expect(page.locator("#usaPanel")).to_be_visible()
         assert page.locator("#usaPanel").evaluate("(panel) => panel.parentElement.id") == "usaCard"
-        expect(page.get_by_text("Major League Soccer")).to_be_visible()
+        expect(page.get_by_text("MLS – Total")).to_be_visible()
+        expect(page.get_by_text("MLS – Vest")).to_be_visible()
+        expect(page.get_by_text("MLS – Est")).to_be_visible()
+        expect(page.locator("#usaPanel")).not_to_contain_text("Goluri / meci")
+        expect(page.locator("#usaPanel")).not_to_contain_text("λ mediu · program 30 zile")
         logo_url = "https://media.api-sports.io/football/leagues/253.png"
-        for selector in ("#usaPanel > .row > img[alt='Sigla Major League Soccer']",
-                         "#openWest > img[alt='Sigla Major League Soccer']",
-                         "#openEast > img[alt='Sigla Major League Soccer']"):
+        for selector in ("#usaToggle > img[alt='Logo MLS']",
+                         "#openLambda .mls-logo", "#openWest .mls-logo", "#openEast .mls-logo"):
             logo = page.locator(selector)
             expect(logo).to_have_count(1)
             expect(logo).to_be_visible()
             expect(logo).to_have_attribute("src", logo_url)
             assert logo.evaluate("(img) => img.tagName.toLowerCase() === 'img'")
             box = logo.bounding_box()
-            assert box is not None and box["width"] == 44 and box["height"] == 44
-        expect(page.locator("#leagueHistoricalGoals")).to_have_text("2,71")
-        expect(page.locator("#leagueLambda")).to_have_text("2,84")
-        expect(page.locator("#leagueLambdaCoverage")).to_have_text("10 / 12 meciuri cu snapshot")
+            assert box is not None and box["width"] == 36 and box["height"] == 36
+            assert logo.evaluate("(img) => getComputedStyle(img).borderRadius") == "0px"
+            assert logo.evaluate("(img) => getComputedStyle(img).clipPath") == "none"
+        expect(page.locator("#countryLambda")).to_have_text("2,84")
         page.screenshot(path=str(artifacts / "04-usa-expanded-390x844.png"), full_page=False)
         page.locator("#usaToggle").click()
         expect(page.locator("#usaPanel")).to_be_hidden()
@@ -182,7 +185,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
 
         page.locator("#openLambda").click()
         expect(page.locator("#conference")).to_be_visible()
-        expect(page.locator("#conferenceTitle")).to_have_text("Clasament Lambda")
+        expect(page.locator("#conferenceTitle")).to_have_text("MLS – Total")
         expect(page.locator("#teams button.team")).to_have_count(30)
         expect(page.locator("#teams button.team").first.locator(".pos")).to_have_text("1")
         expect(page.locator("#teams button.team").first.locator(".name")).to_have_text("Lambda Team 1")
@@ -190,7 +193,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.locator('[data-back="home"]').click()
         page.locator("#openWest").click()
         expect(page.locator("#conference")).to_be_visible()
-        expect(page.locator("#conferenceTitle")).to_have_text("Clasament oficial · Vest")
+        expect(page.locator("#conferenceTitle")).to_have_text("MLS – Vest")
         expect(page.locator("#teams button.team")).to_have_count(15)
         first_logo = page.locator("#teams button.team img").first
         expect(first_logo).to_have_attribute("src", "https://cdn.example/west-0.png")
@@ -262,7 +265,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.locator('[data-back="home"]').click()
         expect(page.locator("#home")).to_be_visible()
         page.locator("#openEast").click()
-        expect(page.locator("#conferenceTitle")).to_have_text("Clasament oficial · Est")
+        expect(page.locator("#conferenceTitle")).to_have_text("MLS – Est")
         expect(page.locator("#teams button.team")).to_have_count(15)
         page.screenshot(path=str(artifacts / "06-east-standings-390x844.png"), full_page=False)
         page.locator("#teams button.team").last.click()
