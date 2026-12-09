@@ -167,6 +167,35 @@ def _record(stats: dict[str, Any], prediction: dict[str, float] | None,
     stats[f"{phase}_matches"] += 1
 
 
+
+def _mixed_target(goals: Any, xg: Any, weight: float) -> float:
+    """Blend a single observed goal target with xG; missing xG falls back to goals."""
+    actual = float(goals)
+    if xg is None:
+        return actual
+    try:
+        expected = float(xg)
+    except (TypeError, ValueError):
+        return actual
+    if expected < 0:
+        return actual
+    return (1.0 - float(weight)) * actual + float(weight) * expected
+
+
+def _append_mixed_target(history, batch, weight: float, home_key: str, away_key: str) -> None:
+    """Append mixed targets to the same venue-specific rating history as goals."""
+    for row in batch:
+        home, away = _team_id(row, "home"), _team_id(row, "away")
+        if not home or not away:
+            continue
+        hg = _mixed_target(row["home_goals"], row.get(home_key), weight)
+        ag = _mixed_target(row["away_goals"], row.get(away_key), weight)
+        history[(home, "home_scored")].append(hg)
+        history[(home, "home_conceded")].append(ag)
+        history[(away, "away_scored")].append(ag)
+        history[(away, "away_conceded")].append(hg)
+
+
 def _append_xg(history, totals: list[float], batch: list[dict[str, Any]],
                home_key: str, away_key: str) -> None:
     for row in batch:
