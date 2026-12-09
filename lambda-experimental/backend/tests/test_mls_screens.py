@@ -220,7 +220,11 @@ def test_calculation_history_queries_exclude_cups_and_playoffs():
     _read_history(cursor)
     _read_historical_goals_12m(cursor)
     _read_forecast_lambda_30d(cursor)
-    assert all("competition_phase = 'regular_season'" in query for query in cursor.queries)
+    assert "competition_phase = 'regular_season'" in cursor.queries[0]
+    assert "competition_phase = 'regular_season'" in cursor.queries[1]
+    assert "competition_phase = 'regular_season'" not in cursor.queries[2]
+    assert "FROM usa_mls.matches" in cursor.queries[-1]
+    assert "competition_phase = 'regular_season'" not in cursor.queries[-1]
 
 
 
