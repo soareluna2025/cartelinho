@@ -204,9 +204,7 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
     git -C "$ROOT" show "$COMMIT:lambda-experimental/frontend/index.html" > "$TMP_HTML"
     grep -Fq 'selectedAway' "$TMP_HTML" || fail "Frontend candidate lacks selectedAway venue logic."
     grep -Fq 'grid.append(homeSide,center,awaySide)' "$TMP_HTML" || fail "Frontend candidate lacks home/away side ordering."
-    if grep -Fq 'xG: American Soccer Analysis, CC BY-SA 4.0' "$TMP_HTML"; then
-        fail "Frontend candidate unexpectedly restores the removed attribution footer."
-    fi
+    grep -Fq 'xG: American Soccer Analysis, CC BY-SA 4.0' "$TMP_HTML" || fail "Frontend candidate is missing the required ASA xG attribution."
     chown --reference="$LIVE_HTML" "$TMP_HTML"
     chmod --reference="$LIVE_HTML" "$TMP_HTML"
     mv -f "$TMP_HTML" "$LIVE_HTML"
