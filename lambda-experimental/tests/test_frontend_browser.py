@@ -200,7 +200,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
 
         page.locator("#openLambda").click()
         expect(page.locator("#conference")).to_be_visible()
-        expect(page.locator("#conferenceTitle")).to_have_text("MLS – Total")
+        expect(page.locator("#conferenceTitle")).to_have_text("MLS TOTAL")
         expect(page.locator("#teams button.team")).to_have_count(30)
         expect(page.locator("#teams button.team").first.locator(".pos")).to_have_text("1")
         expect(page.locator("#teams button.team").first.locator(".name")).to_have_text("Lambda Team 1")
@@ -208,7 +208,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.locator('[data-back="home"]').click()
         page.locator("#openWest").click()
         expect(page.locator("#conference")).to_be_visible()
-        expect(page.locator("#conferenceTitle")).to_have_text("MLS – Vest")
+        expect(page.locator("#conferenceTitle")).to_have_text("MLS VEST")
         expect(page.locator("#teams button.team")).to_have_count(15)
         first_logo = page.locator("#teams button.team img").first
         expect(first_logo).to_have_attribute("src", "https://cdn.example/west-0.png")
@@ -280,7 +280,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.locator('[data-back="home"]').click()
         expect(page.locator("#home")).to_be_visible()
         page.locator("#openEast").click()
-        expect(page.locator("#conferenceTitle")).to_have_text("MLS – Est")
+        expect(page.locator("#conferenceTitle")).to_have_text("MLS EST")
         expect(page.locator("#teams button.team")).to_have_count(15)
         page.screenshot(path=str(artifacts / "06-east-standings-390x844.png"), full_page=False)
         page.locator("#teams button.team").last.click()
