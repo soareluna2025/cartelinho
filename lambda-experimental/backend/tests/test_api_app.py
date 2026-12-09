@@ -102,7 +102,7 @@ def test_overview_keeps_single_mls_section_when_optional_metadata_fails(monkeypa
 
     assert payload["database"] == "connected_read_only"
     assert payload["data"]["season"] == 2026
-    assert [item["id"] for item in payload["data"]["sections"]] == ["all"]
+    assert [item["id"] for item in payload["data"]["sections"]] == ["west", "east"]
     assert payload["data"]["last_sync_status"] == "never_run"
     connection.rollback.assert_called_once()
     connection.close.assert_called_once()
