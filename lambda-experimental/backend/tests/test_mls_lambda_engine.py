@@ -139,10 +139,10 @@ def test_database_snapshot_refreshes_before_kickoff_and_freezes_after():
 
 
 
-def test_non_regular_competitions_are_excluded_from_engine_calculations():
+def test_all_mls_competition_phases_are_included_in_engine_calculations():
     rows = make_rows()
     rows[0]["competition_phase"] = "playoff"
     rows[1]["competition_phase"] = "cup"
     rows[2]["competition_phase"] = "unknown"
     result = run_chronological_engine(rows)
-    assert result["matches_loaded"] == len(rows) - 3
+    assert result["matches_loaded"] == len(rows)

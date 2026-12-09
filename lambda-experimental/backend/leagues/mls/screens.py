@@ -172,7 +172,7 @@ def _resolve_group_name(cursor, group: str, season: int | None) -> str | None:
 
 
 def _read_history(cursor) -> list[dict[str, Any]]:
-    """Read regulation-time FT history only; this is the canonical Lambda input."""
+    """Read all completed MLS goal results for the canonical Lambda input."""
     cursor.execute(
         """
         SELECT fixture_id::text AS fixture_id,
@@ -187,8 +187,7 @@ def _read_history(cursor) -> list[dict[str, Any]]:
                status_short
         FROM usa_mls.matches
         WHERE league_id = %s
-          AND status_short = 'FT'
-          AND competition_phase = 'regular_season'
+          AND status_short IN ('FT', 'AET', 'PEN')
           AND home_team_id IS NOT NULL
           AND away_team_id IS NOT NULL
           AND home_goals IS NOT NULL
@@ -238,8 +237,7 @@ def _read_historical_goals_12m(cursor) -> dict[str, Any]:
                AVG(home_goals),
                AVG(away_goals)
         FROM usa_mls.matches
-        WHERE league_id = %s AND status_short = 'FT'
-          AND competition_phase = 'regular_season'
+        WHERE league_id = %s AND status_short IN ('FT', 'AET', 'PEN')
           AND match_date >= NOW() - INTERVAL '12 months'
           AND match_date <= NOW()
           AND home_goals IS NOT NULL AND away_goals IS NOT NULL
@@ -636,7 +634,7 @@ def overview() -> dict[str, Any]:
             total = historical_goals["total_goals_per_match"]
 
             phase = calendar_data.get("selected_phase")
-            sections = _sections_from_phase(phase, available_groups)
+            sections = [{"id": "all", "name": "MLS", "available": bool(season), "kind": "overall"}]
 
             # Job telemetry is supplementary; its failure must never hide league sections.
             job_state: dict[str, dict[str, Any]] = {}
@@ -791,29 +789,40 @@ def standings(group: str) -> dict[str, Any]:
             season = _latest_season(cursor)
             if season is None:
                 return {"data": [], "season": None, "database": "connected_read_only"}
-            group_name = _resolve_group_name(cursor, group, season)
-            if group_name is None:
+            group_name = None if group == "all" else _resolve_group_name(cursor, group, season)
+            if group != "all" and group_name is None:
                 error = "single_table_group_not_configured" if group == "overall" else "unknown_standings_group"
                 return {"data": [], "season": season, "error": error,
                         "database": "connected_read_only"}
-            cursor.execute(
-                """
-                WITH latest AS (
-                    SELECT team_id, team_name, rank,
-                           ROW_NUMBER() OVER (
-                               PARTITION BY team_id
-                               ORDER BY rank ASC
-                           ) AS row_number
+            if group == "all":
+                cursor.execute(
+                    """
+                    SELECT DISTINCT ON (team_id) team_id, team_name, NULL::integer AS rank
                     FROM usa_mls.standings
-                    WHERE league_id = %s AND season = %s AND group_name = %s
+                    WHERE league_id = %s AND season = %s
+                    ORDER BY team_id, rank ASC NULLS LAST, team_name ASC
+                    """,
+                    (MLS_LEAGUE_ID, season),
                 )
-                SELECT team_id, team_name, rank
-                FROM latest
-                WHERE row_number = 1
-                ORDER BY rank ASC NULLS LAST, team_name ASC
-                """,
-                (MLS_LEAGUE_ID, season, group_name),
-            )
+            else:
+                cursor.execute(
+                    """
+                    WITH latest AS (
+                        SELECT team_id, team_name, rank,
+                               ROW_NUMBER() OVER (
+                                   PARTITION BY team_id
+                                   ORDER BY rank ASC
+                               ) AS row_number
+                        FROM usa_mls.standings
+                        WHERE league_id = %s AND season = %s AND group_name = %s
+                    )
+                    SELECT team_id, team_name, rank
+                    FROM latest
+                    WHERE row_number = 1
+                    ORDER BY rank ASC NULLS LAST, team_name ASC
+                    """,
+                    (MLS_LEAGUE_ID, season, group_name),
+                )
             teams = _rows(cursor)
             logos = _read_logo_map(cursor, season)
             history = _read_history(cursor)
@@ -826,8 +835,26 @@ def standings(group: str) -> dict[str, Any]:
                 "position": row["rank"],
                 "team_logo": logos.get(str(row["team_id"])),
                 "lambda": _format_lambda(value),
+                "_lambda_sort": value,
             })
-        return {"data": data, "season": season, "group_name": group_name,
+        if group == "all":
+            data.sort(key=lambda item: (
+                item["_lambda_sort"] is None,
+                -(item["_lambda_sort"] or 0.0),
+                str(item["name"]).casefold(),
+            ))
+            rank = 0
+            for item in data:
+                value = item.pop("_lambda_sort")
+                if value is None:
+                    item["position"] = "—"
+                else:
+                    rank += 1
+                    item["position"] = rank
+        else:
+            for item in data:
+                item.pop("_lambda_sort", None)
+        return {"data": data, "season": season, "group_name": group_name or "MLS",
                 "lambda": "—", "database": "connected_read_only"}
     except Exception:
         return {"data": [], "lambda": "—", "database": "unavailable"}

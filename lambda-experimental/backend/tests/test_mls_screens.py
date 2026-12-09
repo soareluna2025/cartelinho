@@ -102,8 +102,8 @@ def test_lambda_history_uses_only_regulation_time_ft_matches():
     cursor = Cursor()
     rows = _read_history(cursor)
 
-    assert "status_short = 'FT'" in cursor.query
-    assert "AET" not in cursor.query and "PEN" not in cursor.query
+    assert "status_short IN ('FT', 'AET', 'PEN')" in cursor.query
+    assert "competition_phase = 'regular_season'" not in cursor.query
     assert [row["status_short"] for row in rows] == ["FT"]
 
 
@@ -202,7 +202,7 @@ def test_future_fixtures_exclude_terminal_and_cancelled_statuses(monkeypatch):
 
 
 
-def test_calculation_history_queries_exclude_cups_and_playoffs():
+def test_calculation_history_queries_include_all_completed_mls_phases():
     from backend.leagues.mls.screens import _read_history, _read_historical_goals_12m, _read_forecast_lambda_30d
 
     class Cursor:
@@ -220,8 +220,10 @@ def test_calculation_history_queries_exclude_cups_and_playoffs():
     _read_history(cursor)
     _read_historical_goals_12m(cursor)
     _read_forecast_lambda_30d(cursor)
-    assert "competition_phase = 'regular_season'" in cursor.queries[0]
-    assert "competition_phase = 'regular_season'" in cursor.queries[1]
+    assert "competition_phase = 'regular_season'" not in cursor.queries[0]
+    assert "competition_phase = 'regular_season'" not in cursor.queries[1]
+    assert "status_short IN ('FT', 'AET', 'PEN')" in cursor.queries[0]
+    assert "status_short IN ('FT', 'AET', 'PEN')" in cursor.queries[1]
     assert "competition_phase = 'regular_season'" not in cursor.queries[2]
     assert "FROM usa_mls.matches" in cursor.queries[-1]
     assert "competition_phase = 'regular_season'" not in cursor.queries[-1]

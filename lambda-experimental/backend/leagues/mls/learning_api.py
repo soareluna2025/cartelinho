@@ -48,8 +48,7 @@ def _read_mls_history(cursor: Any) -> list[dict[str, Any]]:
                away_team_id::text AS away_team_id,
                home_goals, away_goals
         FROM usa_mls.matches
-        WHERE league_id = %s AND status_short = 'FT'
-          AND competition_phase = 'regular_season'
+        WHERE league_id = %s AND status_short IN ('FT', 'AET', 'PEN')
           AND match_date IS NOT NULL
           AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
           AND home_goals IS NOT NULL AND away_goals IS NOT NULL
@@ -147,7 +146,7 @@ def _played_lambda_coverage(cursor: Any, history_rows: list[dict[str, Any]]) -> 
         "with_lambda_by_phase": with_lambda,
         "without_lambda_by_phase": without_lambda,
         "without_lambda_due_to_insufficient_history_by_phase": insufficient_history,
-        "exception": "only matches without sufficient regular-season history may lack Lambda",
+        "exception": "only matches without sufficient prior MLS goal history may lack Lambda",
     }
 
 
@@ -183,7 +182,7 @@ def run_learning_job() -> dict[str, Any]:
         with connection.cursor() as cursor:
             rows = _read_mls_history(cursor)
             if not rows:
-                raise RuntimeError("No completed MLS FT history was returned")
+                raise RuntimeError("No completed MLS goal history was returned")
             active = run_chronological_engine(rows, ACTIVE_CONFIG)
             fixtures, fixtures_access = _read_upcoming_fixtures(cursor)
             snapshots = persist_database_snapshots(

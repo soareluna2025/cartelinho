@@ -32,9 +32,6 @@ def _valid_match(row: dict[str, Any]) -> bool:
     try:
         home, away = _team_id(row, "home"), _team_id(row, "away")
         hg, ag = row["home_goals"], row["away_goals"]
-        phase = row.get("competition_phase")
-        if phase is not None and phase != "regular_season":
-            return False
         return bool(home and away and home != away and _day(row)
                     and isinstance(hg, int) and not isinstance(hg, bool) and hg >= 0
                     and isinstance(ag, int) and not isinstance(ag, bool) and ag >= 0)
@@ -99,7 +96,7 @@ def _calculate_from_state(row: dict[str, Any],
         "baseline_home": round(league_home_avg, 6),
         "baseline_away": round(league_away_avg, 6),
         "formula_version": config.version,
-        "calculation_basis": "fixtures_history_FT_before_match_day",
+        "calculation_basis": "all_completed_mls_goal_matches_before_match_day",
     }
 
 
@@ -197,7 +194,7 @@ def run_chronological_engine(rows: Iterable[dict[str, Any]],
 def calculate_fixture_lambda(history_rows: Iterable[dict[str, Any]],
                               fixture: dict[str, Any],
                               config: LambdaConfig = ACTIVE_CONFIG) -> dict[str, Any] | None:
-    """Calculate a scheduled fixture using only FT matches before its UTC day."""
+    """Calculate a fixture using all completed MLS goal matches before its UTC day."""
     if not _day(fixture):
         return None
     prior = [dict(row) for row in history_rows

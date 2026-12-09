@@ -270,7 +270,7 @@ function teamMatchCard(m,teamName,teamLogo,upcoming){
  center.append(text('div',upcoming?'team-match-programmed':'team-match-score',upcoming?statusLabel:(m.score??'—')));
  if(upcoming&&m.status_short&&m.status_short!=='NS'&&m.status_long)center.append(text('div','team-match-retro',m.status_long));
  if(m.lambda_source==='retroactiv')center.append(text('div','team-match-retro','retroactiv'));
- else if(m.lambda_source==='calculat')center.append(text('div','team-match-retro','calculat din sezonul regulat'));
+ else if(m.lambda_source==='calculat')center.append(text('div','team-match-retro','calculat din istoricul MLS'));
  if(m.lambda_reason)center.append(text('div','team-match-retro',m.lambda_reason));
  center.append(text('div','team-match-total-label','Λ total'),text('div','team-match-total',lambdaText(m.lambda_total)));
  grid.append(homeSide,center,awaySide);card.append(grid);
