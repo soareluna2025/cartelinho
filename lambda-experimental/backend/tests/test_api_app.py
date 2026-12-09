@@ -452,15 +452,14 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     html = response.text
     assert 'id="splash"' in html
     assert 'class="mark">Λ</span>' in html
-    assert "Major League Soccer" in html
     assert "Lambda total MLS" not in html
-    assert 'id="leagueHistoricalGoals"' in html
-    assert 'id="leagueLambda"' in html
-    assert "Goluri / meci · 12 luni" in html
-    assert "λ mediu · program 30 zile" in html
-    assert "forecast_lambda_30d" in html
-    assert 'id="leagueLambdaLabel"' in html
-    assert "recent_played_matches_last_30_days" in html
+    assert 'id="countryLambda"' in html
+    assert 'class="country-mls">MLS</span>' in html
+    assert 'alt="Logo MLS"' in html
+    assert 'id="leagueHistoricalGoals"' not in html
+    assert 'id="leagueLambda"' not in html
+    assert "Goluri / meci · 12 luni" not in html
+    assert "λ mediu · program 30 zile" not in html
     assert "m.lambda_source==='retroactiv'" in html
     assert "calculat din sezonul regulat" in html
     assert "m.lambda_reason" in html
@@ -468,10 +467,10 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert 'id="usaPanel"' in html
     assert 'id="usaToggle" type="button" aria-expanded="false"' in html
     assert '<div class="usa-card-content" id="usaPanel" hidden>' in html
-    assert "Clasament Lambda" in html
+    assert "MLS – Total" in html
     assert "Toate cele 30 de echipe · ordonate după Λ" in html
-    assert "Clasament oficial · Est" in html
-    assert "Clasament oficial · Vest" in html
+    assert "MLS – Est" in html
+    assert "MLS – Vest" in html
     assert "button.id=section.id==='all'?'openLambda'" in html
     assert "section.id==='west'?'openWest':'openEast'" in html
     assert "section.id==='west'?'openWest'" in html
