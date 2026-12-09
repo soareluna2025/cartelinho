@@ -1009,17 +1009,42 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
         "season_checks": opponent_strength_checks,
     }
 
-    # Same held-out fixtures, with a paired candidate-minus-baseline interval.
+    # Same held-out fixtures, with paired candidate-minus-baseline intervals.
     same_match_comparison = []
     for report in reports:
         season = report["season"]
         for feature, result in report["features"].items():
-            metrics = result.get("test") or {}
+            for candidate in result.get("candidates", []):
+                metrics = candidate.get("test") or {}
+                if not metrics or not metrics.get("evaluated_matches"):
+                    continue
+                same_match_comparison.append({
+                    "season": season, "candidate": feature,
+                    "parameter": candidate.get("parameter"),
+                    "selected_parameter": result.get("selected_parameter"),
+                    "selected": candidate.get("parameter") == result.get("selected_parameter"),
+                    "n": metrics["evaluated_matches"],
+                    "baseline_12m_deviance": metrics.get("baseline_12m_poisson_deviance_per_match"),
+                    "active_formula_deviance": metrics.get("active_formula_deviance_per_match"),
+                    "candidate_deviance": metrics.get("model_poisson_deviance_per_match"),
+                    "deviance_improvement_vs_baseline": metrics.get("deviance_improvement_vs_12m_baseline"),
+                    "deviance_improvement_ci95": metrics.get("deviance_improvement_ci95"),
+                    "mean_lambda_home": metrics.get("mean_lambda_home"),
+                    "mean_lambda_away": metrics.get("mean_lambda_away"),
+                    "mean_actual_home_goals": metrics.get("mean_actual_home_goals"),
+                    "mean_actual_away_goals": metrics.get("mean_actual_away_goals"),
+                })
+    for report in opponent_strength_reports:
+        selected = report.get("selected_parameters")
+        for candidate in report.get("candidates", []):
+            metrics = candidate.get("test") or {}
             if not metrics or not metrics.get("evaluated_matches"):
                 continue
+            params = {"decay": candidate["decay"], "prior_matches": candidate["prior_matches"]}
             same_match_comparison.append({
-                "season": season, "candidate": feature,
-                "selected_parameter": result.get("selected_parameter"),
+                "season": report["season"], "candidate": "opponent_strength",
+                "parameter": params, "selected_parameter": selected,
+                "selected": params == selected,
                 "n": metrics["evaluated_matches"],
                 "baseline_12m_deviance": metrics.get("baseline_12m_poisson_deviance_per_match"),
                 "active_formula_deviance": metrics.get("active_formula_deviance_per_match"),
@@ -1031,24 +1056,6 @@ def run_database_feature_benchmarks(seasons: tuple[int, ...] = TEST_SEASONS) -> 
                 "mean_actual_home_goals": metrics.get("mean_actual_home_goals"),
                 "mean_actual_away_goals": metrics.get("mean_actual_away_goals"),
             })
-    for report in opponent_strength_reports:
-        metrics = report.get("test") or {}
-        if not metrics or not metrics.get("evaluated_matches"):
-            continue
-        same_match_comparison.append({
-            "season": report["season"], "candidate": "opponent_strength",
-            "selected_parameter": report.get("selected_parameters"),
-            "n": metrics["evaluated_matches"],
-            "baseline_12m_deviance": metrics.get("baseline_12m_poisson_deviance_per_match"),
-            "active_formula_deviance": metrics.get("active_formula_deviance_per_match"),
-            "candidate_deviance": metrics.get("model_poisson_deviance_per_match"),
-            "deviance_improvement_vs_baseline": metrics.get("deviance_improvement_vs_12m_baseline"),
-            "deviance_improvement_ci95": metrics.get("deviance_improvement_ci95"),
-            "mean_lambda_home": metrics.get("mean_lambda_home"),
-            "mean_lambda_away": metrics.get("mean_lambda_away"),
-            "mean_actual_home_goals": metrics.get("mean_actual_home_goals"),
-            "mean_actual_away_goals": metrics.get("mean_actual_away_goals"),
-        })
 
     writer = connect_lambda_writer()
     try:
