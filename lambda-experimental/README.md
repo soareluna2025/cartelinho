@@ -15,7 +15,7 @@ Datele interfeței provin din baza izolată PostgreSQL `14-lambda`. Dacă o valo
 
 ## Motorul MLS
 
-Formula activă rămâne W20/P8: maximum 20 de observații pe echipă și rol de teren, cu prior de 8 meciuri. Ratele de atac și apărare sunt estimate separat acasă/deplasare și regularizate către media ligii. Experimentele de recență compară ferestre de 24 luni cu half-life 90/180/365 zile; niciun candidat nu este activat fără validare cronologică. Calculul istoric este cronologic și exclude meciurile din aceeași zi sau din viitor. Sunt necesare cel puțin trei observații pentru fiecare componentă atac/apărare; în lipsa lor rezultatul rămâne indisponibil.
+Formula activă rămâne W20/P8: maximum 20 de observații pe echipă și rol de teren, cu prior de 8 meciuri. Ratele de atac și apărare sunt estimate separat acasă/deplasare și regularizate către media ligii. Experimentele de recență compară ferestre de 24 luni cu half-life 90/180/365 zile; candidatul shadow testează și o ajustare H2H conservatoare. Niciun candidat nu este activat fără validare cronologică. Calculul istoric este cronologic și exclude meciurile din aceeași zi sau din viitor. Sunt necesare cel puțin trei observații pentru fiecare componentă atac/apărare; în lipsa lor rezultatul rămâne indisponibil.
 
 - Lambda pentru meci: `lambda_home`, `lambda_away`, `lambda_total`, cu `lambda_total = lambda_home + lambda_away`.
 - Lambda pentru echipă: media ratelor regularizate de goluri marcate acasă și în deplasare.

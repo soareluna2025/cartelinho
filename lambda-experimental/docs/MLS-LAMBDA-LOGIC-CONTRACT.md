@@ -73,7 +73,7 @@ The active formula is fixed. Calibration does not automatically promote a candid
 ## 6. Not active in the formula
 
 The following are not active formula inputs:
-- direct head-to-head adjustment (H2H is displayed separately, not blended into active Lambda);
+- direct head-to-head adjustment in the active Lambda (a conservative, venue-specific H2H shrinkage is being evaluated only as a shadow candidate);
 - player availability/injury adjustments (no verified pre-match availability feed is synchronized);
 - ASA xG;
 - Elefant match-stats xG;
