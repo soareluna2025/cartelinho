@@ -4,10 +4,12 @@ from __future__ import annotations
 import json
 
 from backend.leagues.mls.learning_api import run_learning_job
+from backend.platform.benchmarks.mls_shadow import run_shadow_cycle
 
 
 def main() -> int:
     report = run_learning_job()
+    shadow = run_shadow_cycle()
     print(json.dumps({
         "engine_id": report["engine_id"],
         "generated_at": report["generated_at"],
@@ -17,6 +19,7 @@ def main() -> int:
         "fixtures_access": report["fixtures_access"],
         "scheduled_snapshots": report["scheduled_snapshots"],
         "promotion_status": report["promotion_status"],
+        "shadow": shadow,
     }, ensure_ascii=False))
     return 0
 
