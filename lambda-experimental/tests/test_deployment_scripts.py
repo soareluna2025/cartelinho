@@ -235,7 +235,7 @@ def test_existing_updater_applies_read_only_acl_before_fetch_and_sync():
     updater = (DEPLOY / "update-existing-install.sh").read_text()
     grant_end = updater.index("DO $readonly_access$")
     grant_end = updater.index("$readonly_access$;", grant_end)
-    fetch = updater.index('git -C "$ROOT" fetch')
+    fetch = updater.index('git -C "$ROOT" fetch', grant_end)
     sync = updater.index("--unit=lambda-sync-initial")
     assert grant_end < fetch < sync
     assert "SOURCE_PORT=5432" in updater
