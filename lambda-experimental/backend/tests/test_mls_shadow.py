@@ -12,7 +12,7 @@ from backend.platform.benchmarks.mls_shadow import (
 
 def _shadow_history():
     rows = []
-    start = datetime(2024, 1, 1)
+    start = datetime(2025, 6, 1)
     for index in range(50):
         day = (start + timedelta(days=index * 3)).date().isoformat()
         home, away = (1, 2) if index % 2 == 0 else (2, 1)
