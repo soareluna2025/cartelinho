@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 from math import sqrt
 from typing import Any, Iterable
@@ -10,28 +11,77 @@ from typing import Any, Iterable
 from psycopg2.extras import Json
 
 from backend.leagues.mls.engine import (
-    ACTIVE_CONFIG, LambdaConfig, _poisson_deviance, calculate_fixture_lambda,
+    ACTIVE_CONFIG, LambdaConfig, _calculate_from_state, _day, _poisson_deviance,
+    _team_id, calculate_fixture_lambda,
 )
+from backend.platform.benchmarks.mls_feature_candidates import _blend, _mixed_target
+from backend.platform.benchmarks.mls_feature_data import add_derived_features
 from backend.platform.db.lambda_database import connect_lambda_read_only, connect_lambda_writer
 
 HISTORY_SQL = """
-SELECT fixture_id, season, match_date::date AS match_day,
-       home_team_id, away_team_id, home_goals, away_goals,
-       competition_phase
-FROM usa_mls.matches
-WHERE league_id = 253 AND status_short = 'FT'
-  AND competition_phase = 'regular_season'
-  AND match_date IS NOT NULL
-ORDER BY match_date, fixture_id
+SELECT m.fixture_id, m.season, m.match_date::date AS match_day,
+       m.home_team_id, m.away_team_id, m.home_goals, m.away_goals,
+       m.competition_phase, stats.home_xg AS match_stats_home_xg,
+       stats.away_xg AS match_stats_away_xg,
+       asa.home_xg AS asa_home_xg, asa.away_xg AS asa_away_xg
+FROM usa_mls.matches m
+LEFT JOIN usa_mls.match_stats_xg stats
+       ON stats.fixture_id = m.fixture_id
+      AND stats.reconciliation_status = 'matched'
+LEFT JOIN LATERAL (
+    SELECT matched.home_xg, matched.away_xg
+    FROM usa_mls.match_xg matched
+    WHERE matched.fixture_id = m.fixture_id
+      AND matched.reconciliation_status = 'matched'
+    ORDER BY matched.retrieved_at DESC, matched.asa_game_id
+    LIMIT 1
+) asa ON TRUE
+WHERE m.league_id = 253 AND m.status_short = 'FT'
+  AND m.competition_phase = 'regular_season'
+  AND m.match_date IS NOT NULL
+ORDER BY m.match_date, m.fixture_id
 """
 UPCOMING_SQL = """
-SELECT fixture_id, season, match_date, match_date::date AS match_day,
-       home_team_id, away_team_id, competition_phase
-FROM usa_mls.matches
-WHERE league_id = 253 AND status_short = 'NS'
-  AND competition_phase = 'regular_season'
-  AND match_date >= CURRENT_DATE
-ORDER BY match_date, fixture_id
+WITH team_matches AS (
+    SELECT home_team_id AS team_id, match_date::date AS match_day
+    FROM usa_mls.matches
+    WHERE league_id = 253 AND status_short = 'FT'
+      AND competition_phase = 'regular_season' AND match_date IS NOT NULL
+    UNION ALL
+    SELECT away_team_id AS team_id, match_date::date AS match_day
+    FROM usa_mls.matches
+    WHERE league_id = 253 AND status_short = 'FT'
+      AND competition_phase = 'regular_season' AND match_date IS NOT NULL
+), team_days AS (
+    SELECT team_id, match_day FROM team_matches
+    WHERE team_id IS NOT NULL GROUP BY team_id, match_day
+), team_rest AS (
+    SELECT team_id, match_day,
+           (match_day - LAG(match_day) OVER (PARTITION BY team_id ORDER BY match_day))::integer AS rest_days
+    FROM team_days
+)
+SELECT m.fixture_id, m.season, m.match_date, m.match_date::date AS match_day,
+       m.home_team_id, m.away_team_id, m.competition_phase,
+       match_venue.latitude AS match_latitude,
+       match_venue.longitude AS match_longitude,
+       match_venue.altitude_m AS match_altitude_m,
+       away_venue.latitude AS away_home_latitude,
+       away_venue.longitude AS away_home_longitude,
+       away_venue.altitude_m AS away_home_altitude_m,
+       home_rest.rest_days AS home_rest_days,
+       away_rest.rest_days AS away_rest_days
+FROM usa_mls.matches m
+LEFT JOIN usa_mls.venues match_venue ON match_venue.venue_id = m.venue_id
+LEFT JOIN usa_mls.teams away_team ON away_team.team_id = m.away_team_id
+LEFT JOIN usa_mls.venues away_venue ON away_venue.venue_id = away_team.venue_id
+LEFT JOIN team_rest home_rest ON home_rest.team_id = m.home_team_id
+      AND home_rest.match_day = m.match_date::date
+LEFT JOIN team_rest away_rest ON away_rest.team_id = m.away_team_id
+      AND away_rest.match_day = m.match_date::date
+WHERE m.league_id = 253 AND m.status_short = 'NS'
+  AND m.competition_phase = 'regular_season'
+  AND m.match_date >= CURRENT_DATE
+ORDER BY m.match_date, m.fixture_id
 """
 CREATE_SHADOW_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS usa_mls.shadow_predictions (
@@ -83,22 +133,52 @@ def build_shadow_predictions(
     upcoming_rows: Iterable[dict[str, Any]],
     candidate_config: LambdaConfig,
     snapshot_at: datetime | None = None,
+    xg_source: str = "asa",
+    xg_weight: float = 0.5,
 ) -> list[dict[str, Any]]:
-    """Freeze active and candidate Lambdas using completed matches before kickoff day."""
+    """Freeze active and goals+xG candidate Lambdas using only prior-day matches."""
+    if xg_source not in ("asa", "match_stats"):
+        raise ValueError("xg_source must be 'asa' or 'match_stats'")
+    home_key = "asa_home_xg" if xg_source == "asa" else "match_stats_home_xg"
+    away_key = "asa_away_xg" if xg_source == "asa" else "match_stats_away_xg"
     history = [dict(row) for row in history_rows]
+    history.sort(key=lambda row: (_day(row), str(row.get("fixture_id", ""))))
     timestamp = snapshot_at or datetime.now(timezone.utc)
     output = []
-    for fixture in upcoming_rows:
-        fixture = dict(fixture)
+    for source_fixture in upcoming_rows:
+        fixture = add_derived_features(dict(source_fixture))
         kickoff = fixture.get("match_date")
-        if not kickoff or fixture.get("fixture_id") is None:
+        fixture_day = _day(fixture)
+        if not kickoff or not fixture_day or fixture.get("fixture_id") is None:
             continue
-        active = calculate_fixture_lambda(history, fixture, ACTIVE_CONFIG)
-        candidate = calculate_fixture_lambda(history, fixture, candidate_config)
-        if active is None or candidate is None:
+        prior = [row for row in history if _day(row) < fixture_day]
+        active = calculate_fixture_lambda(prior, fixture, ACTIVE_CONFIG)
+        if active is None:
             continue
-        baseline_home = float(active["baseline_home"])
-        baseline_away = float(active["baseline_away"])
+        mixed_history = defaultdict(lambda: deque(maxlen=candidate_config.window))
+        totals = [0.0, 0.0, 0.0]
+        for row in prior:
+            home, away = _team_id(row, "home"), _team_id(row, "away")
+            if not home or not away:
+                continue
+            hg = _mixed_target(row["home_goals"], row.get(home_key), xg_weight)
+            ag = _mixed_target(row["away_goals"], row.get(away_key), xg_weight)
+            mixed_history[(home, "home_scored")].append(hg)
+            mixed_history[(home, "home_conceded")].append(ag)
+            mixed_history[(away, "away_scored")].append(ag)
+            mixed_history[(away, "away_conceded")].append(hg)
+            totals[0] += hg
+            totals[1] += ag
+            totals[2] += 1
+        if totals[2] < 30:
+            continue
+        xg_rating = _calculate_from_state(
+            fixture, mixed_history, totals[0] / totals[2], totals[1] / totals[2],
+            candidate_config,
+        )
+        candidate = _blend(active, xg_rating, xg_weight)
+        if candidate is None:
+            continue
         for role, version, prediction in (
             ("active", ACTIVE_CONFIG.version, active),
             ("candidate", candidate_config.version, candidate),
@@ -111,17 +191,18 @@ def build_shadow_predictions(
                 "snapshot_at": timestamp,
                 "lambda_home": float(prediction["lambda_home"]),
                 "lambda_away": float(prediction["lambda_away"]),
-                "baseline_home": baseline_home,
-                "baseline_away": baseline_away,
+                "baseline_home": float(active["baseline_home"]),
+                "baseline_away": float(active["baseline_away"]),
                 "report": {
                     "sample": prediction.get("sample"),
                     "calculation_basis": "FT regular-season matches before fixture day",
+                    "xg_source": xg_source if role == "candidate" else None,
+                    "xg_weight": xg_weight if role == "candidate" else None,
                     "data_leakage": False,
                     "active_formula_changed": False,
                 },
             })
     return output
-
 
 def paired_shadow_metrics(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Summarize paired candidate-vs-12m-baseline deviance after results arrive."""
@@ -185,12 +266,15 @@ def run_shadow_cycle() -> dict[str, Any]:
         read_connection.rollback()
         read_connection.close()
 
+    xg_source = os.environ.get("LAMBDA_SHADOW_XG_SOURCE", "asa")
+    xg_weight = float(os.environ.get("LAMBDA_SHADOW_XG_WEIGHT", "0.5"))
     candidate_config = LambdaConfig(
-        version=os.environ.get("LAMBDA_SHADOW_FORMULA_VERSION", "mls-shadow-w20-p12-v1"),
+        version=os.environ.get("LAMBDA_SHADOW_FORMULA_VERSION", f"mls-shadow-{xg_source}-xg-w{xg_weight:g}-p12-v1"),
         window=int(os.environ.get("LAMBDA_SHADOW_WINDOW", "20")),
         prior_matches=float(os.environ.get("LAMBDA_SHADOW_PRIOR_MATCHES", "12")),
     )
-    predictions = build_shadow_predictions(history, upcoming, candidate_config)
+    predictions = build_shadow_predictions(history, upcoming, candidate_config,
+                                            xg_source=xg_source, xg_weight=xg_weight)
     writer = connect_lambda_writer()
     try:
         with writer.cursor() as cursor:
@@ -218,6 +302,8 @@ def run_shadow_cycle() -> dict[str, Any]:
         "upcoming_fixtures": len(upcoming),
         "snapshots_proposed": len(predictions),
         "candidate_formula_version": candidate_config.version,
+        "candidate_xg_source": xg_source,
+        "candidate_xg_weight": xg_weight,
         "scored_rows_updated": scored_rows,
         "read_only_source": True,
         "write_target": "isolated_lambda.usa_mls.shadow_predictions",
