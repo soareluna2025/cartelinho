@@ -142,6 +142,40 @@ def test_standings_uses_latest_season_rank_and_team_logo(monkeypatch):
     connection.close.assert_called_once()
 
 
+def test_all_mls_standings_are_sorted_by_team_lambda(monkeypatch):
+    from backend.leagues.mls import screens
+
+    connection = MagicMock()
+    connection.closed = False
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = (2026,)
+    cursor.description = [("team_id",), ("team_name",), ("rank",)]
+    cursor.fetchall.side_effect = [
+        [(101, "Vancouver", None), (102, "Chicago", None), (103, "Miami", None)],
+        [(101, "logo-vancouver"), (102, "logo-chicago"), (103, "logo-miami")],
+        [],
+    ]
+    values = {"101": 2.30, "102": 1.60, "103": 0.90}
+    monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
+    monkeypatch.setattr(
+        screens, "calculate_team_lambda",
+        lambda history, team_id: values[str(team_id)],
+    )
+
+    response = client.get("/api/v1/mls/standings/all")
+
+    assert response.status_code == 200
+    teams = response.json()["data"]
+    assert [item["name"] for item in teams] == ["Vancouver", "Chicago", "Miami"]
+    assert [item["position"] for item in teams] == [1, 2, 3]
+    assert [item["lambda"] for item in teams] == ["2,30", "1,60", "0,90"]
+    sql = cursor.execute.call_args_list[1].args[0]
+    assert "DISTINCT ON (team_id)" in sql
+    assert "group_name" not in sql
+    connection.rollback.assert_called_once()
+    connection.close.assert_called_once()
+
+
 def test_east_standings_uses_eastern_conference(monkeypatch):
     from backend.leagues.mls import screens
     connection = MagicMock()
