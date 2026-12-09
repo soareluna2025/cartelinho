@@ -55,7 +55,7 @@ def test_overview_has_total_and_only_west_east(monkeypatch):
     assert payload["data"]["forecast_lambda_30d"]["status"] == "no_pre_match_snapshots"
     assert payload["data"]["forecast_lambda_30d"]["future_fixtures"] == 20
     assert payload["data"]["forecast_lambda_30d"]["lambda_total"] is None
-    assert [item["id"] for item in payload["data"]["sections"]] == ["all"]
+    assert [item["id"] for item in payload["data"]["sections"]] == ["west", "east"]
     assert payload["data"]["season"] == 2025
     assert "Cup" not in response.text
 
