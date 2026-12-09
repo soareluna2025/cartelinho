@@ -154,7 +154,9 @@ def test_web_and_ui_do_not_write_snapshots_or_show_removed_xg_coverage_and_nav()
     assert "lambda_snapshots" in screens
     assert "sourceCoverage" not in frontend
     assert "bottomNav" not in frontend
-    assert "xG: American Soccer Analysis, CC BY-SA 4.0" in frontend
+    assert "xG: American Soccer Analysis, CC BY-SA 4.0" not in frontend
+    assert "American Soccer Analysis" not in frontend
+    assert "xG ASA" not in frontend
     assert "Actualizat la" in frontend
     assert "36*60*60*1000" in frontend
     assert "LAMBDA_SYNC_PGPASSFILE=$SYNC_PASSFILE" in updater
@@ -242,7 +244,12 @@ def test_frontend_only_updater_isolated_from_database_services_and_release_switc
     assert 'git -C "$ROOT" show "$COMMIT:lambda-experimental/frontend/index.html"' in frontend_only
     assert 'grep -Fq \'selectedAway\'' in frontend_only
     assert 'grid.append(homeSide,center,awaySide)' in frontend_only
-    assert 'xG: American Soccer Analysis, CC BY-SA 4.0' in frontend_only
+    assert 'xG: American Soccer Analysis, CC BY-SA 4.0' not in frontend_only
+    assert "American Soccer Analysis" not in frontend_only
+    assert "xG ASA" not in frontend_only
+    assert "Clasament Lambda" in frontend_only
+    assert "Clasament oficial · Est" in frontend_only
+    assert "Clasament oficial · Vest" in frontend_only
     assert 'chown --reference="$LIVE_HTML"' in frontend_only
     assert 'chmod --reference="$LIVE_HTML"' in frontend_only
     assert 'mv -f "$TMP_HTML" "$LIVE_HTML"' in frontend_only
