@@ -112,41 +112,158 @@ for column in fixture_id team_id team_name expected_goals created_at goals_preve
     [[ "$exists" == t ]] || fail "Required source column public.match_stats.$column is missing."
 done
 
-# The only source-database privilege change: one column-level SELECT grant block.
-# No source rows, tables, schemas, or database settings are modified.
+# Grant database-wide read access to existing user objects, while proving that
+# cartelinho_reader has no data-write, object-create, ownership, or inherited rights.
+# All source-database operations below change ACLs only; no source rows or DDL are run.
 runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p "$SOURCE_PORT" -d elefant <<'SQL'
-GRANT SELECT (fixture_id, league_id, season, match_date, home_team_id, home_team_name,
-              away_team_id, away_team_name, venue_id, venue_name, venue_city)
-ON TABLE public.fixtures TO cartelinho_reader;
-GRANT SELECT (fixture_id, league_id, season, match_date, status_short,
-              home_team_id, away_team_id, home_goals, away_goals)
-ON TABLE public.fixtures_history TO cartelinho_reader;
-GRANT SELECT (league_id, season, group_name, team_id, team_name, rank)
-ON TABLE public.standings TO cartelinho_reader;
-GRANT SELECT (fixture_id, elapsed, elapsed_extra, team_id, player_id, player_name,
-              assist_id, assist_name, type, detail, comments)
-ON TABLE public.match_events TO cartelinho_reader;
-GRANT SELECT (team_id, logo, venue_id)
-ON TABLE public.teams TO cartelinho_reader;
-GRANT SELECT (fixture_id, team_id, team_name, expected_goals, created_at, goals_prevented)
-ON TABLE public.match_stats TO cartelinho_reader;
-DO $grant$
+DO $readonly_access$
 DECLARE
+    reader_oid OID;
+    schema_record RECORD;
+    relation_record RECORD;
     column_list TEXT;
 BEGIN
-    SELECT string_agg(format('%I', column_name), ', ' ORDER BY ordinal_position)
-    INTO column_list
-    FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'venues';
-    IF column_list IS NULL THEN
-        RAISE EXCEPTION 'public.venues has no columns to grant';
+    SELECT oid INTO reader_oid
+    FROM pg_catalog.pg_roles
+    WHERE rolname = 'cartelinho_reader';
+
+    IF reader_oid IS NULL THEN
+        RAISE EXCEPTION 'Source role cartelinho_reader does not exist';
     END IF;
-    EXECUTE format(
-        'GRANT SELECT (%s) ON TABLE public.venues TO cartelinho_reader',
-        column_list
-    );
+
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_roles
+        WHERE oid = reader_oid
+          AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
+    ) THEN
+        RAISE EXCEPTION 'cartelinho_reader has elevated role attributes; refusing a read-only setup';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members WHERE member = reader_oid) THEN
+        RAISE EXCEPTION 'cartelinho_reader inherits another role; refusing possible inherited write access';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_class WHERE relowner = reader_oid)
+       OR EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspowner = reader_oid)
+       OR EXISTS (SELECT 1 FROM pg_catalog.pg_database WHERE datdba = reader_oid) THEN
+        RAISE EXCEPTION 'cartelinho_reader owns source objects; ownership would bypass read-only ACLs';
+    END IF;
+
+    GRANT CONNECT ON DATABASE elefant TO cartelinho_reader;
+    REVOKE CREATE, TEMPORARY ON DATABASE elefant FROM cartelinho_reader;
+
+    FOR schema_record IN
+        SELECT oid, nspname
+        FROM pg_catalog.pg_namespace
+        WHERE nspname <> 'information_schema'
+          AND nspname !~ '^pg_'
+    LOOP
+        EXECUTE format('GRANT USAGE ON SCHEMA %I TO cartelinho_reader', schema_record.nspname);
+        EXECUTE format('REVOKE CREATE ON SCHEMA %I FROM cartelinho_reader', schema_record.nspname);
+        EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA %I TO cartelinho_reader', schema_record.nspname);
+        EXECUTE format(
+            'REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA %I FROM cartelinho_reader',
+            schema_record.nspname
+        );
+        EXECUTE format('GRANT SELECT ON ALL SEQUENCES IN SCHEMA %I TO cartelinho_reader', schema_record.nspname);
+        EXECUTE format(
+            'REVOKE USAGE, UPDATE ON ALL SEQUENCES IN SCHEMA %I FROM cartelinho_reader',
+            schema_record.nspname
+        );
+
+        FOR relation_record IN
+            SELECT c.oid, c.relname
+            FROM pg_catalog.pg_class AS c
+            WHERE c.relnamespace = schema_record.oid
+              AND c.relkind IN ('r', 'p', 'v', 'f')
+        LOOP
+            SELECT string_agg(format('%I', a.attname), ', ' ORDER BY a.attnum)
+            INTO column_list
+            FROM pg_catalog.pg_attribute AS a
+            WHERE a.attrelid = relation_record.oid
+              AND a.attnum > 0
+              AND NOT a.attisdropped;
+
+            IF column_list IS NOT NULL THEN
+                EXECUTE format(
+                    'REVOKE INSERT (%1$s), UPDATE (%1$s), REFERENCES (%1$s) ON TABLE %2$I.%3$I FROM cartelinho_reader',
+                    column_list, schema_record.nspname, relation_record.relname
+                );
+            END IF;
+        END LOOP;
+    END LOOP;
+
+    IF has_database_privilege(reader_oid, 'elefant', 'CREATE')
+       OR has_database_privilege(reader_oid, 'elefant', 'TEMPORARY') THEN
+        RAISE EXCEPTION 'cartelinho_reader still has CREATE or TEMPORARY on database elefant';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_namespace AS n
+        WHERE n.nspname <> 'information_schema'
+          AND n.nspname !~ '^pg_'
+          AND has_schema_privilege(reader_oid, n.oid, 'CREATE')
+    ) THEN
+        RAISE EXCEPTION 'cartelinho_reader still has CREATE on a user schema';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_class AS c
+        JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+        WHERE n.nspname <> 'information_schema'
+          AND n.nspname !~ '^pg_'
+          AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+          AND (
+              NOT has_table_privilege(reader_oid, c.oid, 'SELECT')
+              OR has_table_privilege(reader_oid, c.oid, 'INSERT')
+              OR has_table_privilege(reader_oid, c.oid, 'UPDATE')
+              OR has_table_privilege(reader_oid, c.oid, 'DELETE')
+              OR has_table_privilege(reader_oid, c.oid, 'TRUNCATE')
+              OR has_table_privilege(reader_oid, c.oid, 'REFERENCES')
+              OR has_table_privilege(reader_oid, c.oid, 'TRIGGER')
+          )
+    ) THEN
+        RAISE EXCEPTION 'Source ACL verification failed: every user relation must be SELECT-only';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_class AS c
+        JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+        JOIN pg_catalog.pg_attribute AS a ON a.attrelid = c.oid
+        WHERE n.nspname <> 'information_schema'
+          AND n.nspname !~ '^pg_'
+          AND c.relkind IN ('r', 'p', 'v', 'f')
+          AND a.attnum > 0
+          AND NOT a.attisdropped
+          AND (
+              has_column_privilege(reader_oid, c.oid, a.attnum, 'INSERT')
+              OR has_column_privilege(reader_oid, c.oid, a.attnum, 'UPDATE')
+              OR has_column_privilege(reader_oid, c.oid, a.attnum, 'REFERENCES')
+          )
+    ) THEN
+        RAISE EXCEPTION 'Source ACL verification failed: column-level write privileges remain';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_class AS s
+        JOIN pg_catalog.pg_namespace AS n ON n.oid = s.relnamespace
+        WHERE n.nspname <> 'information_schema'
+          AND n.nspname !~ '^pg_'
+          AND s.relkind = 'S'
+          AND (
+              NOT has_sequence_privilege(reader_oid, s.oid, 'SELECT')
+              OR has_sequence_privilege(reader_oid, s.oid, 'USAGE')
+              OR has_sequence_privilege(reader_oid, s.oid, 'UPDATE')
+          )
+    ) THEN
+        RAISE EXCEPTION 'Source ACL verification failed: sequences are not SELECT-only';
+    END IF;
 END
-$grant$;
+$readonly_access$;
 SQL
 
 install -d -o root -g root -m 0700 "$BACKUPS"
