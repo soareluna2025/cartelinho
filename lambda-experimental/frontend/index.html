@@ -199,11 +199,9 @@ function renderSections(_sections){
   button.id=section.id==='all'?'openLambda':section.id==='west'?'openWest':'openEast';
   button.dataset.group=section.id;button.style.width='100%';
   if(index)button.style.borderTop='1px solid var(--bor)';
-  const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Sigla Major League Soccer';
-  const body=document.createElement('span');body.className='grow';
-  const titleRow=document.createElement('span');titleRow.style.display='flex';titleRow.style.alignItems='center';titleRow.style.gap='9px';
   const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Logo MLS';
-  titleRow.append(logo,text('span','title',section.name));body.append(titleRow);
+  const body=document.createElement('span');body.className='grow';
+  body.append(text('span','title',section.name));
   const sub=text('span','sub',section.subtitle);sub.style.display='block';body.append(sub);
   const arrow=text('span','chev','›');
   button.append(logo,body,arrow);
