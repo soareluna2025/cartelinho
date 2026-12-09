@@ -1,0 +1,370 @@
+=== HARTA LAMBDA — 2026-12-09 22:37:22 UTC ===
+--- 1. SERVER ---
+                                                                 version                                                                  |  baza  |    rol     |   fus_orar    | read_only | marime 
+------------------------------------------------------------------------------------------------------------------------------------------+--------+------------+---------------+-----------+--------
+ PostgreSQL 14.25 (Ubuntu 14.25-0ubuntu0.22.04.2) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0, 64-bit | lambda | lambda_web | Europe/Berlin | on        | 149 MB
+(1 row)
+
+--- 2. SCHEME ---
+ schema  | tabele | view_uri 
+---------+--------+----------
+ common  |      3 |        0
+ public  |      0 |        0
+ usa_mls |     13 |        0
+(3 rows)
+
+--- 3. TABELE (randuri aprox, marime) ---
+ schema  |          tabel           | tip | randuri_aprox | marime  
+---------+--------------------------+-----+---------------+---------
+ common  | job_status               | r   |             4 | 472 kB
+ common  | raw_source_records       | r   |         74807 | 68 MB
+ common  | sync_journal             | r   |            12 | 120 kB
+ usa_mls | lambda_snapshots         | r   |             2 | 32 kB
+ usa_mls | lambda_snapshots_history | r   |             0 | 16 kB
+ usa_mls | match_events             | r   |         50277 | 41 MB
+ usa_mls | match_stats_xg           | r   |          3478 | 11 MB
+ usa_mls | match_xg                 | r   |          4232 | 6192 kB
+ usa_mls | matches                  | r   |          4187 | 3008 kB
+ usa_mls | schedule                 | r   |           198 | 184 kB
+ usa_mls | season_calendar          | r   |             2 | 32 kB
+ usa_mls | shadow_predictions       | r   |             0 | 24 kB
+ usa_mls | standings                | r   |            60 | 88 kB
+ usa_mls | teams                    | r   |            30 | 32 kB
+ usa_mls | test_results             | r   |            71 | 616 kB
+ usa_mls | venues                   | r   |          4604 | 8968 kB
+(16 rows)
+
+--- 4. COLOANE ---
+ schema  |          tabel           | nr |          coloana          |           tip            | nul |                       implicit                        
+---------+--------------------------+----+---------------------------+--------------------------+-----+-------------------------------------------------------
+ common  | job_status               |  1 | job_name                  | text                     | NO  | 
+ common  | job_status               |  2 | last_started_at           | timestamp with time zone | YES | 
+ common  | job_status               |  3 | last_success_at           | timestamp with time zone | YES | 
+ common  | job_status               |  4 | last_finished_at          | timestamp with time zone | YES | 
+ common  | job_status               |  5 | status                    | text                     | NO  | 'never_run'::text
+ common  | job_status               |  6 | result                    | jsonb                    | NO  | '{}'::jsonb
+ common  | job_status               |  7 | error_message             | text                     | YES | 
+ common  | job_status               |  8 | updated_at                | timestamp with time zone | NO  | clock_timestamp()
+ common  | raw_source_records       |  1 | source_name               | text                     | NO  | 
+ common  | raw_source_records       |  2 | entity_type               | text                     | NO  | 
+ common  | raw_source_records       |  3 | source_id                 | text                     | NO  | 
+ common  | raw_source_records       |  4 | season                    | integer                  | NO  | 
+ common  | raw_source_records       |  5 | retrieved_at              | timestamp with time zone | NO  | 
+ common  | raw_source_records       |  6 | payload                   | jsonb                    | NO  | 
+ common  | sync_journal             |  1 | sync_id                   | bigint                   | NO  | nextval('common.sync_journal_sync_id_seq'::regclass)
+ common  | sync_journal             |  2 | source_name               | text                     | NO  | 
+ common  | sync_journal             |  3 | status                    | text                     | NO  | 
+ common  | sync_journal             |  4 | started_at                | timestamp with time zone | NO  | clock_timestamp()
+ common  | sync_journal             |  5 | finished_at               | timestamp with time zone | YES | 
+ common  | sync_journal             |  6 | rows_read                 | bigint                   | NO  | 0
+ common  | sync_journal             |  7 | rows_written              | bigint                   | NO  | 0
+ common  | sync_journal             |  8 | details                   | jsonb                    | NO  | '{}'::jsonb
+ common  | sync_journal             |  9 | error_type                | text                     | YES | 
+ common  | sync_journal             | 10 | error_message             | text                     | YES | 
+ usa_mls | lambda_snapshots         |  1 | fixture_id                | bigint                   | NO  | 
+ usa_mls | lambda_snapshots         |  2 | match_start               | timestamp with time zone | NO  | 
+ usa_mls | lambda_snapshots         |  3 | calculated_at             | timestamp with time zone | NO  | 
+ usa_mls | lambda_snapshots         |  4 | lambda_home               | numeric                  | NO  | 
+ usa_mls | lambda_snapshots         |  5 | lambda_away               | numeric                  | NO  | 
+ usa_mls | lambda_snapshots         |  6 | lambda_total              | numeric                  | NO  | 
+ usa_mls | lambda_snapshots         |  7 | formula_version           | text                     | NO  | 
+ usa_mls | lambda_snapshots         |  8 | sample                    | jsonb                    | NO  | '{}'::jsonb
+ usa_mls | lambda_snapshots         |  9 | frozen_at                 | timestamp with time zone | YES | 
+ usa_mls | lambda_snapshots         | 10 | legacy_import             | boolean                  | NO  | false
+ usa_mls | lambda_snapshots_history |  1 | fixture_id                | bigint                   | NO  | 
+ usa_mls | lambda_snapshots_history |  2 | match_start               | timestamp with time zone | NO  | 
+ usa_mls | lambda_snapshots_history |  3 | calculated_at             | timestamp with time zone | NO  | 
+ usa_mls | lambda_snapshots_history |  4 | lambda_home               | numeric                  | NO  | 
+ usa_mls | lambda_snapshots_history |  5 | lambda_away               | numeric                  | NO  | 
+ usa_mls | lambda_snapshots_history |  6 | lambda_total              | numeric                  | NO  | 
+ usa_mls | lambda_snapshots_history |  7 | formula_version           | text                     | NO  | 
+ usa_mls | lambda_snapshots_history |  8 | sample                    | jsonb                    | NO  | '{}'::jsonb
+ usa_mls | lambda_snapshots_history |  9 | frozen_at                 | timestamp with time zone | YES | 
+ usa_mls | lambda_snapshots_history | 10 | legacy_import             | boolean                  | NO  | false
+ usa_mls | lambda_snapshots_history | 11 | archived_at               | timestamp with time zone | NO  | clock_timestamp()
+ usa_mls | match_events             |  1 | fixture_id                | bigint                   | NO  | 
+ usa_mls | match_events             |  2 | event_key                 | text                     | NO  | 
+ usa_mls | match_events             |  3 | season                    | integer                  | YES | 
+ usa_mls | match_events             |  4 | elapsed                   | integer                  | YES | 
+ usa_mls | match_events             |  5 | elapsed_extra             | integer                  | YES | 
+ usa_mls | match_events             |  6 | team_id                   | bigint                   | YES | 
+ usa_mls | match_events             |  7 | player_id                 | bigint                   | YES | 
+ usa_mls | match_events             |  8 | player_name               | text                     | YES | 
+ usa_mls | match_events             |  9 | assist_id                 | bigint                   | YES | 
+ usa_mls | match_events             | 10 | assist_name               | text                     | YES | 
+ usa_mls | match_events             | 11 | event_type                | text                     | YES | 
+ usa_mls | match_events             | 12 | detail                    | text                     | YES | 
+ usa_mls | match_events             | 13 | comments                  | text                     | YES | 
+ usa_mls | match_events             | 14 | source_name               | text                     | NO  | 'elefant'::text
+ usa_mls | match_events             | 15 | retrieved_at              | timestamp with time zone | NO  | 
+ usa_mls | match_events             | 16 | payload                   | jsonb                    | NO  | 
+ usa_mls | match_stats_xg           |  1 | fixture_id                | bigint                   | NO  | 
+ usa_mls | match_stats_xg           |  2 | season                    | integer                  | YES | 
+ usa_mls | match_stats_xg           |  3 | home_team_id              | bigint                   | YES | 
+ usa_mls | match_stats_xg           |  4 | away_team_id              | bigint                   | YES | 
+ usa_mls | match_stats_xg           |  5 | home_xg                   | numeric                  | YES | 
+ usa_mls | match_stats_xg           |  6 | away_xg                   | numeric                  | YES | 
+ usa_mls | match_stats_xg           |  7 | reconciliation_status     | text                     | NO  | 'unmatched'::text
+ usa_mls | match_stats_xg           |  8 | source_name               | text                     | NO  | 'match_stats'::text
+ usa_mls | match_stats_xg           |  9 | retrieved_at              | timestamp with time zone | NO  | 
+ usa_mls | match_stats_xg           | 10 | payload                   | jsonb                    | NO  | 
+ usa_mls | match_xg                 |  1 | asa_game_id               | text                     | NO  | 
+ usa_mls | match_xg                 |  2 | fixture_id                | bigint                   | YES | 
+ usa_mls | match_xg                 |  3 | season                    | integer                  | YES | 
+ usa_mls | match_xg                 |  4 | home_xg                   | numeric                  | YES | 
+ usa_mls | match_xg                 |  5 | away_xg                   | numeric                  | YES | 
+ usa_mls | match_xg                 |  6 | source_name               | text                     | NO  | 'ASA'::text
+ usa_mls | match_xg                 |  7 | retrieved_at              | timestamp with time zone | NO  | 
+ usa_mls | match_xg                 |  8 | reconciliation_status     | text                     | NO  | 'unmatched'::text
+ usa_mls | match_xg                 |  9 | payload                   | jsonb                    | NO  | 
+ usa_mls | matches                  |  1 | fixture_id                | bigint                   | NO  | 
+ usa_mls | matches                  |  2 | league_id                 | integer                  | NO  | 
+ usa_mls | matches                  |  3 | season                    | integer                  | YES | 
+ usa_mls | matches                  |  4 | match_date                | timestamp with time zone | YES | 
+ usa_mls | matches                  |  5 | status_short              | text                     | NO  | 
+ usa_mls | matches                  |  6 | home_team_id              | bigint                   | YES | 
+ usa_mls | matches                  |  7 | home_team_name            | text                     | YES | 
+ usa_mls | matches                  |  8 | away_team_id              | bigint                   | YES | 
+ usa_mls | matches                  |  9 | away_team_name            | text                     | YES | 
+ usa_mls | matches                  | 10 | home_goals                | integer                  | YES | 
+ usa_mls | matches                  | 11 | away_goals                | integer                  | YES | 
+ usa_mls | matches                  | 12 | venue_id                  | bigint                   | YES | 
+ usa_mls | matches                  | 13 | venue_name                | text                     | YES | 
+ usa_mls | matches                  | 14 | venue_city                | text                     | YES | 
+ usa_mls | matches                  | 15 | source_name               | text                     | NO  | 'elefant'::text
+ usa_mls | matches                  | 16 | retrieved_at              | timestamp with time zone | NO  | clock_timestamp()
+ usa_mls | matches                  | 17 | home_ht                   | integer                  | YES | 
+ usa_mls | matches                  | 18 | away_ht                   | integer                  | YES | 
+ usa_mls | matches                  | 19 | referee                   | text                     | YES | 
+ usa_mls | matches                  | 20 | round                     | text                     | YES | 
+ usa_mls | matches                  | 21 | competition_phase         | text                     | NO  | 'unknown'::text
+ usa_mls | schedule                 |  1 | fixture_id                | bigint                   | NO  | 
+ usa_mls | schedule                 |  2 | league_id                 | integer                  | NO  | 
+ usa_mls | schedule                 |  3 | season                    | integer                  | YES | 
+ usa_mls | schedule                 |  4 | match_date                | timestamp with time zone | YES | 
+ usa_mls | schedule                 |  5 | home_team_id              | bigint                   | YES | 
+ usa_mls | schedule                 |  6 | home_team_name            | text                     | YES | 
+ usa_mls | schedule                 |  7 | away_team_id              | bigint                   | YES | 
+ usa_mls | schedule                 |  8 | away_team_name            | text                     | YES | 
+ usa_mls | schedule                 |  9 | venue_id                  | bigint                   | YES | 
+ usa_mls | schedule                 | 10 | venue_name                | text                     | YES | 
+ usa_mls | schedule                 | 11 | venue_city                | text                     | YES | 
+ usa_mls | schedule                 | 12 | source_name               | text                     | NO  | 'elefant'::text
+ usa_mls | schedule                 | 13 | retrieved_at              | timestamp with time zone | NO  | clock_timestamp()
+ usa_mls | schedule                 | 14 | status_short              | text                     | YES | 'NS'::text
+ usa_mls | schedule                 | 15 | status_long               | text                     | YES | 
+ usa_mls | schedule                 | 16 | round                     | text                     | YES | 
+ usa_mls | schedule                 | 17 | competition_phase         | text                     | NO  | 'unknown'::text
+ usa_mls | season_calendar          |  1 | season_key                | text                     | NO  | 
+ usa_mls | season_calendar          |  2 | phase_name                | text                     | NO  | 
+ usa_mls | season_calendar          |  3 | start_date                | date                     | YES | 
+ usa_mls | season_calendar          |  4 | end_date                  | date                     | YES | 
+ usa_mls | season_calendar          |  5 | rules                     | jsonb                    | NO  | '{}'::jsonb
+ usa_mls | season_calendar          |  6 | source_name               | text                     | YES | 
+ usa_mls | season_calendar          |  7 | source_url                | text                     | YES | 
+ usa_mls | season_calendar          |  8 | verified_at               | timestamp with time zone | YES | 
+ usa_mls | season_calendar          |  9 | updated_at                | timestamp with time zone | NO  | clock_timestamp()
+ usa_mls | shadow_predictions       |  1 | fixture_id                | bigint                   | NO  | 
+ usa_mls | shadow_predictions       |  2 | kickoff                   | timestamp with time zone | NO  | 
+ usa_mls | shadow_predictions       |  3 | prediction_role           | text                     | NO  | 
+ usa_mls | shadow_predictions       |  4 | formula_version           | text                     | NO  | 
+ usa_mls | shadow_predictions       |  5 | snapshot_at               | timestamp with time zone | NO  | 
+ usa_mls | shadow_predictions       |  6 | lambda_home               | double precision         | NO  | 
+ usa_mls | shadow_predictions       |  7 | lambda_away               | double precision         | NO  | 
+ usa_mls | shadow_predictions       |  8 | baseline_home             | double precision         | NO  | 
+ usa_mls | shadow_predictions       |  9 | baseline_away             | double precision         | NO  | 
+ usa_mls | shadow_predictions       | 10 | actual_home_goals         | integer                  | YES | 
+ usa_mls | shadow_predictions       | 11 | actual_away_goals         | integer                  | YES | 
+ usa_mls | shadow_predictions       | 12 | scored_at                 | timestamp with time zone | YES | 
+ usa_mls | shadow_predictions       | 13 | report                    | jsonb                    | NO  | '{}'::jsonb
+ usa_mls | standings                |  1 | league_id                 | integer                  | NO  | 
+ usa_mls | standings                |  2 | season                    | integer                  | NO  | 
+ usa_mls | standings                |  3 | group_name                | text                     | NO  | 
+ usa_mls | standings                |  4 | team_id                   | bigint                   | NO  | 
+ usa_mls | standings                |  5 | team_name                 | text                     | NO  | 
+ usa_mls | standings                |  6 | rank                      | integer                  | YES | 
+ usa_mls | standings                |  7 | retrieved_at              | timestamp with time zone | NO  | clock_timestamp()
+ usa_mls | teams                    |  1 | team_id                   | bigint                   | NO  | 
+ usa_mls | teams                    |  2 | team_name                 | text                     | YES | 
+ usa_mls | teams                    |  3 | logo                      | text                     | YES | 
+ usa_mls | teams                    |  4 | venue_id                  | bigint                   | YES | 
+ usa_mls | teams                    |  5 | source_name               | text                     | NO  | 'elefant'::text
+ usa_mls | teams                    |  6 | retrieved_at              | timestamp with time zone | NO  | clock_timestamp()
+ usa_mls | test_results             |  1 | test_id                   | bigint                   | NO  | nextval('usa_mls.test_results_test_id_seq'::regclass)
+ usa_mls | test_results             |  2 | season                    | integer                  | NO  | 
+ usa_mls | test_results             |  3 | formula_version           | text                     | NO  | 
+ usa_mls | test_results             |  4 | training_cutoff           | date                     | NO  | 
+ usa_mls | test_results             |  5 | evaluation_start          | date                     | NO  | 
+ usa_mls | test_results             |  6 | evaluation_end            | date                     | NO  | 
+ usa_mls | test_results             |  7 | evaluated_matches         | integer                  | NO  | 
+ usa_mls | test_results             |  8 | model_poisson_deviance    | numeric                  | YES | 
+ usa_mls | test_results             |  9 | baseline_poisson_deviance | numeric                  | YES | 
+ usa_mls | test_results             | 10 | improvement_pct           | numeric                  | YES | 
+ usa_mls | test_results             | 11 | report                    | jsonb                    | NO  | 
+ usa_mls | test_results             | 12 | created_at                | timestamp with time zone | NO  | clock_timestamp()
+ usa_mls | venues                   |  1 | venue_id                  | bigint                   | NO  | 
+ usa_mls | venues                   |  2 | name                      | text                     | YES | 
+ usa_mls | venues                   |  3 | city                      | text                     | YES | 
+ usa_mls | venues                   |  4 | country                   | text                     | YES | 
+ usa_mls | venues                   |  5 | latitude                  | numeric                  | YES | 
+ usa_mls | venues                   |  6 | longitude                 | numeric                  | YES | 
+ usa_mls | venues                   |  7 | altitude_m                | numeric                  | YES | 
+ usa_mls | venues                   |  8 | source_name               | text                     | NO  | 'elefant'::text
+ usa_mls | venues                   |  9 | retrieved_at              | timestamp with time zone | NO  | 
+ usa_mls | venues                   | 10 | payload                   | jsonb                    | NO  | 
+(175 rows)
+
+--- 5. CHEI (p=PK, u=UNIQUE, f=FK, c=CHECK) ---
+ schema  |          tabel           |                   cheie                    | tip |                                                       definitie                                                        
+---------+--------------------------+--------------------------------------------+-----+------------------------------------------------------------------------------------------------------------------------
+ common  | job_status               | job_status_status_check                    | c   | CHECK ((status = ANY (ARRAY['never_run'::text, 'running'::text, 'success'::text, 'failed'::text, 'partial'::text])))
+ common  | job_status               | job_status_pkey                            | p   | PRIMARY KEY (job_name)
+ common  | raw_source_records       | raw_source_records_pkey                    | p   | PRIMARY KEY (source_name, entity_type, source_id, season)
+ common  | sync_journal             | sync_journal_rows_read_check               | c   | CHECK ((rows_read >= 0))
+ common  | sync_journal             | sync_journal_rows_written_check            | c   | CHECK ((rows_written >= 0))
+ common  | sync_journal             | sync_journal_status_check                  | c   | CHECK ((status = ANY (ARRAY['running'::text, 'completed'::text, 'partial'::text, 'failed'::text])))
+ common  | sync_journal             | sync_journal_pkey                          | p   | PRIMARY KEY (sync_id)
+ usa_mls | lambda_snapshots         | lambda_snapshots_check                     | c   | CHECK (((lambda_home >= (0)::numeric) AND (lambda_away >= (0)::numeric) AND (lambda_total >= (0)::numeric)))
+ usa_mls | lambda_snapshots         | lambda_snapshots_pkey                      | p   | PRIMARY KEY (fixture_id)
+ usa_mls | lambda_snapshots_history | lambda_snapshots_history_pkey              | p   | PRIMARY KEY (fixture_id, match_start, archived_at)
+ usa_mls | match_events             | match_events_fixture_id_fkey               | f   | FOREIGN KEY (fixture_id) REFERENCES usa_mls.matches(fixture_id)
+ usa_mls | match_events             | match_events_pkey                          | p   | PRIMARY KEY (fixture_id, event_key)
+ usa_mls | match_stats_xg           | match_stats_xg_reconciliation_status_check | c   | CHECK ((reconciliation_status = ANY (ARRAY['matched'::text, 'partial'::text, 'unmatched'::text])))
+ usa_mls | match_stats_xg           | match_stats_xg_fixture_id_fkey             | f   | FOREIGN KEY (fixture_id) REFERENCES usa_mls.matches(fixture_id)
+ usa_mls | match_stats_xg           | match_stats_xg_pkey                        | p   | PRIMARY KEY (fixture_id)
+ usa_mls | match_xg                 | match_xg_reconciliation_status_check       | c   | CHECK ((reconciliation_status = ANY (ARRAY['unmatched'::text, 'matched'::text, 'ambiguous'::text, 'rejected'::text])))
+ usa_mls | match_xg                 | match_xg_fixture_id_fkey                   | f   | FOREIGN KEY (fixture_id) REFERENCES usa_mls.matches(fixture_id)
+ usa_mls | match_xg                 | match_xg_pkey                              | p   | PRIMARY KEY (asa_game_id)
+ usa_mls | matches                  | matches_away_goals_check                   | c   | CHECK (((away_goals IS NULL) OR (away_goals >= 0)))
+ usa_mls | matches                  | matches_competition_phase_check            | c   | CHECK ((competition_phase = ANY (ARRAY['regular_season'::text, 'playoff'::text, 'cup'::text, 'unknown'::text])))
+ usa_mls | matches                  | matches_home_goals_check                   | c   | CHECK (((home_goals IS NULL) OR (home_goals >= 0)))
+ usa_mls | matches                  | matches_pkey                               | p   | PRIMARY KEY (fixture_id)
+ usa_mls | schedule                 | schedule_competition_phase_check           | c   | CHECK ((competition_phase = ANY (ARRAY['regular_season'::text, 'playoff'::text, 'cup'::text, 'unknown'::text])))
+ usa_mls | schedule                 | schedule_pkey                              | p   | PRIMARY KEY (fixture_id)
+ usa_mls | season_calendar          | season_calendar_check                      | c   | CHECK (((start_date IS NULL) OR (end_date IS NULL) OR (start_date <= end_date)))
+ usa_mls | season_calendar          | season_calendar_pkey                       | p   | PRIMARY KEY (season_key)
+ usa_mls | shadow_predictions       | shadow_predictions_baseline_away_check     | c   | CHECK ((baseline_away > (0)::double precision))
+ usa_mls | shadow_predictions       | shadow_predictions_baseline_home_check     | c   | CHECK ((baseline_home > (0)::double precision))
+ usa_mls | shadow_predictions       | shadow_predictions_lambda_away_check       | c   | CHECK ((lambda_away > (0)::double precision))
+ usa_mls | shadow_predictions       | shadow_predictions_lambda_home_check       | c   | CHECK ((lambda_home > (0)::double precision))
+ usa_mls | shadow_predictions       | shadow_predictions_prediction_role_check   | c   | CHECK ((prediction_role = ANY (ARRAY['active'::text, 'candidate'::text])))
+ usa_mls | shadow_predictions       | shadow_predictions_fixture_id_fkey         | f   | FOREIGN KEY (fixture_id) REFERENCES usa_mls.matches(fixture_id)
+ usa_mls | shadow_predictions       | shadow_predictions_pkey                    | p   | PRIMARY KEY (fixture_id, kickoff, prediction_role, formula_version)
+ usa_mls | standings                | standings_pkey                             | p   | PRIMARY KEY (league_id, season, group_name, team_id)
+ usa_mls | teams                    | teams_pkey                                 | p   | PRIMARY KEY (team_id)
+ usa_mls | test_results             | test_results_check                         | c   | CHECK ((evaluation_start <= evaluation_end))
+ usa_mls | test_results             | test_results_check1                        | c   | CHECK ((training_cutoff < evaluation_start))
+ usa_mls | test_results             | test_results_evaluated_matches_check       | c   | CHECK ((evaluated_matches >= 0))
+ usa_mls | test_results             | test_results_pkey                          | p   | PRIMARY KEY (test_id)
+ usa_mls | venues                   | venues_pkey                                | p   | PRIMARY KEY (venue_id)
+(40 rows)
+
+--- 6. INDEXURI ---
+ schema  |          tabel           |                  index                  |                                                                   definitie                                                                    
+---------+--------------------------+-----------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------
+ common  | job_status               | job_status_pkey                         | CREATE UNIQUE INDEX job_status_pkey ON common.job_status USING btree (job_name)
+ common  | raw_source_records       | raw_source_records_pkey                 | CREATE UNIQUE INDEX raw_source_records_pkey ON common.raw_source_records USING btree (source_name, entity_type, source_id, season)
+ common  | sync_journal             | sync_journal_pkey                       | CREATE UNIQUE INDEX sync_journal_pkey ON common.sync_journal USING btree (sync_id)
+ usa_mls | lambda_snapshots         | lambda_snapshots_pkey                   | CREATE UNIQUE INDEX lambda_snapshots_pkey ON usa_mls.lambda_snapshots USING btree (fixture_id)
+ usa_mls | lambda_snapshots_history | lambda_snapshots_history_pkey           | CREATE UNIQUE INDEX lambda_snapshots_history_pkey ON usa_mls.lambda_snapshots_history USING btree (fixture_id, match_start, archived_at)
+ usa_mls | match_events             | match_events_fixture_time_idx           | CREATE INDEX match_events_fixture_time_idx ON usa_mls.match_events USING btree (fixture_id, elapsed, elapsed_extra)
+ usa_mls | match_events             | match_events_pkey                       | CREATE UNIQUE INDEX match_events_pkey ON usa_mls.match_events USING btree (fixture_id, event_key)
+ usa_mls | match_events             | match_events_team_player_idx            | CREATE INDEX match_events_team_player_idx ON usa_mls.match_events USING btree (team_id, player_id)
+ usa_mls | match_stats_xg           | match_stats_xg_pkey                     | CREATE UNIQUE INDEX match_stats_xg_pkey ON usa_mls.match_stats_xg USING btree (fixture_id)
+ usa_mls | match_stats_xg           | match_stats_xg_season_idx               | CREATE INDEX match_stats_xg_season_idx ON usa_mls.match_stats_xg USING btree (season)
+ usa_mls | match_xg                 | match_xg_fixture_idx                    | CREATE INDEX match_xg_fixture_idx ON usa_mls.match_xg USING btree (fixture_id)
+ usa_mls | match_xg                 | match_xg_pkey                           | CREATE UNIQUE INDEX match_xg_pkey ON usa_mls.match_xg USING btree (asa_game_id)
+ usa_mls | matches                  | matches_date_idx                        | CREATE INDEX matches_date_idx ON usa_mls.matches USING btree (match_date)
+ usa_mls | matches                  | matches_pkey                            | CREATE UNIQUE INDEX matches_pkey ON usa_mls.matches USING btree (fixture_id)
+ usa_mls | matches                  | matches_regular_season_date_idx         | CREATE INDEX matches_regular_season_date_idx ON usa_mls.matches USING btree (league_id, competition_phase, match_date)
+ usa_mls | matches                  | matches_season_date_idx                 | CREATE INDEX matches_season_date_idx ON usa_mls.matches USING btree (season, match_date)
+ usa_mls | schedule                 | schedule_date_idx                       | CREATE INDEX schedule_date_idx ON usa_mls.schedule USING btree (match_date)
+ usa_mls | schedule                 | schedule_pkey                           | CREATE UNIQUE INDEX schedule_pkey ON usa_mls.schedule USING btree (fixture_id)
+ usa_mls | schedule                 | schedule_regular_season_date_idx        | CREATE INDEX schedule_regular_season_date_idx ON usa_mls.schedule USING btree (league_id, competition_phase, match_date)
+ usa_mls | season_calendar          | season_calendar_pkey                    | CREATE UNIQUE INDEX season_calendar_pkey ON usa_mls.season_calendar USING btree (season_key)
+ usa_mls | shadow_predictions       | shadow_predictions_pkey                 | CREATE UNIQUE INDEX shadow_predictions_pkey ON usa_mls.shadow_predictions USING btree (fixture_id, kickoff, prediction_role, formula_version)
+ usa_mls | shadow_predictions       | shadow_predictions_unscored_idx         | CREATE INDEX shadow_predictions_unscored_idx ON usa_mls.shadow_predictions USING btree (kickoff, fixture_id) WHERE (actual_home_goals IS NULL)
+ usa_mls | standings                | standings_pkey                          | CREATE UNIQUE INDEX standings_pkey ON usa_mls.standings USING btree (league_id, season, group_name, team_id)
+ usa_mls | standings                | standings_season_group_rank_idx         | CREATE INDEX standings_season_group_rank_idx ON usa_mls.standings USING btree (league_id, season, group_name, rank)
+ usa_mls | teams                    | teams_pkey                              | CREATE UNIQUE INDEX teams_pkey ON usa_mls.teams USING btree (team_id)
+ usa_mls | test_results             | test_results_pkey                       | CREATE UNIQUE INDEX test_results_pkey ON usa_mls.test_results USING btree (test_id)
+ usa_mls | test_results             | test_results_season_formula_cutoff_uidx | CREATE UNIQUE INDEX test_results_season_formula_cutoff_uidx ON usa_mls.test_results USING btree (season, formula_version, training_cutoff)
+ usa_mls | venues                   | venues_coordinates_idx                  | CREATE INDEX venues_coordinates_idx ON usa_mls.venues USING btree (latitude, longitude)
+ usa_mls | venues                   | venues_pkey                             | CREATE UNIQUE INDEX venues_pkey ON usa_mls.venues USING btree (venue_id)
+(29 rows)
+
+--- 7. TIPUL ID-URILOR PE TABELE ---
+      id      |           tip            |                                                                                          tabele                                                                                           
+--------------+--------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ asa_game_id  | text                     | usa_mls.match_xg
+ away_team_id | bigint                   | usa_mls.match_stats_xg, usa_mls.matches, usa_mls.schedule
+ fixture_id   | bigint                   | usa_mls.lambda_snapshots, usa_mls.lambda_snapshots_history, usa_mls.match_events, usa_mls.match_stats_xg, usa_mls.match_xg, usa_mls.matches, usa_mls.schedule, usa_mls.shadow_predictions
+ home_team_id | bigint                   | usa_mls.match_stats_xg, usa_mls.matches, usa_mls.schedule
+ league_id    | integer                  | usa_mls.matches, usa_mls.schedule, usa_mls.standings
+ match_date   | timestamp with time zone | usa_mls.matches, usa_mls.schedule
+ player_id    | bigint                   | usa_mls.match_events
+ season       | integer                  | common.raw_source_records, usa_mls.match_events, usa_mls.match_stats_xg, usa_mls.match_xg, usa_mls.matches, usa_mls.schedule, usa_mls.standings, usa_mls.test_results
+ team_id      | bigint                   | usa_mls.match_events, usa_mls.standings, usa_mls.teams
+(9 rows)
+
+--- 8. ACOPERIRE: tabele cu league_id + season ---
+-- usa_mls.matches
+ randuri | ligi | sezon_min | sezon_max 
+---------+------+-----------+-----------
+    4187 |    1 |      2018 |      2026
+(1 row)
+
+-- usa_mls.schedule
+ randuri | ligi | sezon_min | sezon_max 
+---------+------+-----------+-----------
+     198 |    1 |      2026 |      2026
+(1 row)
+
+-- usa_mls.standings
+ randuri | ligi | sezon_min | sezon_max 
+---------+------+-----------+-----------
+      60 |    1 |      2025 |      2026
+(1 row)
+
+--- 9. FAZE MLS (usa_mls.matches) ---
+ season | competition_phase | status_short | meciuri 
+--------+-------------------+--------------+---------
+   2018 | playoff           | FT           |      15
+   2018 | regular_season    | FT           |     391
+   2019 | playoff           | FT           |      10
+   2019 | regular_season    | FT           |     408
+   2020 | playoff           | FT           |      24
+   2020 | regular_season    | FT           |     292
+   2021 | playoff           | FT           |       8
+   2021 | regular_season    | FT           |     459
+   2022 | playoff           | FT           |      10
+   2022 | regular_season    | FT           |     476
+   2023 | playoff           | FT           |      23
+   2023 | regular_season    | FT           |     487
+   2023 | unknown           | FT           |       6
+   2024 | playoff           | FT           |      19
+   2024 | regular_season    | FT           |     486
+   2024 | unknown           | FT           |       7
+   2025 | playoff           | FT           |      23
+   2025 | regular_season    | FT           |     510
+   2026 | playoff           | FT           |      23
+   2026 | regular_season    | FT           |     510
+(20 rows)
+
+--- 10. xG ASA (usa_mls.match_xg) pe status de reconciliere ---
+ reconciliation_status | randuri | meciuri |            primul            |           ultimul            
+-----------------------+---------+---------+------------------------------+------------------------------
+ matched               |    4152 |    4152 | 2026-12-09 16:50:25.30485+01 | 2026-12-09 16:50:25.30485+01
+ unmatched             |      80 |       0 | 2026-12-09 16:50:25.30485+01 | 2026-12-09 16:50:25.30485+01
+(2 rows)
+
+--- 11. SNAPSHOT-URI λ (usa_mls.lambda_snapshots) ---
+ fixture_id | match_start | calculated_at | lambda_home | lambda_away | lambda_total | formula_version | sample | frozen_at | legacy_import 
+------------+-------------+---------------+-------------+-------------+--------------+-----------------+--------+-----------+---------------
+(0 rows)
+
+ snapshot_uri 
+--------------
+            2
+(1 row)
+
