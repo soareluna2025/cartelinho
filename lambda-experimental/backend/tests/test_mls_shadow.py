@@ -65,7 +65,7 @@ def test_shadow_score_reports_paired_deviance_ci_and_actual_goal_means():
     assert report["paired_comparison"]["candidate"]["n"] == 1
     assert report["paired_comparison"]["active"]["mean_actual_home_goals"] == 2.0
     assert report["paired_comparison"]["candidate"]["mean_actual_away_goals"] == 1.0
-    assert report["paired_comparison"]["candidate"]["ci95"] is not None
+    assert report["paired_comparison"]["candidate"]["ci95"] is None
     assert report["promotion_decision"] == "not_authorized"
 
 
@@ -75,3 +75,20 @@ def test_shadow_sql_freezes_snapshots_and_scores_only_unscored_rows():
     migration = (Path(__file__).resolve().parents[2] / "deploy" / "sql" / "007-mls-shadow-predictions.sql").read_text()
     assert "CREATE TABLE IF NOT EXISTS usa_mls.shadow_predictions" in migration
     assert "OWNER TO lambda_sync" in migration
+
+
+def test_shadow_confidence_interval_is_calculated_only_with_multiple_matches():
+    records = []
+    for role, home_lambda, away_lambda in (
+        ("active", 1.4, 1.1), ("candidate", 1.6, 0.9),
+    ):
+        for home_goals, away_goals in ((2, 1), (1, 0)):
+            records.append({
+                "prediction_role": role,
+                "actual_home_goals": home_goals, "actual_away_goals": away_goals,
+                "lambda_home": home_lambda, "lambda_away": away_lambda,
+                "baseline_home": 1.3, "baseline_away": 1.0,
+            })
+    report = paired_shadow_metrics(records)
+    assert report["paired_comparison"]["candidate"]["n"] == 2
+    assert report["paired_comparison"]["candidate"]["ci95"] is not None
