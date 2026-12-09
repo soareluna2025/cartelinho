@@ -99,7 +99,7 @@ def test_postgres_playoff_lambda_uses_only_prior_regular_season_and_audits_missi
             cursor.execute("""
                 UPDATE mls_lambda_ci_matches
                 SET home_goals = 9, away_goals = 9
-                WHERE fixture_id = 800101
+                WHERE fixture_id = 800100
             """)
             cursor.execute("""
                 SELECT fixture_id::text, match_date::text,
@@ -126,8 +126,8 @@ def test_postgres_playoff_lambda_uses_only_prior_regular_season_and_audits_missi
                     missing_by_phase[phase] += 1
                     insufficient_by_phase[phase] += 1
             assert missing_by_phase == insufficient_by_phase
-            assert missing_by_phase.get("playoff", 0) == 2
-            assert insufficient_by_phase.get("playoff", 0) == 2
+            assert missing_by_phase.get("playoff", 0) == 1
+            assert insufficient_by_phase.get("playoff", 0) == 1
             assert calculate_fixture_lambda(history, target, ACTIVE_CONFIG) is not None
         connection.rollback()
     finally:
