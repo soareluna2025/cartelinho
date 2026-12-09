@@ -1,0 +1,289 @@
+INVENTARUL UNUI MECI DE FOTBAL
+================================
+
+Inventar orientativ al datelor care pot descrie un meci de fotbal.
+Lista separa datele brute, evenimentele individuale, statisticile agregate,
+indicatorii calculati si datele de tracking. Nu toate campurile sunt
+disponibile in fiecare competitie sau la fiecare furnizor.
+
+A. IDENTITATEA SI ORGANIZAREA MECIULUI
+-------------------------------------
+1. ID-ul meciului.
+2. ID-ul competitiei.
+3. ID-ul sezonului.
+4. Numele competitiei.
+5. Tara.
+6. Etapa sau runda.
+7. Grupa.
+8. Turul sau returul.
+9. Data meciului.
+10. Ora de inceput.
+11. Fusul orar.
+12. Stadionul.
+13. ID-ul stadionului.
+14. Orasul.
+15. Tara stadionului.
+16. Numarul spectatorilor.
+17. Arbitrul principal.
+18. Arbitrii asistenti.
+19. Arbitrul VAR.
+20. Starea meciului.
+
+B. REZULTATUL SI TIMPUL DE JOC
+------------------------------
+21. Scorul gazdelor.
+22. Scorul oaspetilor.
+23. Scorul la pauza.
+24. Scorul dupa 90 de minute.
+25. Scorul dupa prelungiri.
+26. Rezultatul loviturilor de departajare.
+27. Castigatoarea.
+28. Minutele de prelungire din prima repriza.
+29. Minutele de prelungire din a doua repriza.
+30. Durata efectiva a jocului.
+31. Inceputul si sfarsitul fiecarei reprize.
+32. Pauzele si intreruperile.
+
+C. ECHIPE SI FORMATII
+---------------------
+33. ID-ul echipei gazda.
+34. ID-ul echipei oaspete.
+35. Antrenorul gazdelor.
+36. Antrenorul oaspetilor.
+37. Formatia initiala.
+38. Formatia tactica.
+39. Primul 11.
+40. Rezervele.
+41. Capitanul.
+42. Pozitia fiecarui jucator.
+43. Numarul de pe tricou.
+44. Schimbarile de formatie in timpul meciului.
+
+D. JUCATORI SI PARTICIPAREA LOR
+-------------------------------
+45. ID-ul jucatorului.
+46. Numele.
+47. Varsta sau data nasterii.
+48. Nationalitatea.
+49. Pozitia.
+50. Minutele jucate.
+51. Minutele intrarii pe teren.
+52. Minutele iesirii de pe teren.
+53. Titular sau rezerva.
+54. Statutul de jucator eliminat.
+55. Accidentari.
+56. Absente.
+57. Suspendari.
+
+E. GOLURI SI FAZE DECISIVE
+--------------------------
+58. Goluri.
+59. Autorul golului.
+60. Jucatorul care ofera pasa decisiva.
+61. Minutul golului.
+62. Secunda evenimentului.
+63. Goluri din penalty.
+64. Autogoluri.
+65. Goluri anulate.
+66. Motivul anularii.
+67. Goluri din lovituri libere.
+68. Goluri din cornere.
+69. Goluri din contraatac.
+70. Goluri dupa actiuni pozitionale.
+
+F. SUTURI SI OCAZII
+-------------------
+71. Numarul total de suturi.
+72. Suturi pe poarta.
+73. Suturi pe langa poarta.
+74. Suturi blocate.
+75. Suturi in bara sau transversala.
+76. Suturi din interiorul careului.
+77. Suturi din afara careului.
+78. Pozitia X a sutului.
+79. Pozitia Y a sutului.
+80. Distanta fata de poarta.
+81. Unghiul sutului.
+82. Jucatorul care a sutat.
+83. Piciorul folosit.
+84. Lovitura cu capul.
+85. Situatia atacului.
+86. Sut din penalty.
+87. Sut dupa centrare.
+88. Sut dupa pasa filtranta.
+89. Sut dupa recuperare.
+90. Sut dupa faza fixa.
+91. Rezultatul sutului.
+92. Pozitia in care mingea a ajuns in poarta.
+
+G. xG SI INDICATORI AVANSATI
+----------------------------
+93. xG pentru fiecare sut.
+94. xG total al echipei gazda.
+95. xG total al echipei oaspete.
+96. xG pe jucator.
+97. xG din penalty.
+98. xG fara penalty.
+99. xGOT.
+100. xA.
+101. xPoints.
+102. Goluri asteptate raportate la golurile reale.
+103. Diferenta dintre xG si goluri.
+104. Calitatea ocaziilor mari.
+105. Probabilitatea de gol in functie de context.
+
+H. PASE SI CONSTRUCTIA ATACULUI
+--------------------------------
+106. Numarul total de pase.
+107. Pase reusite.
+108. Pase gresite.
+109. Procentajul de precizie.
+110. Pase lungi.
+111. Pase scurte.
+112. Pase verticale.
+113. Pase progresive.
+114. Pase in ultima treime.
+115. Pase in careu.
+116. Pase-cheie.
+117. Pase decisive.
+118. Centrari.
+119. Centrari reusite.
+120. Pase filtrante.
+121. Pase intre liniile adverse.
+122. Pase inapoi.
+123. Pase laterale.
+124. Pase sub presiune.
+
+I. DRIBLING SI POSESIE
+----------------------
+125. Driblinguri incercate.
+126. Driblinguri reusite.
+127. Driblinguri nereusite.
+128. Jucatori depasiti.
+129. Atingeri ale mingii.
+130. Atingeri in careul advers.
+131. Pierderi de posesie.
+132. Recuperari ale posesiei.
+133. Durata posesiei.
+134. Posesie in propria jumatate.
+135. Posesie in jumatatea adversa.
+136. Posesie in ultima treime.
+
+J. APARARE SI RECUPERARE
+------------------------
+137. Tackling-uri.
+138. Tackling-uri reusite.
+139. Interceptii.
+140. Degajari.
+141. Blocaje.
+142. Dueluri castigate.
+143. Dueluri pierdute.
+144. Dueluri aeriene.
+145. Dueluri la sol.
+146. Recuperari.
+147. Recuperari in jumatatea adversa.
+148. Presiuni asupra adversarului.
+149. Presiuni reusite.
+150. Faulturi defensive.
+151. Greseli care duc la sut.
+152. Greseli care duc la gol.
+
+K. PORTARI
+----------
+153. Parade.
+154. Suturi infruntate.
+155. Goluri primite.
+156. Goluri prevenite.
+157. xGOT infruntat.
+158. Iesiri pe centrari.
+159. Degajari cu piciorul.
+160. Pase ale portarului.
+161. Precizia paselor.
+162. Distributii lungi.
+163. Pozitionarea portarului.
+164. Pozitia portarului in momentul sutului.
+
+L. FAZE FIXE
+------------
+165. Cornere.
+166. Lovituri libere.
+167. Auturi.
+168. Penalty-uri.
+169. Lovituri libere directe.
+170. Lovituri libere indirecte.
+171. Suturi din faze fixe.
+172. Ocazii create din faze fixe.
+173. Goluri din faze fixe.
+
+M. DISCIPLINA SI INCIDENTE
+--------------------------
+174. Faulturi.
+175. Faulturi suferite.
+176. Cartonase galbene.
+177. Cartonase rosii.
+178. Al doilea galben.
+179. Eliminari directe.
+180. Offside-uri.
+181. Proteste.
+182. Intreruperi.
+183. Accidentari.
+184. Interventii VAR.
+185. Decizii VAR.
+186. Schimbari de jucatori.
+
+N. DIMENSIUNEA TACTICA
+----------------------
+187. Bloc defensiv.
+188. Linie defensiva.
+189. Inaltimea presiunii.
+190. Intensitatea presiunii.
+191. Contraatacuri.
+192. Atacuri pozitionale.
+193. Tranzitii defensive.
+194. Tranzitii ofensive.
+195. Zone de atac.
+196. Zone de recuperare.
+197. Zone de presiune.
+198. Latimea echipei.
+199. Distanta dintre linii.
+200. Ocuparea spatiilor.
+
+O. COORDONATE SI TRACKING
+-------------------------
+201. Coordonatele mingii.
+202. Coordonatele fiecarui jucator.
+203. Pozitia portarilor.
+204. Pozitia fundasilor.
+205. Distanta dintre jucatori.
+206. Viteza jucatorilor.
+207. Distanta alergata.
+208. Sprinturi.
+209. Acceleratii.
+210. Deceleratii.
+211. Pozitionarea echipei.
+212. Harti de caldura.
+213. Traiectoria mingii.
+214. Traiectoria jucatorilor.
+
+P. INDICATORI STATISTICI DERIVATI
+---------------------------------
+215. PPDA.
+216. Field tilt.
+217. Expected threat (xT).
+218. Packing.
+219. Progressive carries.
+220. Deep completions.
+221. Secvente de atac.
+222. Atacuri periculoase.
+223. Momentum.
+224. Calitatea presiunii.
+225. Eficienta tranzitiilor.
+226. Eficienta atacurilor.
+227. Eficienta defensiva.
+
+NOTE
+----
+Lista contine aproximativ 227 de tipuri de informatii. Nu toate reprezinta
+evenimente brute si nu toate sunt disponibile la fiecare furnizor. Unele
+sunt statistici agregate, altele sunt indicatori derivati care pot fi
+calculati de Lambda. Datele de tracking necesita surse specializate.
