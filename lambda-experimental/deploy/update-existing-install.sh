@@ -318,6 +318,7 @@ git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/platform/sync/ml
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/sql/004-mls-match-events.sql" || fail "Update commit has no MLS match-events migration."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/sql/005-mls-rescheduled-snapshots.sql" || fail "Update commit has no additive MLS snapshot-rescheduling migration."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/sql/006-mls-competition-rounds.sql" || fail "Update commit has no MLS competition-round classification migration."
+git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/sql/007-mls-shadow-predictions.sql" || fail "Update commit has no isolated MLS shadow-prediction migration."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/backend/leagues/mls/calibration_job.py" || fail "Update commit has no MLS calibration job."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-calibration.service" || fail "Update commit has no MLS calibration service."
 git -C "$ROOT" cat-file -e "$COMMIT:lambda-experimental/deploy/systemd/lambda-mls-calibration.timer" || fail "Update commit has no MLS calibration timer."
