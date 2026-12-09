@@ -333,12 +333,13 @@ def _metric_for(stats: dict[str, Any], phase: str) -> dict[str, Any]:
     if differences:
         mean_difference = sum(differences) / len(differences)
         variance = (sum((value - mean_difference) ** 2 for value in differences)
-                    / max(1, len(differences) - 1))
-        margin = 1.96 * (variance / len(differences)) ** 0.5
+                    / (len(differences) - 1)) if len(differences) > 1 else None
+        margin = 1.96 * (variance / len(differences)) ** 0.5 if variance is not None else None
         metrics["deviance_improvement_vs_12m_baseline"] = round(mean_difference, 6)
-        metrics["deviance_improvement_ci95"] = [
-            round(mean_difference - margin, 6), round(mean_difference + margin, 6)
-        ]
+        metrics["deviance_improvement_ci95"] = (
+            [round(mean_difference - margin, 6), round(mean_difference + margin, 6)]
+            if margin is not None else None
+        )
         metrics["mean_lambda_home"] = round(stats[f"{phase}_lambda_home_sum"] / len(differences), 6)
         metrics["mean_lambda_away"] = round(stats[f"{phase}_lambda_away_sum"] / len(differences), 6)
         metrics["mean_actual_home_goals"] = round(stats[f"{phase}_actual_home_sum"] / len(differences), 6)
