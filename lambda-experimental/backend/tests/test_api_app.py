@@ -288,6 +288,7 @@ def test_match_detail_returns_only_reconciled_sources_and_berlin_time(monkeypatc
         "asa": {"home": 1.1, "away": 0.6},
     }
     assert payload["data"]["lambda"]["total"] == 2.1
+    assert payload["data"]["lambda_source"] == "snapshot"
     assert payload["data"]["statistics"]["home"]["shots_on_goal"] == 6
     assert payload["data"]["statistics"]["away"]["ball_possession"] == "43%"
     assert [event["kind"] for event in payload["data"]["events"]] == [
@@ -456,6 +457,8 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "Formula Lambda" not in html
     assert "team-match-side selected" in html
     assert "team-match-total-label" in html
+    assert "retroactiv" in html
+    assert "lambda_reason" in html
     assert "'PROGRAMAT'" in html or "PROGRAMAT" in html
     assert "CIFRE DE EXEMPLU" not in html
     assert "Nashville SC" not in html
