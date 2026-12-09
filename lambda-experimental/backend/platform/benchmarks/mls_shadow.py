@@ -459,15 +459,6 @@ def run_shadow_cycle() -> dict[str, Any]:
     xg_weight = float(os.environ.get("LAMBDA_SHADOW_XG_WEIGHT", str(selected["xg_weight"])))
     opponent_decay = float(os.environ.get("LAMBDA_SHADOW_OPPONENT_DECAY", str(selected["opponent_decay"])))
     opponent_prior = float(os.environ.get("LAMBDA_SHADOW_OPPONENT_PRIOR", str(selected["opponent_prior_matches"])))
-    candidate_version = os.environ.get(
-        "LAMBDA_SHADOW_FORMULA_VERSION",
-        f"mls-shadow-{xg_source}-xg-w{xg_weight:g}-e3-d{opponent_decay:g}-p{opponent_prior:g}-v1",
-    )
-    candidate_config = LambdaConfig(
-        version=candidate_version,
-        window=int(os.environ.get("LAMBDA_SHADOW_WINDOW", "20")),
-        prior_matches=opponent_prior,
-    )
     feature_env = {
         "altitude_difference": "LAMBDA_SHADOW_ALTITUDE_WEIGHT",
         "away_travel_distance": "LAMBDA_SHADOW_TRAVEL_WEIGHT",
@@ -480,6 +471,18 @@ def run_shadow_cycle() -> dict[str, Any]:
         feature: float(os.environ.get(env_name, str(selected["feature_weights"].get(feature, 0))))
         for feature, env_name in feature_env.items()
     }
+    candidate_window = int(os.environ.get("LAMBDA_SHADOW_WINDOW", "20"))
+    e5_tag = ",".join(
+        f"{feature}:{weight:g}" for feature, weight in sorted(feature_weights.items()) if weight
+    ) or "none"
+    candidate_version = os.environ.get(
+        "LAMBDA_SHADOW_FORMULA_VERSION",
+        f"mls-shadow-{xg_source}-xg-w{xg_weight:g}-e3-d{opponent_decay:g}-p{opponent_prior:g}-w{candidate_window}-e5-{e5_tag}-v1",
+    )
+    candidate_config = LambdaConfig(
+        version=candidate_version, window=candidate_window,
+        prior_matches=opponent_prior,
+    )
     predictions = build_shadow_predictions(
         history, upcoming, candidate_config, xg_source=xg_source,
         xg_weight=xg_weight, feature_weights=feature_weights,
