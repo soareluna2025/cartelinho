@@ -223,7 +223,61 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
         cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
         fail "Served frontend does not contain the expected venue ordering; previous HTML was restored."
     fi
-    printf 'Lambda frontend-only update successful.\nCommit: %s\nFile: %s\nBackup: %s\nHTTP 8502: verified\nNo database, service, timer, sync, calibration, or release changes were performed.\n' \
+
+    command -v python3 >/dev/null || {
+        cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
+        fail "python3 is required for live MLS endpoint verification; previous HTML was restored."
+    }
+    verify_standings() {
+        local group=$1 expected=$2
+        if ! curl --silent --show-error --fail --max-time 20 \
+            "http://127.0.0.1:8502/api/v1/mls/standings/$group" |
+            python3 -c '
+import json, sys
+group, expected = sys.argv[1], int(sys.argv[2])
+payload = json.load(sys.stdin)
+if payload.get("database") != "connected_read_only":
+    raise SystemExit("MLS standings endpoint is not backed by the isolated read-only database")
+rows = payload.get("data") or []
+if len(rows) != expected:
+    raise SystemExit("{} standings returned {} teams; expected {}".format(group, len(rows), expected))
+ids = [str(row.get("id")) for row in rows]
+if any(value in ("", "None") for value in ids) or len(set(ids)) != expected:
+    raise SystemExit("{} standings contain missing or duplicate team IDs".format(group))
+if group == "all":
+    previous = None
+    missing_seen = False
+    next_rank = 1
+    for row in rows:
+        raw = row.get("lambda")
+        if raw in (None, "", "—"):
+            missing_seen = True
+            if row.get("position") != "—":
+                raise SystemExit("Team without Lambda has an invalid rank")
+            continue
+        if missing_seen:
+            raise SystemExit("Teams with missing Lambda are not at the end of the list")
+        value = float(str(raw).replace(",", "."))
+        if previous is not None and value > previous + 1e-9:
+            raise SystemExit("Lambda standings are not sorted from highest to lowest")
+        if int(row.get("position")) != next_rank:
+            raise SystemExit("Lambda ranking positions are not consecutive")
+        previous, next_rank = value, next_rank + 1
+else:
+    positions = [int(row["position"]) for row in rows]
+    if positions != list(range(1, expected + 1)):
+        raise SystemExit("{} official positions are not ordered 1..{}".format(group, expected))
+print("{} standings verified: {} teams".format(group, expected))
+' "$group" "$expected"; then
+            cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
+            fail "Live $group standings verification failed; previous HTML was restored."
+        fi
+    }
+    verify_standings all 30
+    verify_standings east 15
+    verify_standings west 15
+
+    printf 'Lambda frontend-only update successful.\nCommit: %s\nFile: %s\nBackup: %s\nHTTP 8502 and all three MLS standings endpoints: verified\nNo database, service, timer, sync, calibration, or release changes were performed.\n' \
         "$COMMIT" "$LIVE_HTML" "$BACKUP_DIR"
     SUCCESS=1
     exit 0
