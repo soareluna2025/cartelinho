@@ -30,9 +30,17 @@ def test_overview_has_total_and_single_unified_mls_section(monkeypatch):
     cursor.fetchone.side_effect = [
         (2025,),
         (533, 1.8405, 1.3921),
-        (20, 0, None, None, None, None, None),
     ]
-    cursor.fetchall.return_value = []
+    cursor.description = [
+        ("fixture_id",), ("match_date",), ("home_team_id",), ("away_team_id",),
+        ("lambda_home",), ("lambda_away",), ("lambda_total",),
+    ]
+    future_rows = [
+        (str(800000 + i), "2026-12-10 20:00:00+00", str(100 + i), str(200 + i),
+         None, None, None)
+        for i in range(20)
+    ]
+    cursor.fetchall.side_effect = [future_rows, [], []]
     monkeypatch.setattr(screens, "connect_read_only", lambda: connection)
     monkeypatch.setattr(screens, "_calendar_data", lambda cursor: {
         "selected_phase": {
@@ -52,8 +60,9 @@ def test_overview_has_total_and_single_unified_mls_section(monkeypatch):
     assert payload["data"]["historical_goals_12m"]["home_goals_per_match"] == 1.8405
     assert payload["data"]["historical_goals_12m"]["away_goals_per_match"] == 1.3921
     assert payload["data"]["historical_goals_12m"]["total_goals_per_match"] == 3.2326
-    assert payload["data"]["forecast_lambda_30d"]["status"] == "no_pre_match_snapshots"
+    assert payload["data"]["forecast_lambda_30d"]["status"] == "no_pre_match_lambda"
     assert payload["data"]["forecast_lambda_30d"]["future_fixtures"] == 20
+    assert payload["data"]["forecast_lambda_30d"]["matches_with_lambda"] == 0
     assert payload["data"]["forecast_lambda_30d"]["lambda_total"] is None
     assert [item["id"] for item in payload["data"]["sections"]] == ["all"]
     assert payload["data"]["season"] == 2025
@@ -454,8 +463,11 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert 'class="mark">Λ</span>' in html
     assert "Lambda total MLS" not in html
     assert 'id="countryLambda"' in html
-    assert 'class="country-mls">MLS</span>' in html
-    assert 'alt="Logo MLS"' in html
+    assert 'class="usa-country"' in html
+    assert 'class="country-lambda" id="countryLambda"' in html
+    assert 'position:absolute;left:50%;transform:translateX(-50%)' in html
+    assert 'class="country-mls"' not in html
+    assert '<img class="mls-logo"' not in html
     assert 'id="leagueHistoricalGoals"' not in html
     assert 'id="leagueLambda"' not in html
     assert "Goluri / meci · 12 luni" not in html
@@ -634,9 +646,10 @@ def test_overview_uses_recent_played_lambda_when_no_fixture_is_scheduled(monkeyp
         ("away_team_id",), ("home_goals",), ("away_goals",), ("competition_phase",),
         ("lambda_home",), ("lambda_away",), ("lambda_total",),
     ]
-    cursor.fetchall.return_value = [
-        ("900301", "2025-04-12T18:00:00+00:00", "2025-04-12", "10", "20",
-         2, 1, "playoff", None, None, None),
+    cursor.fetchall.side_effect = [
+        [],
+        [("900301", "2025-04-12T18:00:00+00:00", "2025-04-12", "10", "20",
+          2, 1, "playoff", None, None, None)],
     ]
     connection = MagicMock()
     connection.closed = False
