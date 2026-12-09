@@ -363,14 +363,11 @@ def test_feature_candidate_set_includes_separate_and_combined_xg_rating_sources(
     assert FEATURE_CANDIDATES["combined_xg_rating"] == (0.0, 0.25, 0.50, 0.75)
 
 
-def test_mixed_xg_rating_is_blended_with_base_prediction_not_used_as_replacement():
-    from backend.platform.benchmarks.mls_feature_candidates import _blend
+def test_e4_uses_goals_xg_mixed_target_directly_without_a_second_blend():
+    from backend.platform.benchmarks.mls_feature_candidates import _mixed_target
 
-    base = {"lambda_home": 1.8, "lambda_away": 1.2}
-    mixed_rating = {"lambda_home": 1.0, "lambda_away": 0.8}
-    assert _blend(base, mixed_rating, 0.5) == {
-        "lambda_home": 1.4, "lambda_away": 1.0,
-    }
+    assert _mixed_target(2, 1.0, 0.5) == 1.5
+    assert _mixed_target(1, 2.0, 0.5) == 1.5
 
 
 def test_metric_report_includes_paired_baseline_confidence_interval_and_goals_means():
@@ -415,3 +412,26 @@ def test_e5_candidates_are_separate_for_each_pre_match_context_feature():
     assert "previous_match_red_card_advantage" in FEATURE_CANDIDATES
     assert "previous_match_penalty_advantage" in FEATURE_CANDIDATES
     assert "known_absence_advantage" in FEATURE_CANDIDATES
+
+
+def test_missing_context_feature_uses_base_prediction_but_is_not_marked_available():
+    from backend.platform.benchmarks.mls_feature_candidates import (
+        _candidate_prediction, _feature_is_available,
+    )
+
+    base = {"lambda_home": 1.6, "lambda_away": 1.1}
+    row = {"altitude_difference_m": None}
+    assert _candidate_prediction("altitude_difference", 0.05, row, base, {}, None, None) == base
+    assert _feature_is_available("altitude_difference", row) is False
+    assert _feature_is_available("known_absence_advantage", row) is False
+
+
+def test_known_absence_feature_is_gated_when_probe_rows_have_no_absence_source():
+    rows = _feature_rows()
+    report = evaluate_feature_season(
+        lambda maximum: [row for row in rows if row["season"] <= maximum], 2025
+    )
+    absence = report["features"]["known_absence_advantage"]
+    assert absence["status"] == "insufficient_validation_feature_coverage"
+    assert absence["validation_feature_matches"] == 0
+    assert absence["selected_parameter"] is None
