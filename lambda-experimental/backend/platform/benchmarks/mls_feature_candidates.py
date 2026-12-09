@@ -582,8 +582,7 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
                 for feature, parameters in FEATURE_CANDIDATES.items():
                     for parameter in parameters:
                         if feature in ("match_stats_xg_blend", "asa_xg_blend", "combined_xg_rating"):
-                            mixed = mixed_predictions.get((feature, parameter))
-                            prediction = _blend(base, mixed, parameter) if mixed is not None else None
+                            prediction = mixed_predictions.get((feature, parameter))
                         else:
                             prediction = _candidate_prediction(
                                 feature, parameter, row, base, recency_predictions,
