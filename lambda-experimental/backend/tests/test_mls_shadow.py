@@ -92,3 +92,83 @@ def test_shadow_confidence_interval_is_calculated_only_with_multiple_matches():
     report = paired_shadow_metrics(records)
     assert report["paired_comparison"]["candidate"]["n"] == 2
     assert report["paired_comparison"]["candidate"]["ci95"] is not None
+
+
+def test_shadow_configuration_uses_only_calibration_selected_parameters():
+    from backend.platform.benchmarks.mls_shadow import select_shadow_configuration
+
+    report = {
+        "feature_benchmark": {
+            "results": [{
+                "season": 2026,
+                "features": {
+                    "asa_xg_blend": {
+                        "status": "evaluated", "eligible_in_test": True,
+                        "selected_parameter": 0.5,
+                        "validation": {"model_poisson_deviance_per_match": 1.8},
+                    },
+                    "match_stats_xg_blend": {
+                        "status": "evaluated", "eligible_in_test": True,
+                        "selected_parameter": 0.25,
+                        "validation": {"model_poisson_deviance_per_match": 1.9},
+                    },
+                    "rest_days_difference": {
+                        "status": "evaluated", "eligible_in_test": True,
+                        "selected_parameter": 0.05,
+                    },
+                    "known_absence_advantage": {
+                        "status": "insufficient_validation_feature_coverage",
+                        "eligible_in_test": False, "selected_parameter": None,
+                    },
+                },
+                "opponent_strength_results": [{
+                    "status": "evaluated", "eligible_in_test": True,
+                    "selected_parameters": {"decay": 0.85, "prior_matches": 10},
+                }],
+            }],
+        }
+    }
+    selected = select_shadow_configuration(report)
+    assert selected["xg_source"] == "asa"
+    assert selected["xg_weight"] == 0.5
+    assert selected["opponent_decay"] == 0.85
+    assert selected["opponent_prior_matches"] == 10
+    assert selected["feature_weights"] == {"rest_days_difference": 0.05}
+    assert selected["calibration_season"] == 2026
+
+
+def test_shadow_configuration_uses_safe_defaults_without_calibration():
+    from backend.platform.benchmarks.mls_shadow import select_shadow_configuration
+
+    selected = select_shadow_configuration(None)
+    assert selected["xg_source"] == "asa"
+    assert selected["xg_weight"] == 0.5
+    assert selected["feature_weights"] == {}
+    assert selected["selection_source"] == "safe_defaults_no_completed_calibration"
+
+
+def test_shadow_candidate_can_use_combined_xg_source_and_prior_season_e3_parameters():
+    history = _shadow_history()
+    for row in history:
+        row["match_stats_home_xg"] = row["home_goals"] - 0.1
+        row["match_stats_away_xg"] = max(0.1, row["away_goals"] - 0.1)
+        row["asa_home_xg"] = row["home_goals"] + 0.1
+        row["asa_away_xg"] = max(0.1, row["away_goals"] + 0.1)
+    fixture = {
+        "fixture_id": 9002,
+        "season": 2026,
+        "match_date": "2026-03-01T18:00:00+00:00",
+        "match_day": "2026-03-01",
+        "home_team_id": 1,
+        "away_team_id": 2,
+        "competition_phase": "regular_season",
+    }
+    rows = build_shadow_predictions(
+        history, [fixture], LambdaConfig(version="shadow-combined", prior_matches=10),
+        xg_source="combined", xg_weight=0.5,
+        opponent_decay=0.85, opponent_prior_matches=10,
+    )
+    candidate = next(row for row in rows if row["prediction_role"] == "candidate")
+    assert candidate["report"]["xg_source"] == "combined"
+    assert candidate["report"]["opponent_decay"] == 0.85
+    assert candidate["report"]["opponent_prior_matches"] == 10
