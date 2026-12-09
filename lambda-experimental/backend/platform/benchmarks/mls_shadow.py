@@ -14,7 +14,7 @@ from backend.leagues.mls.engine import (
     ACTIVE_CONFIG, LambdaConfig, _calculate_from_state, _day, _poisson_deviance,
     _team_id, calculate_fixture_lambda,
 )
-from backend.platform.benchmarks.mls_feature_candidates import _blend, _mixed_target
+from backend.platform.benchmarks.mls_feature_candidates import _mixed_target
 from backend.platform.benchmarks.mls_feature_data import add_derived_features
 from backend.platform.db.lambda_database import connect_lambda_read_only, connect_lambda_writer
 
@@ -176,7 +176,7 @@ def build_shadow_predictions(
             fixture, mixed_history, totals[0] / totals[2], totals[1] / totals[2],
             candidate_config,
         )
-        candidate = _blend(active, xg_rating, xg_weight)
+        candidate = xg_rating
         if candidate is None:
             continue
         for role, version, prediction in (
