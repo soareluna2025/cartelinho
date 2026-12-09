@@ -85,11 +85,14 @@ def test_calibration_and_shadow_queries_execute_against_real_postgres(monkeypatc
                     (%s, 'red-card', 2026, 70, %s, 'Card', 'Red Card',
                      clock_timestamp(), '{}'::jsonb),
                     (%s, 'second-yellow', 2026, 75, %s, 'Card', 'Second Yellow Card',
+                     clock_timestamp(), '{}'::jsonb),
+                    (%s, 'yellow-card-away', 2026, 60, %s, 'Card', 'Yellow Card',
                      clock_timestamp(), '{}'::jsonb)
                 """,
                 (
                     previous_fixture, previous_fixture,
                     previous_fixture, previous_fixture,
+                    previous_fixture, followup_fixture,
                 ),
             )
         admin.commit()
@@ -108,7 +111,7 @@ def test_calibration_and_shadow_queries_execute_against_real_postgres(monkeypatc
         feature_rows = list(mls_feature_data.database_feature_rows(2026))
         feature_match = next(row for row in feature_rows if row["fixture_id"] == followup_fixture)
         assert feature_match["home_previous_red_cards"] == 2
-        assert feature_match["previous_match_red_card_advantage"] is not None
+        assert feature_match["previous_match_red_card_advantage"] == -2
 
         # Run every SQL statement used by the daily shadow read/write/scoring
         # cycle against PostgreSQL, including both event-pattern literals.
