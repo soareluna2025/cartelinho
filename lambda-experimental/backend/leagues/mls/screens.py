@@ -1,7 +1,7 @@
 """Read-only MLS screens backed by standings, fixtures and fixtures_history."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 import json
 import re
 from typing import Any
@@ -1002,6 +1002,33 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
                 (numeric_fixture_id, row[1]),
             )
             snapshot = cursor.fetchone()
+            lambda_source = "snapshot" if snapshot is not None else "indisponibil"
+            lambda_reason = None
+            if snapshot is None and row[1] is not None and row[3] is not None and row[6] is not None:
+                try:
+                    history = _read_history(cursor)
+                    kickoff = _parse_match_datetime(row[1]).astimezone(timezone.utc)
+                    calculated = calculate_fixture_lambda(history, {
+                        "fixture_id": str(numeric_fixture_id),
+                        "match_date": row[1],
+                        "match_day": kickoff.date().isoformat(),
+                        "home_team_id": str(row[3]),
+                        "away_team_id": str(row[6]),
+                    })
+                except Exception:
+                    calculated = None
+                if calculated is not None:
+                    snapshot = (
+                        calculated["lambda_home"], calculated["lambda_away"],
+                        calculated["lambda_total"], calculated["formula_version"],
+                        None, None,
+                    )
+                    lambda_source = (
+                        "retroactiv" if str(row[2] or "").upper() in {"FT", "AET", "PEN"}
+                        else "calculat"
+                    )
+                else:
+                    lambda_reason = "Istoric insuficient înainte de meci"
 
         home = {"id": int(row[3]), "name": row[4], "logo": row[5]} if row[3] is not None else None
         away = {"id": int(row[6]), "name": row[7], "logo": row[8]} if row[6] is not None else None
@@ -1164,6 +1191,9 @@ def match_detail(fixture_id: str) -> dict[str, Any]:
                 "calculated_at": snapshot[4].isoformat() if snapshot[4] else None,
                 "frozen_at": snapshot[5].isoformat() if snapshot[5] else None,
             }
+            data["lambda_source"] = lambda_source
+        elif lambda_reason:
+            data["lambda_reason"] = lambda_reason
         if str(row[2] or "").upper() == "AET":
             data["result_type"] = "after_extra_time"
         elif str(row[2] or "").upper() == "PEN":
