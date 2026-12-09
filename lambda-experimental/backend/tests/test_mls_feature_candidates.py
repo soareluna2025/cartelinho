@@ -339,3 +339,24 @@ def test_append_mixed_target_updates_venue_specific_rating_history():
     assert list(history[("1", "home_conceded")]) == [0.75]
     assert list(history[("2", "away_scored")]) == [0.75]
     assert list(history[("2", "away_conceded")]) == [1.5]
+
+
+def test_season_boundary_shrinkage_moves_mixed_ratings_toward_venue_means():
+    from collections import defaultdict, deque
+    from backend.platform.benchmarks.mls_feature_candidates import _shrink_history_to_league
+
+    history = defaultdict(lambda: deque(maxlen=20))
+    history[("1", "home_scored")].extend([3.0, 3.0])
+    history[("1", "home_conceded")].extend([0.0, 0.0])
+    _shrink_history_to_league(history, 2.0, 1.0, strength=0.25)
+    assert list(history[("1", "home_scored")]) == [2.75, 2.75]
+    assert list(history[("1", "home_conceded")]) == [0.25, 0.25]
+
+
+def test_feature_candidate_set_includes_separate_and_combined_xg_rating_sources():
+    from backend.platform.benchmarks.mls_feature_candidates import FEATURE_CANDIDATES
+
+    assert "match_stats_xg_blend" in FEATURE_CANDIDATES
+    assert "asa_xg_blend" in FEATURE_CANDIDATES
+    assert "combined_xg_rating" in FEATURE_CANDIDATES
+    assert FEATURE_CANDIDATES["combined_xg_rating"] == (0.0, 0.25, 0.50, 0.75)
