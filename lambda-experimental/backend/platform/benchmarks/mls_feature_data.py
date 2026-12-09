@@ -109,7 +109,7 @@ LEFT JOIN LATERAL (
 LEFT JOIN LATERAL (
     SELECT COUNT(*) AS event_rows,
            COUNT(*) FILTER (WHERE event_type = 'Card'
-               AND detail ILIKE '%red%') AS red_cards,
+               AND (detail ILIKE '%red%' OR detail ILIKE '%second yellow%')) AS red_cards,
            COUNT(*) FILTER (WHERE detail IN ('Penalty', 'Missed Penalty')) AS penalties
     FROM usa_mls.match_events
     WHERE fixture_id = home_previous.fixture_id AND team_id = m.home_team_id
