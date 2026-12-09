@@ -192,23 +192,25 @@ function lambdaText(v){return typeof v==='number'?v.toFixed(2).replace('.',','):
 function statBlock(a,b,c){const wrap=document.createElement('div');wrap.className='stats';[['Λ echipă',a],['Λ adversar',b],['Λ total',c]].forEach((x,i)=>{const cell=document.createElement('div');if(i===2)cell.className='t';cell.append(text('span','lbl',x[0]),text('b','',lambdaText(x[1])));wrap.append(cell)});return wrap}
 function empty(target,message){target.replaceChildren(text('div','empty',message))}
 const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png';
-function renderSections(sections){
+function renderSections(_sections){
  const container=$('standingsSections');container.replaceChildren();
- if(!(sections??[]).length){empty(container,'Clasamentele MLS nu sunt disponibile momentan. Reîncearcă după sincronizarea datelor.');return}
- (sections??[]).forEach((section,index)=>{
+ const sections=[
+  {id:'all',name:'Clasament Lambda',subtitle:'Toate cele 30 de echipe · ordonate după Λ',mode:'lambda'},
+  {id:'east',name:'Clasament oficial · Est',subtitle:'Eastern Conference · poziții în campionat',mode:'official'},
+  {id:'west',name:'Clasament oficial · Vest',subtitle:'Western Conference · poziții în campionat',mode:'official'}
+ ];
+ sections.forEach((section,index)=>{
   const button=document.createElement('button');button.className='row';button.type='button';
-  button.id=section.id==='west'?'openWest':section.id==='east'?'openEast':'open'+section.id.split(/[-_]/).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join('');
+  button.id=section.id==='all'?'openLambda':section.id==='west'?'openWest':'openEast';
   button.dataset.group=section.id;button.style.width='100%';
   if(index)button.style.borderTop='1px solid var(--bor)';
-  if(section.available===false)button.disabled=true;
-  const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Sigla '+section.name;
+  const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Sigla Major League Soccer';
   const body=document.createElement('span');body.className='grow';
   body.append(text('span','title',section.name));
-  if(section.group_name){const sub=text('span','sub',section.group_name);sub.style.display='block';body.append(sub)}
-  if(section.available===false){const sub=text('span','sub','Datele nu sunt disponibile încă');sub.style.display='block';body.append(sub)}
+  const sub=text('span','sub',section.subtitle);sub.style.display='block';body.append(sub);
   const arrow=text('span','chev','›');
   button.append(logo,body,arrow);
-  button.addEventListener('click',()=>loadStandings(section.id,section.name,section.available!==false));
+  button.addEventListener('click',()=>loadStandings(section.id,section.name,true,section.mode));
   container.append(button);
  });
 }
@@ -249,8 +251,8 @@ async function loadOverview(){
  const calibrationText=data.last_calibration_status==='never_run'?'calibrarea nu a rulat încă':(data.last_calibration_status==='partial'?'rezultat parțial':(data.calibration_has_candidate?'există candidat':'nicio formulă mai bună'));
  $('calibrationLine').textContent='Ultima calibrare: '+calibrationDate+' – '+calibrationText;
 }
-function teamCard(t){const b=document.createElement('button');b.className='row team';b.type='button';b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));const name=text('span','grow name',t.name);b.append(name,text('span','pill',t.lambda??'—'));b.addEventListener('click',()=>loadTeam(t.id,t.name));return b}
-async function loadStandings(which,displayName,available=true){lastConference=which;lastGroupName=displayName;$('conferenceTitle').textContent=displayName;const box=$('teams');box.replaceChildren();if(!available){empty(box,'Clasamentul nu este disponibil încă pentru acest format.');show('conference');return}const r=await api('/mls/standings/'+encodeURIComponent(which));const rows=r?.data??[];if(r?.database==='unavailable'||!rows.length){empty(box,r?.error==='single_table_group_not_configured'?'Clasamentul general nu este încă mapat la sursa de date.':'Clasamentul nu este disponibil momentan.')}else rows.forEach(t=>box.append(teamCard(t)));show('conference')}
+function teamCard(t,mode='lambda'){const b=document.createElement('button');b.className='row team';b.type='button';b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));const name=text('span','grow name',t.name);b.append(name,text('span','pill',mode==='lambda'?(t.lambda??'—'):('Loc '+(t.position??'—'))));b.addEventListener('click',()=>loadTeam(t.id,t.name));return b}
+async function loadStandings(which,displayName,available=true,mode='official'){lastConference=which;lastGroupName=displayName;$('conferenceTitle').textContent=displayName;const box=$('teams');box.replaceChildren();if(!available){empty(box,'Clasamentul nu este disponibil încă.');show('conference');return}const r=await api('/mls/standings/'+encodeURIComponent(which));const rows=r?.data??[];if(r?.database==='unavailable'||!rows.length){empty(box,'Clasamentul nu este disponibil momentan.');}else rows.forEach(t=>box.append(teamCard(t,mode)));show('conference')}
 function matchStatusLabel(code,detail,upcoming){
  const labels={NS:'PROGRAMAT',TBD:'DATĂ DE STABILIT',PST:'AMÂNAT',CANC:'ANULAT',ABD:'ABANDONAT',SUSP:'SUSPENDAT',INT:'ÎNTRERUPT','1H':'LIVE',HT:'PAUZĂ','2H':'LIVE',ET:'PRELUNGIRI',BT:'PAUZĂ PRELUNGIRI',P:'PENALTY',LIVE:'LIVE',FT:'TERMINAT',AET:'DUPĂ PRELUNGIRI',PEN:'DUPĂ PENALTY'};
  const key=String(code??(upcoming?'NS':'')).toUpperCase();
@@ -400,13 +402,12 @@ async function openMatch(fixtureId){
  ];
  const statList=document.createElement('div');statList.className='match-stat-list';
  let statCount=0;
- for(const [key,label] of [['match_stats','xG Aloha'],['asa','xG ASA']]){
-  const values=d.xg?.[key];if(!values)continue;
-  const home=values.home===null||values.home===undefined?null:matchNumber(values.home);
-  const away=values.away===null||values.away===undefined?null:matchNumber(values.away);
-  statList.append(statCompareRow(home,label,away));statCount++;
+ const alohaXg=d.xg?.match_stats;
+ if(alohaXg){
+  const home=alohaXg.home===null||alohaXg.home===undefined?null:matchNumber(alohaXg.home);
+  const away=alohaXg.away===null||alohaXg.away===undefined?null:matchNumber(alohaXg.away);
+  statList.append(statCompareRow(home,'xG',away));statCount++;
  }
- if(d.xg?.asa)statList.append(text('div','source-footer','xG: American Soccer Analysis, CC BY-SA 4.0'));
  for(const [key,label] of labels){
   const home=d.statistics?.home?.[key],away=d.statistics?.away?.[key];
   if(home===undefined&&away===undefined)continue;
