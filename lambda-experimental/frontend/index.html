@@ -21,7 +21,11 @@ main{max-width:520px;margin:auto;padding:12px 12px calc(24px + env(safe-area-ins
 .usa-card-content{padding:0 12px 10px}
 .usa-card-content[hidden]{display:none}
 .usa-card-content .row{padding:12px 6px}
-.mls-logo{width:44px;height:44px;object-fit:contain;display:block;flex:none}
+.mls-logo{width:36px;height:36px;object-fit:contain;display:block;flex:none;border-radius:0;clip-path:none}
+.crest,.crest img,.crest.lg,.crest.lg img,.crest.head,.crest.head img{width:36px;height:36px;border-radius:0;clip-path:none;object-fit:contain}
+.usa-card-toggle .country-lambda{font-size:23px;font-weight:900;color:var(--ac);flex:none;min-width:42px;text-align:right}
+.usa-card-toggle .country-mls{font-size:14px;font-weight:800;flex:none}
+.usa-card-toggle .mls-logo{width:36px;height:36px}
 .country-footer{padding:14px 6px 6px;color:var(--mu);font-size:11px;line-height:1.5;text-align:center}
 .updated-at{display:block;margin-top:4px;color:var(--mu2);font-size:10px;font-weight:600;letter-spacing:0;text-transform:none}
 .sync-warning{display:none;margin:10px 4px 0;padding:9px 11px;border:1px solid rgba(255,92,92,.42);border-radius:10px;background:rgba(255,70,70,.09);color:#ff9999;font-size:11px;line-height:1.4}
@@ -135,20 +139,11 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
   <main>
     <section class="card" id="usaCard" aria-label="SUA">
       <button class="usa-card-toggle" id="usaToggle" type="button" aria-expanded="false" aria-controls="usaPanel">
-        <span style="font-size:27px" aria-hidden="true">🇺🇸</span><span class="grow title">SUA</span><span class="chev" id="usaArrow" aria-hidden="true">▾</span>
+        <span style="font-size:27px" aria-hidden="true">🇺🇸</span><span class="grow title">SUA</span><span class="country-lambda" id="countryLambda">—</span><span class="country-mls">MLS</span><img class="mls-logo" src="https://media.api-sports.io/football/leagues/253.png" alt="Logo MLS"><span class="chev" id="usaArrow" aria-hidden="true">▾</span>
       </button>
       <div class="usa-card-content" id="usaPanel" hidden>
-        <div class="row" style="border-top:1px solid var(--bor)">
-          <img class="mls-logo" src="https://media.api-sports.io/football/leagues/253.png" alt="Sigla Major League Soccer">
-          <span class="grow"><span class="title">Major League Soccer</span></span>
-          <span style="text-align:right">
-            <span class="lbl">Goluri / meci · 12 luni</span><span class="big" id="leagueHistoricalGoals" style="display:block;font-size:23px">—</span>
-            <span class="lbl" id="leagueLambdaLabel" style="display:block;margin-top:6px">λ mediu · program 30 zile</span><span class="big" id="leagueLambda" style="display:block;font-size:23px">—</span>
-            <span class="updated-at" id="leagueLambdaCoverage">Fără snapshot-uri pre-meci</span>
-            <span class="updated-at" id="lastUpdated">Actualizat la —</span>
-          </span>
-        </div>
-        <div id="standingsSections" aria-label="Clasamente și divizii"></div>
+        <div id="standingsSections" aria-label="Clasamente MLS"></div>
+        <div class="updated-at" id="lastUpdated">Actualizat la —</div>
       </div>
     </section>
     <div id="syncWarning" class="sync-warning" role="status">Avertisment: ultima sincronizare reușită este mai veche de 36 de ore.</div>
@@ -195,9 +190,9 @@ const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png';
 function renderSections(_sections){
  const container=$('standingsSections');container.replaceChildren();
  const sections=[
-  {id:'all',name:'Clasament Lambda',subtitle:'Toate cele 30 de echipe · ordonate după Λ',mode:'lambda'},
-  {id:'east',name:'Clasament oficial · Est',subtitle:'Eastern Conference · poziții în campionat',mode:'official'},
-  {id:'west',name:'Clasament oficial · Vest',subtitle:'Western Conference · poziții în campionat',mode:'official'}
+  {id:'all',name:'MLS – Total',subtitle:'Toate cele 30 de echipe · ordonate după Λ',mode:'lambda'},
+  {id:'east',name:'MLS – Est',subtitle:'Clasament oficial · 15 echipe',mode:'official'},
+  {id:'west',name:'MLS – Vest',subtitle:'Clasament oficial · 15 echipe',mode:'official'}
  ];
  sections.forEach((section,index)=>{
   const button=document.createElement('button');button.className='row';button.type='button';
@@ -206,7 +201,9 @@ function renderSections(_sections){
   if(index)button.style.borderTop='1px solid var(--bor)';
   const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Sigla Major League Soccer';
   const body=document.createElement('span');body.className='grow';
-  body.append(text('span','title',section.name));
+  const titleRow=document.createElement('span');titleRow.style.display='flex';titleRow.style.alignItems='center';titleRow.style.gap='9px';
+  const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Logo MLS';
+  titleRow.append(logo,text('span','title',section.name));body.append(titleRow);
   const sub=text('span','sub',section.subtitle);sub.style.display='block';body.append(sub);
   const arrow=text('span','chev','›');
   button.append(logo,body,arrow);
@@ -229,20 +226,12 @@ async function loadOverview(){
  }else{
   renderSections(data.sections??[]);
  }
- $('leagueHistoricalGoals').textContent=lambdaText(data.historical_goals_12m?.total_goals_per_match??data.lambda_total);
  const forecast=data.forecast_lambda_30d??{};
- $('leagueLambda').textContent=lambdaText(forecast.lambda_total);
+ $('countryLambda').textContent=lambdaText(forecast.lambda_total??data.lambda_total);
  const forecastCount=Number(forecast.matches_with_snapshot??0);
  const futureCount=Number(forecast.future_fixtures??0);
  const recentFallback=forecast.source==='recent_played_matches_last_30_days';
- $('leagueLambdaLabel').textContent=recentFallback?'λ mediu · ultimele 30 zile':'λ mediu · program 30 zile';
- $('leagueLambdaCoverage').textContent=recentFallback
-  ? Number(forecast.matches_with_lambda??0)+' / '+Number(forecast.matches_played??0)+' meciuri jucate cu Λ'
-  : forecastCount>0
-   ? forecastCount+' / '+futureCount+' meciuri cu snapshot'
-   : forecast.status==='no_upcoming_fixtures_no_recent_lambda'?'Fără istoric suficient în ultimele 30 zile'
-   : forecast.status==='no_pre_match_snapshots'?'Meciuri programate, fără snapshot-uri pre-meci'
-   :'Prognoza λ indisponibilă';
+
  $('lastUpdated').textContent='Actualizat la '+formatLocalDate(data.last_sync_success_at);
  const syncTime=data.last_sync_success_at?new Date(data.last_sync_success_at).getTime():0;
  const stale=!syncTime||Date.now()-syncTime>36*60*60*1000;
