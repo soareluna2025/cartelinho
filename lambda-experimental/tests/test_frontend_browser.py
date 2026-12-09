@@ -160,9 +160,9 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         assert page.locator("#usaPanel").evaluate("(panel) => panel.parentElement.id") == "usaCard"
         expect(page.get_by_text("Major League Soccer")).to_be_visible()
         logo_url = "https://media.api-sports.io/football/leagues/253.png"
-        for selector in ("#usaPanel img[alt='Sigla Major League Soccer']",
-                         "#openWest img[alt='Sigla Major League Soccer']",
-                         "#openEast img[alt='Sigla Major League Soccer']"):
+        for selector in ("#usaPanel > .row > img[alt='Sigla Major League Soccer']",
+                         "#openWest > img[alt='Sigla Major League Soccer']",
+                         "#openEast > img[alt='Sigla Major League Soccer']"):
             logo = page.locator(selector)
             expect(logo).to_have_count(1)
             expect(logo).to_be_visible()
