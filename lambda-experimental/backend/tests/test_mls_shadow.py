@@ -128,10 +128,11 @@ def test_shadow_configuration_uses_only_calibration_selected_parameters():
                         "eligible_in_test": False, "selected_parameter": None,
                     },
                 },
-                "opponent_strength_results": [{
-                    "status": "evaluated", "eligible_in_test": True,
-                    "selected_parameters": {"decay": 0.85, "prior_matches": 10},
-                }],
+            }],
+            "opponent_strength_results": [{
+                "season": 2026,
+                "status": "evaluated", "eligible_in_test": True,
+                "selected_parameters": {"decay": 0.85, "prior_matches": 10},
             }],
         }
     }
