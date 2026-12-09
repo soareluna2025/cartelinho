@@ -172,3 +172,4 @@ def test_shadow_candidate_can_use_combined_xg_source_and_prior_season_e3_paramet
     assert candidate["report"]["xg_source"] == "combined"
     assert candidate["report"]["opponent_decay"] == 0.85
     assert candidate["report"]["opponent_prior_matches"] == 10
+    assert candidate["report"]["opponent_strength_adjusted"] is True
