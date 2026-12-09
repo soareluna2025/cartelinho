@@ -9,7 +9,10 @@ from backend.platform.benchmarks.mls_shadow import run_shadow_cycle
 
 def main() -> int:
     report = run_learning_job()
-    shadow = run_shadow_cycle()
+    try:
+        shadow = run_shadow_cycle()
+    except Exception as exc:
+        shadow = {"status": "error", "error": str(exc), "active_formula_changed": False}
     print(json.dumps({
         "engine_id": report["engine_id"],
         "generated_at": report["generated_at"],
