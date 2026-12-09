@@ -361,3 +361,32 @@ def test_feature_candidate_set_includes_separate_and_combined_xg_rating_sources(
     assert "asa_xg_blend" in FEATURE_CANDIDATES
     assert "combined_xg_rating" in FEATURE_CANDIDATES
     assert FEATURE_CANDIDATES["combined_xg_rating"] == (0.0, 0.25, 0.50, 0.75)
+
+
+def test_mixed_xg_rating_is_blended_with_base_prediction_not_used_as_replacement():
+    from backend.platform.benchmarks.mls_feature_candidates import _blend
+
+    base = {"lambda_home": 1.8, "lambda_away": 1.2}
+    mixed_rating = {"lambda_home": 1.0, "lambda_away": 0.8}
+    assert _blend(base, mixed_rating, 0.5) == {
+        "lambda_home": 1.4, "lambda_away": 1.0,
+    }
+
+
+def test_metric_report_includes_paired_baseline_confidence_interval_and_goals_means():
+    from backend.platform.benchmarks.mls_feature_candidates import _metric_for
+
+    stats = {
+        "test_model_sum": 18.0, "test_baseline_sum": 20.0,
+        "test_active_sum": 19.0, "test_matches": 2,
+        "test_paired_differences": [1.0, 1.0],
+        "test_lambda_home_sum": 3.0, "test_lambda_away_sum": 2.0,
+        "test_actual_home_sum": 4.0, "test_actual_away_sum": 2.0,
+    }
+    result = _metric_for(stats, "test")
+    assert result["deviance_improvement_vs_12m_baseline"] == 1.0
+    assert result["deviance_improvement_ci95"] == [1.0, 1.0]
+    assert result["mean_lambda_home"] == 1.5
+    assert result["mean_lambda_away"] == 1.0
+    assert result["mean_actual_home_goals"] == 2.0
+    assert result["mean_actual_away_goals"] == 1.0
