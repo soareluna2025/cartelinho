@@ -127,7 +127,7 @@ def paired_shadow_metrics(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Summarize paired candidate-vs-12m-baseline deviance after results arrive."""
     grouped: dict[str, list[float]] = {"active": [], "candidate": []}
     means = {"active": [0.0, 0.0], "candidate": [0.0, 0.0]}
-    actual = [0.0, 0.0]
+    actual = {"active": [0.0, 0.0], "candidate": [0.0, 0.0]}
     for row in records:
         if row.get("actual_home_goals") is None or row.get("actual_away_goals") is None:
             continue
@@ -142,8 +142,8 @@ def paired_shadow_metrics(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
         grouped[role].append(baseline - model)
         means[role][0] += float(row["lambda_home"])
         means[role][1] += float(row["lambda_away"])
-        actual[0] += hg
-        actual[1] += ag
+        actual[role][0] += hg
+        actual[role][1] += ag
 
     result = {}
     for role, differences in grouped.items():
@@ -159,8 +159,8 @@ def paired_shadow_metrics(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
                 if mean is not None else None,
             "mean_lambda_home": round(means[role][0] / n, 6) if n else None,
             "mean_lambda_away": round(means[role][1] / n, 6) if n else None,
-            "mean_actual_home_goals": round(actual[0] / n, 6) if n else None,
-            "mean_actual_away_goals": round(actual[1] / n, 6) if n else None,
+            "mean_actual_home_goals": round(actual[role][0] / n, 6) if n else None,
+            "mean_actual_away_goals": round(actual[role][1] / n, 6) if n else None,
         }
     return {
         "paired_comparison": result,
