@@ -44,7 +44,7 @@ def test_elefant_reader_acl_is_select_only_without_changing_public_privileges():
     assert "REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER" in block
     assert "REVOKE USAGE, UPDATE ON ALL SEQUENCES" in block
     assert "REVOKE INSERT (%1$s), UPDATE (%1$s), REFERENCES (%1$s)" in block
-    assert "REVOKE CREATE ON DATABASE elefant FROM cartelinho_reader" in block
+    assert "REVOKE CREATE, TEMPORARY ON DATABASE elefant FROM cartelinho_reader" in block
     assert "REVOKE CREATE ON SCHEMA %I FROM cartelinho_reader" in block
     assert "cartelinho_reader" in block
     assert "PUBLIC" not in block
