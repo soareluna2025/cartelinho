@@ -151,7 +151,7 @@ WHERE p.fixture_id = m.fixture_id
   AND p.actual_home_goals IS NULL
 """
 SHADOW_SCORES_SQL = """
-SELECT fixture_id, prediction_role, formula_version,
+SELECT fixture_id, kickoff, prediction_role, formula_version,
        lambda_home, lambda_away, baseline_home, baseline_away,
        actual_home_goals, actual_away_goals
 FROM usa_mls.shadow_predictions
@@ -382,26 +382,34 @@ def build_shadow_predictions(
     return output
 
 def paired_shadow_metrics(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    """Summarize paired candidate-vs-12m-baseline deviance after results arrive."""
+    """Score only fixtures with both active and candidate snapshots (paired sample)."""
+    pairs: dict[tuple[Any, Any], dict[str, dict[str, Any]]] = {}
+    for row in records:
+        role = row.get("prediction_role")
+        if role not in ("active", "candidate"):
+            continue
+        key = (row.get("fixture_id"), row.get("kickoff"))
+        pairs.setdefault(key, {})[role] = row
+
     grouped: dict[str, list[float]] = {"active": [], "candidate": []}
     means = {"active": [0.0, 0.0], "candidate": [0.0, 0.0]}
     actual = {"active": [0.0, 0.0], "candidate": [0.0, 0.0]}
-    for row in records:
-        if row.get("actual_home_goals") is None or row.get("actual_away_goals") is None:
+    for paired_rows in pairs.values():
+        if "active" not in paired_rows or "candidate" not in paired_rows:
             continue
-        role = row["prediction_role"]
-        if role not in grouped:
-            continue
-        hg, ag = int(row["actual_home_goals"]), int(row["actual_away_goals"])
-        model = (_poisson_deviance(hg, row["lambda_home"])
-                 + _poisson_deviance(ag, row["lambda_away"]))
-        baseline = (_poisson_deviance(hg, row["baseline_home"])
-                    + _poisson_deviance(ag, row["baseline_away"]))
-        grouped[role].append(baseline - model)
-        means[role][0] += float(row["lambda_home"])
-        means[role][1] += float(row["lambda_away"])
-        actual[role][0] += hg
-        actual[role][1] += ag
+        for role, row in paired_rows.items():
+            if row.get("actual_home_goals") is None or row.get("actual_away_goals") is None:
+                continue
+            hg, ag = int(row["actual_home_goals"]), int(row["actual_away_goals"])
+            model = (_poisson_deviance(hg, row["lambda_home"])
+                     + _poisson_deviance(ag, row["lambda_away"]))
+            baseline = (_poisson_deviance(hg, row["baseline_home"])
+                        + _poisson_deviance(ag, row["baseline_away"]))
+            grouped[role].append(baseline - model)
+            means[role][0] += float(row["lambda_home"])
+            means[role][1] += float(row["lambda_away"])
+            actual[role][0] += hg
+            actual[role][1] += ag
 
     result = {}
     for role, differences in grouped.items():
@@ -421,9 +429,12 @@ def paired_shadow_metrics(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
             "mean_actual_away_goals": round(actual[role][1] / n, 6) if n else None,
         }
     return {
+        "paired_fixtures": sum(1 for rows in pairs.values()
+                               if "active" in rows and "candidate" in rows),
         "paired_comparison": result,
         "candidate_beats_active": bool(
             result["candidate"]["n"] and result["active"]["n"]
+            and result["candidate"]["n"] == result["active"]["n"]
             and result["candidate"]["mean_deviance_improvement_vs_12m"] is not None
             and result["active"]["mean_deviance_improvement_vs_12m"] is not None
             and result["candidate"]["mean_deviance_improvement_vs_12m"]
