@@ -43,7 +43,7 @@ Stare: implementare în branch; CI-ul pentru această etapă urmează. Formula a
 - CI validează logica pe fixture-uri de test; benchmarkul 2024–2026 nu a fost executat pe baza reală de pe server în această sesiune. Nu declar un candidat superior și nu activez nicio formulă fără acel rezultat.
 
 ## Etape ulterioare
-- E4: semnal separat goluri/xG ASA/xG Aloha și tranziție între sezoane/echipe noi.
+- E4: în lucru. Adăugați primitivele pentru ținta mixtă (goluri+xG) și teste unitare; încă neintegrate în bucla de rating. Reluare: integrarea istoricului mixt pe sursă și greutate, apoi shrinkage la tranziția de sezon și validare CI.
 - E5: testare izolată a factorilor contextuali; păstrare numai dacă îmbunătățesc validarea.
 - E6: candidat shadow, snapshot înghețat înainte de meci, eroare comparativă după meci, calibrare și comandă de update cu rollback automat.
 
