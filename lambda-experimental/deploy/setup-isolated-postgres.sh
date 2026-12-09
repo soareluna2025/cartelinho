@@ -149,8 +149,8 @@ BEGIN
         RAISE EXCEPTION 'cartelinho_reader owns source objects; ownership would bypass read-only ACLs';
     END IF;
 
-    GRANT CONNECT ON DATABASE elefant TO cartelinho_reader;
-    REVOKE CREATE, TEMPORARY ON DATABASE elefant FROM cartelinho_reader;
+    EXECUTE 'GRANT CONNECT ON DATABASE elefant TO cartelinho_reader';
+    EXECUTE 'REVOKE CREATE, TEMPORARY ON DATABASE elefant FROM cartelinho_reader';
 
     FOR schema_record IN
         SELECT oid, nspname
