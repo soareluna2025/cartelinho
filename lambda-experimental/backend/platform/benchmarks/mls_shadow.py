@@ -276,13 +276,13 @@ def paired_shadow_metrics(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
         n = len(differences)
         mean = sum(differences) / n if n else None
         variance = (sum((value - mean) ** 2 for value in differences) / (n - 1)
-                    if n > 1 else 0.0) if n else None
-        margin = 1.96 * sqrt(variance / n) if n else None
+                    if n > 1 else None) if n else None
+        margin = 1.96 * sqrt(variance / n) if variance is not None else None
         result[role] = {
             "n": n,
             "mean_deviance_improvement_vs_12m": round(mean, 6) if mean is not None else None,
             "ci95": [round(mean - margin, 6), round(mean + margin, 6)]
-                if mean is not None else None,
+                if margin is not None else None,
             "mean_lambda_home": round(means[role][0] / n, 6) if n else None,
             "mean_lambda_away": round(means[role][1] / n, 6) if n else None,
             "mean_actual_home_goals": round(actual[role][0] / n, 6) if n else None,
