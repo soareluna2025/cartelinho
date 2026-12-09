@@ -99,6 +99,13 @@ def test_shadow_configuration_uses_only_calibration_selected_parameters():
 
     report = {
         "feature_benchmark": {
+            "eligibility_all_three_seasons": {
+                "asa_xg_blend": {"eligible_all_test_seasons": True},
+                "match_stats_xg_blend": {"eligible_all_test_seasons": True},
+                "rest_days_difference": {"eligible_all_test_seasons": True},
+                "known_absence_advantage": {"eligible_all_test_seasons": False},
+                "opponent_strength": {"eligible_all_test_seasons": True},
+            },
             "results": [{
                 "season": 2026,
                 "features": {
