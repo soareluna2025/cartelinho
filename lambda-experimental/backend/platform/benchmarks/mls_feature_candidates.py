@@ -478,7 +478,9 @@ def evaluate_opponent_strength_season(row_factory, test_season: int):
                     continue
                 for key, candidate_stats in stats.items():
                     prediction = predictions[key].get(str(row.get("fixture_id")))
-                    _record(candidate_stats, prediction, active, row, league_average, phase)
+                    # Keep every E3 candidate on the same fixtures; before enough
+                    # 12-month opponent history exists, use the active prediction.
+                    _record(candidate_stats, prediction or active, active, row, league_average, phase)
 
         for row in batch:
             history_rows.append(dict(row))
