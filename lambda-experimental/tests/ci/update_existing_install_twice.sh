@@ -303,6 +303,9 @@ INSERT INTO public.match_stats VALUES (10001,10,'Home',1.1,now(),NULL),(10001,20
 INSERT INTO public.match_events VALUES
   (10001,73,2,10,101,'Home Player',NULL,NULL,'Goal','Normal Goal',NULL,'private'),
   (10001,73,2,10,101,'Home Player',NULL,NULL,'Goal','Normal Goal',NULL,'private');
+-- CI fixture only: model a PostgreSQL 14 source whose public schema is locked down.
+-- This is an isolated container, not the user's Elephant database.
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT CONNECT ON DATABASE elefant TO cartelinho_reader;
 GRANT USAGE ON SCHEMA public TO cartelinho_reader;
 GRANT SELECT ON public.fixtures, public.fixtures_history, public.standings,
