@@ -342,8 +342,9 @@ async function openMatch(fixtureId){
    const cell=document.createElement('div');cell.append(text('span','lbl',label),text('b','',matchNumber(value)));values.append(cell)
   });
   root.append(matchSection('LAMBDA',values));
-  else if(d.lambda_source==='calculat')root.append(text('div','team-match-retro','calculat din sezonul regulat'));
- }else if(d.lambda_reason){
+  }else if(d.lambda_source==='calculat'){
+   root.append(text('div','team-match-retro','calculat din sezonul regulat'));
+  }else if(d.lambda_reason){
   root.append(text('div','team-match-retro',d.lambda_reason));
  }
  const metaRows=[];
