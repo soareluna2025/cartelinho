@@ -18,7 +18,7 @@ def test_run_calibration_persists_report_without_changing_active_formula(monkeyp
     report = calibration_job.run_calibration()
 
     assert report["status"] == "completed"
-    assert report["active_formula_version"] == "mls-lambda-w20-p8-v1"
+    assert report["active_formula_version"] == "mls-lambda-w20-p8-all-phases-v2"
     assert report["active_formula_changed"] is False
     assert report["automatic_promotion"] is False
     assert json.loads((tmp_path / "latest.json").read_text()) == report
@@ -112,7 +112,7 @@ def test_partial_calibration_exit_code_is_nonfatal(monkeypatch):
         "eligible_features": [],
         "eligible_candidates": [],
         "season_comparison": [],
-        "active_formula_version": "mls-lambda-w20-p8-v1",
+        "active_formula_version": "mls-lambda-w20-p8-all-phases-v2",
         "active_formula_changed": False,
         "automatic_promotion": False,
     })

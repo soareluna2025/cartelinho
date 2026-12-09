@@ -80,7 +80,7 @@ def test_missing_validation_season_falls_back_to_fixed_active_formula():
     rows = [row for row in _rows() if row["season"] != 2023]
     report = evaluate_season(lambda maximum: [row for row in rows if row["season"] <= maximum], 2024)
     assert report["selection_status"] == "fallback_active_no_12m_candidate_beats_active_and_baseline"
-    assert report["selected_parameters"]["formula_version"] == "mls-lambda-w20-p8-v1"
+    assert report["selected_parameters"]["formula_version"] == "mls-lambda-w20-p8-all-phases-v2"
     assert report["active_formula_changed"] is False
 
 
@@ -199,7 +199,7 @@ def test_benchmark_compares_separate_12m_home_away_base_with_exact_active_formul
     assert len(opponent_adjusted) == 9
     assert {item["recency_half_life_days"] for item in opponent_adjusted} == {90, 180, 365}
     assert {item["prior_matches"] for item in opponent_adjusted} == {4.0, 8.0, 12.0}
-    assert active["formula_version"] == "mls-lambda-w20-p8-v1"
+    assert active["formula_version"] == "mls-lambda-w20-p8-all-phases-v2"
     assert report["baseline_home_away_separate"] is True
     assert report["candidate_league_base"] == "previous_12_calendar_months"
     assert report["active_formula_league_base"] == "full_available_history"
