@@ -55,9 +55,9 @@ def test_shadow_snapshots_active_and_candidate_using_only_prior_fixtures():
 
 def test_shadow_score_reports_paired_deviance_ci_and_actual_goal_means():
     records = [
-        {"prediction_role": "active", "actual_home_goals": 2, "actual_away_goals": 1,
+        {"fixture_id": 1, "kickoff": "2026-03-01T18:00:00+00:00", "prediction_role": "active", "actual_home_goals": 2, "actual_away_goals": 1,
          "lambda_home": 1.5, "lambda_away": 1.0, "baseline_home": 1.4, "baseline_away": 1.1},
-        {"prediction_role": "candidate", "actual_home_goals": 2, "actual_away_goals": 1,
+        {"fixture_id": 1, "kickoff": "2026-03-01T18:00:00+00:00", "prediction_role": "candidate", "actual_home_goals": 2, "actual_away_goals": 1,
          "lambda_home": 1.7, "lambda_away": 0.9, "baseline_home": 1.4, "baseline_away": 1.1},
     ]
     report = paired_shadow_metrics(records)
@@ -82,8 +82,10 @@ def test_shadow_confidence_interval_is_calculated_only_with_multiple_matches():
     for role, home_lambda, away_lambda in (
         ("active", 1.4, 1.1), ("candidate", 1.6, 0.9),
     ):
-        for home_goals, away_goals in ((2, 1), (1, 0)):
+        for fixture_id, (home_goals, away_goals) in enumerate(((2, 1), (1, 0)), start=1):
             records.append({
+                "fixture_id": fixture_id,
+                "kickoff": f"2026-03-0{fixture_id}T18:00:00+00:00",
                 "prediction_role": role,
                 "actual_home_goals": home_goals, "actual_away_goals": away_goals,
                 "lambda_home": home_lambda, "lambda_away": away_lambda,
@@ -196,3 +198,24 @@ def test_shadow_does_not_create_snapshot_at_or_after_kickoff():
         snapshot_at=datetime(2026, 3, 1, 18, 0, tzinfo=timezone.utc),
     )
     assert rows == []
+
+
+def test_shadow_metrics_exclude_unpaired_fixtures():
+    paired = []
+    for role in ("active", "candidate"):
+        paired.append({
+            "fixture_id": 1, "kickoff": "2026-03-01T18:00:00+00:00",
+            "prediction_role": role, "actual_home_goals": 2, "actual_away_goals": 1,
+            "lambda_home": 1.5, "lambda_away": 1.0,
+            "baseline_home": 1.4, "baseline_away": 1.1,
+        })
+    paired.append({
+        "fixture_id": 2, "kickoff": "2026-03-02T18:00:00+00:00",
+        "prediction_role": "active", "actual_home_goals": 0, "actual_away_goals": 0,
+        "lambda_home": 1.5, "lambda_away": 1.0,
+        "baseline_home": 1.4, "baseline_away": 1.1,
+    })
+    report = paired_shadow_metrics(paired)
+    assert report["paired_fixtures"] == 1
+    assert report["paired_comparison"]["active"]["n"] == 1
+    assert report["paired_comparison"]["candidate"]["n"] == 1
