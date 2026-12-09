@@ -454,12 +454,18 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
     validation_season = test_season - 1
     goal_history = defaultdict(lambda: deque(maxlen=base_config.window))
     goal_totals = [0.0, 0.0, 0.0]
-    xg_histories = {
-        "match_stats": defaultdict(lambda: deque(maxlen=base_config.window)),
-        "asa": defaultdict(lambda: deque(maxlen=base_config.window)),
+    mixed_sources = {
+        "match_stats": ("match_stats_home_xg", "match_stats_away_xg"),
+        "asa": ("asa_home_xg", "asa_away_xg"),
+        "combined": ("combined_home_xg", "combined_away_xg"),
     }
-    xg_config = _xg_config(base_config)
-    xg_totals = {"match_stats": [0.0, 0.0, 0.0], "asa": [0.0, 0.0, 0.0]}
+    mixed_weights = FEATURE_CANDIDATES["match_stats_xg_blend"]
+    mixed_histories = {
+        (source, weight): defaultdict(lambda: deque(maxlen=base_config.window))
+        for source in mixed_sources for weight in mixed_weights
+    }
+    mixed_totals = {(source, weight): [0.0, 0.0, 0.0]
+                    for source in mixed_sources for weight in mixed_weights}
     candidate_stats = {
         feature: {parameter: _new_stats() for parameter in parameters}
         for feature, parameters in FEATURE_CANDIDATES.items()
@@ -511,32 +517,70 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
                     )
                     for decay in FEATURE_CANDIDATES["recency_weighted_goals"]
                 }
-                match_stats_prediction = _xg_prediction(
-                    row, xg_histories["match_stats"], xg_totals["match_stats"], xg_config
-                )
-                asa_prediction = _xg_prediction(
-                    row, xg_histories["asa"], xg_totals["asa"], xg_config
-                )
+                mixed_predictions = {}
+                for source in mixed_sources:
+                    feature = "match_stats_xg_blend" if source == "match_stats" else "asa_xg_blend"
+                    if source == "combined":
+                        feature = "combined_xg_rating"
+                    for weight in mixed_weights:
+                        history = mixed_histories[(source, weight)]
+                        totals = mixed_totals[(source, weight)]
+                        count = int(totals[2])
+                        if count >= 30:
+                            mixed_home, mixed_away = totals[0] / count, totals[1] / count
+                            mixed_predictions[(feature, weight)] = _calculate_from_state(
+                                row, history, mixed_home, mixed_away, base_config
+                            )
                 for feature, parameters in FEATURE_CANDIDATES.items():
                     for parameter in parameters:
-                        prediction = _candidate_prediction(
-                            feature, parameter, row, base, recency_predictions,
-                            match_stats_prediction, asa_prediction,
-                        )
+                        if feature in ("match_stats_xg_blend", "asa_xg_blend"):
+                            prediction = mixed_predictions.get((feature, parameter))
+                        else:
+                            prediction = _candidate_prediction(
+                                feature, parameter, row, base, recency_predictions,
+                                None, None,
+                            )
                         _record(
                             candidate_stats[feature][parameter],
                             prediction, active, row, baseline_average, phase,
                         )
 
         _append_state_for_feature_engine(goal_history, batch, goal_totals)
-        _append_xg(
-            xg_histories["match_stats"], xg_totals["match_stats"], batch,
-            "match_stats_home_xg", "match_stats_away_xg",
-        )
-        _append_xg(
-            xg_histories["asa"], xg_totals["asa"], batch,
-            "asa_home_xg", "asa_away_xg",
-        )
+        # Combined source is an equal-weight mean only when both providers
+        # report both sides; no source is imputed from the other provider.
+        combined_batch = []
+        for source_row in batch:
+            item = dict(source_row)
+            pairs = (
+                (item.get("match_stats_home_xg"), item.get("asa_home_xg")),
+                (item.get("match_stats_away_xg"), item.get("asa_away_xg")),
+            )
+            item["combined_home_xg"] = (
+                sum(float(value) for value in pairs[0]) / 2
+                if all(value is not None for value in pairs[0]) else None
+            )
+            item["combined_away_xg"] = (
+                sum(float(value) for value in pairs[1]) / 2
+                if all(value is not None for value in pairs[1]) else None
+            )
+            combined_batch.append(item)
+        for source, (home_key, away_key) in mixed_sources.items():
+            source_batch = combined_batch if source == "combined" else batch
+            for weight in mixed_weights:
+                _append_mixed_target(
+                    mixed_histories[(source, weight)], source_batch, weight,
+                    home_key, away_key,
+                )
+                totals = mixed_totals[(source, weight)]
+                for item in source_batch:
+                    home, away = _team_id(item, "home"), _team_id(item, "away")
+                    if not home or not away:
+                        continue
+                    hg = _mixed_target(item["home_goals"], item.get(home_key), weight)
+                    ag = _mixed_target(item["away_goals"], item.get(away_key), weight)
+                    totals[0] += hg
+                    totals[1] += ag
+                    totals[2] += 1
         baseline.append(batch, day)
 
     features = {}
@@ -609,6 +653,9 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
             "prior_matches": base_config.prior_matches,
         },
         "features": features,
+        "xg_target_method": "chronological_goals_xg_mixed_rating_per_source_and_weight",
+        "xg_sources": ["match_stats_xg", "asa_xg", "combined_equal_weight_when_both_complete"],
+        "xg_missing_policy": "goals_only_for_that_observation",
         "opponent_strength": "separately_evaluated_chronological_attack_defence_adjustment",
         "small_sample_control": "active_prior_and_minimum_three_samples",
         "data_leakage": False,
