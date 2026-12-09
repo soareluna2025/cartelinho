@@ -40,6 +40,10 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
                 {"id": "west", "name": "MLS Vest", "group_name": "Western Conference", "available": True},
                 {"id": "east", "name": "MLS Est", "group_name": "Eastern Conference", "available": True},
             ]}, "database": "connected_read_only"}
+        if path == "/api/v1/mls/standings/all":
+            return {"data": [{"id": 300 + i, "name": f"Lambda Team {i + 1}", "position": i + 1,
+                              "team_logo": f"https://cdn.example/lambda-{i}.png", "lambda": f"{2.50 - i * 0.04:.2f}"}
+                             for i in range(30)], "database": "connected_read_only"}
         if path == "/api/v1/mls/standings/west":
             return {"data": west, "database": "connected_read_only"}
         if path == "/api/v1/mls/standings/east":
@@ -157,8 +161,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.get_by_text("Major League Soccer")).to_be_visible()
         logo_url = "https://media.api-sports.io/football/leagues/253.png"
         for selector in ("#usaPanel img[alt='Sigla Major League Soccer']",
-                         "#openWest img[alt='Sigla MLS Vest']",
-                         "#openEast img[alt='Sigla MLS Est']"):
+                         "#openWest img[alt='Sigla Major League Soccer']",
+                         "#openEast img[alt='Sigla Major League Soccer']"):
             logo = page.locator(selector)
             expect(logo).to_have_count(1)
             expect(logo).to_be_visible()
@@ -176,9 +180,17 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.locator("#usaToggle").click()
         expect(page.locator("#usaPanel")).to_be_visible()
 
+        page.locator("#openLambda").click()
+        expect(page.locator("#conference")).to_be_visible()
+        expect(page.locator("#conferenceTitle")).to_have_text("Clasament Lambda")
+        expect(page.locator("#teams button.team")).to_have_count(30)
+        expect(page.locator("#teams button.team").first.locator(".pos")).to_have_text("1")
+        expect(page.locator("#teams button.team").first.locator(".name")).to_have_text("Lambda Team 1")
+        expect(page.locator("#teams button.team").first.locator(".pill")).to_have_text("2.50")
+        page.locator('[data-back="home"]').click()
         page.locator("#openWest").click()
         expect(page.locator("#conference")).to_be_visible()
-        expect(page.locator("#conferenceTitle")).to_have_text("MLS Vest")
+        expect(page.locator("#conferenceTitle")).to_have_text("Clasament oficial · Vest")
         expect(page.locator("#teams button.team")).to_have_count(15)
         first_logo = page.locator("#teams button.team img").first
         expect(first_logo).to_have_attribute("src", "https://cdn.example/west-0.png")
@@ -233,7 +245,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#matchContent")).to_contain_text("iese Outgoing Player")
         expect(page.locator("#matchContent")).to_contain_text("DEPARTAJARE")
         expect(page.locator("#matchContent")).to_contain_text("xG Aloha")
-        expect(page.locator("#matchContent")).to_contain_text("xG ASA")
+        expect(page.locator("#matchContent")).not_to_contain_text("xG ASA")
+        expect(page.locator("#matchContent")).not_to_contain_text("American Soccer Analysis")
         expect(page.locator("#matchContent")).not_to_contain_text("Formula Lambda")
         page.screenshot(path=str(artifacts / "08-match-played-390x844.png"), full_page=False)
         page.locator("#matchBack").click()
@@ -249,7 +262,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.locator('[data-back="home"]').click()
         expect(page.locator("#home")).to_be_visible()
         page.locator("#openEast").click()
-        expect(page.locator("#conferenceTitle")).to_have_text("MLS Est")
+        expect(page.locator("#conferenceTitle")).to_have_text("Clasament oficial · Est")
         expect(page.locator("#teams button.team")).to_have_count(15)
         page.screenshot(path=str(artifacts / "06-east-standings-390x844.png"), full_page=False)
         page.locator("#teams button.team").last.click()
@@ -297,28 +310,17 @@ def test_no_schedule_uses_exact_unavailable_message():
 
 
 
-def test_2027_28_divisions_are_rendered_from_calendar_configuration():
+def test_mls_home_exposes_only_lambda_and_official_conference_views():
     html = TestClient(app).get("/").text.replace(
         "<head>", '<head><base href="http://lambda.test/">', 1
     )
-    divisions = [
-        {"id": "northeast", "name": "Northeast Division", "group_name": "Northeast Division", "available": True},
-        {"id": "southeast", "name": "Southeast Division", "group_name": "Southeast Division", "available": True},
-        {"id": "northwest", "name": "Northwest Division", "group_name": "Northwest Division", "available": True},
-        {"id": "southwest", "name": "Southwest Division", "group_name": "Southwest Division", "available": True},
-        {"id": "central", "name": "Central Division", "group_name": "Central Division", "available": True},
-    ]
 
     def payload(path):
         if path == "/api/v1/mls/overview":
-            return {"data": {"lambda_total": "2,70", "sections": [
-                {"id": "overall", "name": "Clasament general", "group_name": "Overall", "available": True},
-                *divisions,
+            return {"data": {"sections": [
+                {"id": "overall", "name": "Clasament general"},
+                {"id": "northeast", "name": "Northeast Division"},
             ]}, "database": "connected_read_only"}
-        if path == "/api/v1/mls/standings/northeast":
-            return {"data": [{"id": 10, "name": "Northeast FC", "position": 1,
-                              "team_logo": "https://cdn.example/northeast.png", "lambda": "1,4"}],
-                    "database": "connected_read_only"}
         return {"data": [], "database": "connected_read_only"}
 
     with sync_playwright() as playwright:
@@ -331,14 +333,11 @@ def test_2027_28_divisions_are_rendered_from_calendar_configuration():
         page.set_content(html, wait_until="domcontentloaded")
         page.locator("#enterLambda").click()
         page.locator("#usaToggle").click()
-        expect(page.locator("#openOverall")).to_be_visible()
-        for section_id in ("Northeast", "Southeast", "Northwest", "Southwest", "Central"):
-            logo = page.locator(f"#open{section_id} img")
-            expect(logo).to_have_count(1)
-            expect(logo).to_have_attribute("src", "https://media.api-sports.io/football/leagues/253.png")
-        page.locator("#openNortheast").click()
-        expect(page.locator("#conferenceTitle")).to_have_text("Northeast Division")
-        expect(page.locator("#teams button.team")).to_have_count(1)
+        expect(page.locator("#openLambda")).to_be_visible()
+        expect(page.locator("#openEast")).to_be_visible()
+        expect(page.locator("#openWest")).to_be_visible()
+        expect(page.locator("#standingsSections button")).to_have_count(3)
+        expect(page.locator("#standingsSections")).not_to_contain_text("Northeast")
         browser.close()
 
 
