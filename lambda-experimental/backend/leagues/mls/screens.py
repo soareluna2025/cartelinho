@@ -346,7 +346,7 @@ def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
             FROM usa_mls.lambda_snapshots AS s
             WHERE s.fixture_id = f.fixture_id
               AND s.match_start = f.match_date
-              AND s.calculated_at < snapshot.match_start
+              AND s.calculated_at < s.match_start
               AND s.frozen_at IS NULL
               AND s.formula_version = %s
             ORDER BY s.calculated_at DESC
