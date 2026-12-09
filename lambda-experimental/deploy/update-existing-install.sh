@@ -414,6 +414,21 @@ BEGIN
                     column_list, schema_record.nspname, relation_record.relname
                 );
             END IF;
+
+            -- match_events contains non-public/internal fields. Keep its source
+            -- access column-scoped while every other approved source table remains
+            -- broadly readable. This only changes cartelinho_reader's ACL.
+            IF schema_record.nspname = 'public'
+               AND relation_record.relname = 'match_events' THEN
+                EXECUTE format(
+                    'REVOKE SELECT ON TABLE %I.%I FROM cartelinho_reader',
+                    schema_record.nspname, relation_record.relname
+                );
+                EXECUTE format(
+                    'GRANT SELECT (fixture_id, elapsed, elapsed_extra, team_id, player_id, player_name, assist_id, assist_name, type, detail, comments) ON TABLE %I.%I TO cartelinho_reader',
+                    schema_record.nspname, relation_record.relname
+                );
+            END IF;
         END LOOP;
     END LOOP;
 
@@ -439,7 +454,10 @@ BEGIN
           AND n.nspname !~ '^pg_'
           AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
           AND (
-              NOT has_table_privilege(reader_oid, c.oid, 'SELECT')
+              (NOT (n.nspname = 'public' AND c.relname = 'match_events')
+               AND NOT has_table_privilege(reader_oid, c.oid, 'SELECT'))
+              OR (n.nspname = 'public' AND c.relname = 'match_events'
+                  AND has_table_privilege(reader_oid, c.oid, 'SELECT'))
               OR has_table_privilege(reader_oid, c.oid, 'INSERT')
               OR has_table_privilege(reader_oid, c.oid, 'UPDATE')
               OR has_table_privilege(reader_oid, c.oid, 'DELETE')
