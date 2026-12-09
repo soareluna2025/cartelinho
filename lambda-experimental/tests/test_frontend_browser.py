@@ -59,14 +59,14 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
                     "fixture_id": 9002, "date": "08.12.2026 20:30", "opponent": "Opponent FC",
                     "opponent_id": 999, "opponent_logo": "https://cdn.example/999.png",
                     "venue": "Acasă", "lambda_team": "1,40",
-                    "lambda_opponent": "1,21", "lambda_total": "2,61",
+                    "lambda_opponent": "1,21", "lambda_total": "2,61", "lambda_source": "calculat",
                 }],
                 "last_five": [{
                     "fixture_id": 9001, "date": "07.12.2026", "opponent": "Past FC",
                     "opponent_id": 998, "opponent_logo": "https://cdn.example/998.png",
                     "venue": "Deplasare", "score": "1 : 2",
                     "lambda_team": "—", "lambda_opponent": "—",
-                    "lambda_total": "—", "lambda_source": "indisponibil",
+                    "lambda_total": "—", "lambda_source": "retroactiv",
                 }],
             }, "database": "connected_read_only", "fixtures_access": "available"}
         if path == "/api/v1/mls/matches/9001":
@@ -235,6 +235,9 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#teamLambda")).to_have_text("Λ 1,38")
         expect(page.locator("#teamLastTitle")).to_have_text("ULTIMELE 5")
         expect(page.locator("#teamNextTitle")).to_have_text("URMĂTOARELE 3")
+        assert page.locator("#team main > section").evaluate_all(
+            "(sections) => sections.map(section => section.id).join(',')"
+        ) == "teamNextSection,teamLastSection"
         expect(page.locator("#teamLastMatches .team-match")).to_have_count(1)
         expect(page.locator("#teamNextMatches .team-match")).to_have_count(1)
         expect(page.locator("#teamLastMatches .team-match-side.selected")).to_have_count(1)
@@ -249,6 +252,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.get_by_text("07.12.2026")).to_be_visible()
         expect(page.get_by_text("1 : 2")).to_be_visible()
         expect(page.get_by_text("retroactiv")).to_have_count(0)
+        expect(page.get_by_text("calculat din istoricul MLS")).to_have_count(0)
+        expect(page.locator("#teamNextMatches .team-match")).not_to_contain_text("calculat")
         expect(page.locator("#teamLastMatches .team-match-total")).to_have_text("—")
         page.screenshot(path=str(artifacts / "07-team-390x844.png"), full_page=False)
         page.locator("#teamLastMatches .team-match").click()
