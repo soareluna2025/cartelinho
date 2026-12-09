@@ -21,6 +21,8 @@ main{max-width:520px;margin:auto;padding:12px 12px calc(24px + env(safe-area-ins
 .usa-card-content{padding:0 12px 10px}
 .usa-card-content[hidden]{display:none}
 .usa-card-content .row{padding:12px 6px}
+.usa-card-content .standings-section{padding:12px 10px;margin:8px 0;background:linear-gradient(180deg,#151d2b,#101725);border:1px solid var(--bor);border-radius:14px;min-height:64px}
+.section-count{flex:none;color:var(--mu2);font-size:11px;font-weight:800;white-space:nowrap;text-align:right;margin-left:auto}
 .mls-logo{width:36px;height:36px;object-fit:contain;display:block;flex:none;border-radius:0;clip-path:none}
 .crest,.crest img,.crest.lg,.crest.lg img,.crest.head,.crest.head img{width:36px;height:36px;border-radius:0;clip-path:none;object-fit:contain}
 .usa-card-toggle .country-lambda{position:absolute;left:50%;transform:translateX(-50%);font-size:23px;font-weight:900;color:var(--ac);min-width:42px;text-align:center;flex:none;pointer-events:none}
@@ -188,21 +190,21 @@ const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png';
 function renderSections(_sections){
  const container=$('standingsSections');container.replaceChildren();
  const sections=[
-  {id:'all',name:'MLS TOTAL',subtitle:'30 de echipe · ordonate după Λ',mode:'lambda'},
-  {id:'west',name:'MLS VEST',subtitle:'15 echipe · clasament oficial',mode:'official'},
-  {id:'east',name:'MLS EST',subtitle:'15 echipe · clasament oficial',mode:'official'}
+  {id:'all',name:'MLS TOTAL',count:'30 de echipe',mode:'lambda'},
+  {id:'west',name:'MLS VEST',count:'15 echipe',mode:'official'},
+  {id:'east',name:'MLS EST',count:'15 echipe',mode:'official'}
  ];
- sections.forEach((section,index)=>{
-  const button=document.createElement('button');button.className='row';button.type='button';
+ sections.forEach(section=>{
+  const button=document.createElement('button');button.className='row standings-section';button.type='button';
   button.id=section.id==='all'?'openLambda':section.id==='west'?'openWest':'openEast';
   button.dataset.group=section.id;button.style.width='100%';
-  if(index)button.style.borderTop='1px solid var(--bor)';
+  button.setAttribute('aria-label',section.name+', '+section.count);
   const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Logo MLS';
   const body=document.createElement('span');body.className='grow';
   body.append(text('span','title',section.name));
-  const sub=text('span','sub',section.subtitle);sub.style.display='block';body.append(sub);
-  const arrow=text('span','chev','›');
-  button.append(logo,body,arrow);
+  const count=text('span','section-count',section.count);
+  const arrow=text('span','chev','›');arrow.setAttribute('aria-hidden','true');
+  button.append(logo,body,count,arrow);
   button.addEventListener('click',()=>loadStandings(section.id,section.name,true,section.mode));
   container.append(button);
  });
