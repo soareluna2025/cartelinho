@@ -197,6 +197,7 @@ def test_future_fixtures_exclude_terminal_and_cancelled_statuses(monkeypatch):
     assert state == "available"
     assert "UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN" in connection.cursor_instance.query
     assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in connection.cursor_instance.query
+    assert "competition_phase" not in connection.cursor_instance.query
     assert connection.cursor_instance.params == (screens.MLS_LEAGUE_ID, 123, 123)
 
 
@@ -263,7 +264,7 @@ def test_future_team_snapshots_match_overview_eligibility():
     assert "s.calculated_at < s.match_start" in cursor.query
     assert "s.frozen_at IS NULL" in cursor.query
     assert "s.formula_version = %s" in cursor.query
-    assert "f.competition_phase = 'regular_season'" in cursor.query
+    assert "f.competition_phase" not in cursor.query
     assert cursor.params == (screens.ACTIVE_CONFIG.version, [201, 202])
 
 
