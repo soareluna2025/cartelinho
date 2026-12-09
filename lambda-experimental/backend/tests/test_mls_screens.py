@@ -232,7 +232,9 @@ def test_historical_team_snapshots_require_pre_kickoff_calculation_and_freeze():
             self.params = params
 
         def fetchall(self):
-            return [(101, 1.4, 0.9, 2.3, "v1", None, None, False)]
+            return [(101, 1.4, 0.9, 2.3, "v1",
+                     datetime(2026, 1, 1, tzinfo=timezone.utc),
+                     datetime(2026, 1, 2, tzinfo=timezone.utc), False)]
 
     cursor = Cursor()
     _read_frozen_match_snapshots(cursor, [101, 102])
