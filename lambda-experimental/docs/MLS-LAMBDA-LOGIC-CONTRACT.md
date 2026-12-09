@@ -10,13 +10,13 @@ The current competition engine is MLS, league ID 253. The active engine estimate
 
 The active formula reads completed MLS match history synchronized from the Elefant source into the isolated Lambda PostgreSQL database.
 
-A match is eligible for the active goal history only when:
-- status is exactly `FT`;
+A match is eligible for the active goal history, regardless of `competition_phase`, when:
+- status is `FT`, `AET` or `PEN`;
 - match date, home and away team IDs, and both goal values exist;
 - both team IDs are different;
 - both goal values are non-negative integers.
 
-`AET` and `PEN` remain available for completed-match display and source synchronization, but are excluded from the active 90-minute goal model.
+Stored match scores are used; penalty-shootout kicks are not included as match goals.
 
 ASA game xG and Elefant `match_stats.expected_goals` are stored as separate experimental sources. Neither is currently an input to the active formula. They must not be silently merged or substituted for one another; each source retains its own provenance and coverage.
 
@@ -58,7 +58,7 @@ The match estimates are:
 
 `lambda_total = lambda_home + lambda_away`
 
-The team-level display metric is the mean of the team's smoothed home-scoring and away-scoring rates, when each has at least 3 observations.
+The team-level display metric is the mean of the team's smoothed home-scoring and away-scoring rates, when each has at least 3 observations. The unified MLS table sorts all current teams by this value, with unavailable values at the bottom.
 
 If the minimum history or sample requirements are not met, the engine returns no estimate. It must not fabricate a value.
 
@@ -73,6 +73,8 @@ The active formula is fixed. Calibration does not automatically promote a candid
 ## 6. Not active in the formula
 
 The following are not active formula inputs:
+- direct head-to-head adjustment (H2H is displayed separately, not blended into active Lambda);
+- player availability/injury adjustments (no verified pre-match availability feed is synchronized);
 - ASA xG;
 - Elefant match-stats xG;
 - referee;

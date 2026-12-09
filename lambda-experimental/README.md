@@ -7,22 +7,22 @@ Platformă independentă pentru motoare Lambda separate pe fiecare competiție. 
 Interfața mobilă include:
 1. Ecran de intrare: Λ LAMBDA.
 2. Alegerea competiției și cardul SUA extensibil.
-3. Major League Soccer, cu media golurilor istorice, λ mediu al programului viitor și modulele MLS Vest / MLS Est.
-4. Clasamentele conferințelor, cu poziția, echipa și Lambda calculat când istoricul este suficient.
+3. Major League Soccer, cu media golurilor istorice, λ mediu al programului viitor și un clasament unic MLS.
+4. Clasamentul comun al tuturor echipelor MLS, sortat descrescător după Lambda calculat când istoricul este suficient.
 5. Pagina echipei, cu Lambda al echipei, următoarele trei meciuri și ultimele cinci meciuri încheiate.
 
 Datele interfeței provin din baza izolată PostgreSQL `14-lambda`. Dacă o valoare nu poate fi calculată din istoricul disponibil, interfața afișează —; nu fabrică valori sau echipe. Interfața mobilă este verificată automat la lățimea de 390 px cu date API simulate; verificarea vizuală a tuturor siglelor pe serverul live rămâne separată.
 
 ## Motorul MLS
 
-Formula activă este fixă: `mls-lambda-w20-p8-v1` (fereastră de maximum 20 de meciuri și prior de 8 meciuri). Ratele de atac și apărare sunt estimate separat pentru acasă/deplasare și regularizate către media ligii. Calculul istoric este cronologic și exclude meciurile din aceeași zi sau din viitor. Sunt necesare cel puțin trei observații pentru fiecare componentă atac/apărare; în lipsa lor rezultatul rămâne indisponibil.
+Formula activă rămâne W20/P8: maximum 20 de observații pe echipă și rol de teren, cu prior de 8 meciuri. Ratele de atac și apărare sunt estimate separat acasă/deplasare și regularizate către media ligii. Experimentele de recență compară ferestre de 24 luni cu half-life 90/180/365 zile; niciun candidat nu este activat fără validare cronologică. Calculul istoric este cronologic și exclude meciurile din aceeași zi sau din viitor. Sunt necesare cel puțin trei observații pentru fiecare componentă atac/apărare; în lipsa lor rezultatul rămâne indisponibil.
 
 - Lambda pentru meci: `lambda_home`, `lambda_away`, `lambda_total`, cu `lambda_total = lambda_home + lambda_away`.
 - Lambda pentru echipă: media ratelor regularizate de goluri marcate acasă și în deplasare.
 - Media golurilor istorice pe meci din ultimele 12 luni este un indicator descriptiv, calculat numai din rezultate FT. API: `historical_goals_12m`; câmpul `lambda_total` rămâne temporar ca alias compatibil, dar nu este o predicție.
 - `forecast_lambda_30d` este media `lambda_home`, `lambda_away` și `lambda_total` din snapshot-urile pre-meci valide, calculate cu versiunea activă a formulei, pentru partidele programate în următoarele 30 de zile. API-ul separă `no_upcoming_fixtures` (nu există meciuri programate în fereastră) de `no_pre_match_snapshots` (există meciuri, dar nu au snapshot-uri valide); interfața afișează —, nu media istorică în locul predicției.
-- Istoricul de intrare în motorul λ conține exclusiv rezultate `FT` (90 de minute). Rezultatele `AET` și `PEN` rămân disponibile pentru istoricul afișat utilizatorului, dar nu intră în ratele de goluri folosite la calibrare.
-- Conferințele Vest/Est sunt folosite în prezent pentru afișarea clasamentelor, nu ca priors statistice în λ. În baza izolată există mapări de conferință pentru sezoanele 2025 și 2026; nu se atribuie retroactiv apartenența actuală echipelor din 2018–2024. Un prior de conferință cere o tabelă istorică `team_id + season + conference` verificată din surse.
+- Istoricul de intrare în motorul λ include rezultatele încheiate `FT`, `AET` și `PEN` din setul MLS sincronizat, indiferent de faza competiției. Golurile din loviturile de departajare nu sunt tratate ca goluri de meci. Nu se exclud automat playoff-urile sau alte faze clasificate.
+- Conferințele Vest/Est rămân metadate ale echipelor. Nu împart motorul MLS, nu filtrează istoricul și nu creează clasamente Lambda separate.
 
 Jobul zilnic MLS recalculează diagnosticul formulei active și creează/actualizează snapshot-uri pre-meci pentru partidele viitoare. Snapshot-urile sunt actualizate numai înainte de kickoff și nu sunt rescrise după kickoff. Jobul nu promovează automat formule, parametri sau caracteristici experimentale. Orice schimbare a formulei necesită validare cronologică și aprobare explicită.
 

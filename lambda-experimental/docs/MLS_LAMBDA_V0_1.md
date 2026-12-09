@@ -6,9 +6,9 @@
 
 ## Date și identitate
 
-- Sursa istorică: `public.fixtures_history`, exclusiv `league_id = 253` și `status_short = 'FT'`.
+- Sursa istorică: schema izolată `usa_mls.matches`, `league_id = 253`, statusuri încheiate `FT`, `AET`, `PEN`; faza competiției nu este criteriu de excludere.
 - Identitatea echipelor este exclusiv `home_team_id` / `away_team_id`; numele sunt doar pentru afișare.
-- Se folosesc golurile regulamentare stocate în `home_goals` și `away_goals`.
+- Se folosesc golurile stocate în `home_goals` și `away_goals`; golurile din departajarea la penalty-uri nu sunt incluse.
 - Nicio competiție externă, sursă oficială MLS sau apel direct API-Football nu este utilizat.
 - Istoricul este citit numai cu `cartelinho_reader`, în tranzacții PostgreSQL read-only.
 
@@ -38,7 +38,7 @@ Primele 30 de meciuri MLS sunt perioada de încălzire pentru media ligii. Fieca
 
 - Fiecare meci istoric este calculat numai cu meciuri din zile calendaristice UTC strict anterioare.
 - Meciurile din aceeași zi folosesc aceeași stare istorică. Scorurile zilei intră în istoric numai după calcularea întregului grup.
-- Pentru un meci programat se folosesc numai meciurile FT dinaintea zilei UTC a acelui meci.
+- Pentru un meci programat se folosesc toate rezultatele MLS încheiate înaintea zilei UTC a acelui meci, indiferent de fază.
 - Lambda retroactivă pentru meciurile jucate este păstrată separat de snapshot-urile pre-meci.
 
 ## Evaluare

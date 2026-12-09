@@ -6,8 +6,8 @@
 |---|---|---|
 | 1 — Intrare | Sigla Λ și wordmark LAMBDA, pe fundalul machetei | Static |
 | 2 — Campionat | Un singur card MLS, sigla ligii, „Major League Soccer”, „30 echipe” | Static |
-| 3 — MLS | Lambda total MLS, apoi numai MLS Vest și MLS Est | `fixtures_history`, `standings` |
-| 4 — Conferință | Clasament sortat după `rank`, sigla fiecărei echipe și Lambda echipă | `standings`, `teams`, `fixtures_history` |
+| 3 — MLS | Lambda total MLS și un singur clasament cu toate echipele sortate după Λ | `matches`, `standings` |
+| 4 — Echipe MLS | Clasament comun sortat descrescător după Lambda echipă, apoi sigla și numele echipei | `standings`, `teams`, `matches` |
 | 5 — Echipă | Sigla și Lambda echipei; „Următoarele 3 meciuri”; „Ultimele 5 meciuri” | `teams`, `fixtures`, `fixtures_history`, snapshot Lambda |
 
 ## API
@@ -28,7 +28,7 @@ Siglele echipelor provin din `teams.logo`, asociate prin `team_id` cu echipele s
 
 - Meciuri programate: `fixtures.match_date` trebuie să fie strict în viitor; sortare crescătoare; maximum 3. Afișare `Europe/Berlin`.
 - Meciuri jucate: numai `fixtures_history` cu `status_short = 'FT'`; afișare `America/New_York`.
-- Sezonul nu este fixat în cod. Este ales `MAX(standings.season)` pentru cele două conferințe.
+- Sezonul nu este fixat în cod. Este ales `MAX(standings.season)` din toate rândurile MLS; echipele duplicate între conferințe sunt reunite după `team_id`.
 - Identitatea echipelor se bazează pe ID, nu pe nume.
 
 ## Lambda și lipsa datelor
