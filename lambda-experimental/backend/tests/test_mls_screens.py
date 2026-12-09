@@ -220,3 +220,52 @@ def test_calculation_history_queries_exclude_cups_and_playoffs():
     _read_historical_goals_12m(cursor)
     _read_forecast_lambda_30d(cursor)
     assert all("competition_phase = 'regular_season'" in query for query in cursor.queries)
+
+
+
+def test_historical_team_snapshots_require_pre_kickoff_calculation_and_freeze():
+    from backend.leagues.mls.screens import _read_frozen_match_snapshots
+
+    class Cursor:
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+
+        def fetchall(self):
+            return [(101, 1.4, 0.9, 2.3, "v1", None, None, False)]
+
+    cursor = Cursor()
+    _read_frozen_match_snapshots(cursor, [101, 102])
+
+    assert "s.calculated_at < s.match_start" in cursor.query
+    assert "s.frozen_at IS NOT NULL" in cursor.query
+    assert cursor.params == ([101, 102],)
+
+
+def test_future_team_snapshots_match_overview_eligibility():
+    from backend.leagues.mls import screens
+    from backend.leagues.mls.screens import _read_future_match_snapshots
+
+    class Cursor:
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+
+        def fetchall(self):
+            return [(201, 1.6, 1.1, 2.7, screens.ACTIVE_CONFIG.version,
+                     None, None, False)]
+
+    cursor = Cursor()
+    _read_future_match_snapshots(cursor, [201, 202])
+
+    assert "s.calculated_at < s.match_start" in cursor.query
+    assert "s.frozen_at IS NULL" in cursor.query
+    assert "s.formula_version = %s" in cursor.query
+    assert "f.competition_phase = 'regular_season'" in cursor.query
+    assert cursor.params == (screens.ACTIVE_CONFIG.version, [201, 202])
+
+
+def test_missing_historical_snapshot_does_not_create_retrospective_lambda():
+    from backend.leagues.mls.screens import _team_oriented_lambdas
+
+    assert _team_oriented_lambdas(None, True) == (None, None, None)
