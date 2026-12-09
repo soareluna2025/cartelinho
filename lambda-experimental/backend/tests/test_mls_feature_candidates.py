@@ -335,7 +335,7 @@ def test_append_mixed_target_updates_venue_specific_rating_history():
     batch = [{"home_team_id": 1, "away_team_id": 2, "home_goals": 2, "away_goals": 1,
               "xgh": 1.0, "xga": 0.5}]
     _append_mixed_target(history, batch, 0.5, "xgh", "xga")
-    assert history[("1", "home_scored")] == [1.5]
-    assert history[("1", "home_conceded")] == [0.75]
-    assert history[("2", "away_scored")] == [0.75]
-    assert history[("2", "away_conceded")] == [1.5]
+    assert list(history[("1", "home_scored")]) == [1.5]
+    assert list(history[("1", "home_conceded")]) == [0.75]
+    assert list(history[("2", "away_scored")]) == [0.75]
+    assert list(history[("2", "away_conceded")]) == [1.5]
