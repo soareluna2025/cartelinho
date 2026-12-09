@@ -13,7 +13,6 @@ from backend.platform.db.lambda_database import connect_lambda_read_only as conn
 from backend.leagues.mls.engine import (
     ACTIVE_CONFIG,
     calculate_team_lambda,
-    run_chronological_engine,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["League screens"])
@@ -371,6 +370,66 @@ def _team_oriented_lambdas(value: dict[str, Any] | None, is_home: bool) -> tuple
     return own, opponent, total
 
 
+def _read_frozen_match_snapshots(cursor, fixture_ids: list[int]) -> dict[str, dict[str, Any]]:
+    """Read only authentic pre-kickoff snapshots frozen at match start."""
+    if not fixture_ids:
+        return {}
+    cursor.execute(
+        """
+        SELECT s.fixture_id, s.lambda_home, s.lambda_away, s.lambda_total,
+               s.formula_version, s.calculated_at, s.frozen_at, s.legacy_import
+        FROM usa_mls.lambda_snapshots AS s
+        INNER JOIN usa_mls.matches AS m
+            ON m.fixture_id = s.fixture_id
+           AND m.match_date = s.match_start
+        WHERE s.fixture_id = ANY(%s::bigint[])
+          AND s.calculated_at < s.match_start
+          AND s.frozen_at IS NOT NULL
+        """,
+        (fixture_ids,),
+    )
+    return {
+        str(row[0]): {
+            "lambda_home": float(row[1]), "lambda_away": float(row[2]),
+            "lambda_total": float(row[3]), "formula_version": row[4],
+            "calculated_at": row[5], "frozen_at": row[6],
+            "legacy_import": bool(row[7]),
+        }
+        for row in cursor.fetchall()
+    }
+
+
+def _read_future_match_snapshots(cursor, fixture_ids: list[int]) -> dict[str, dict[str, Any]]:
+    """Read only active-formula, unfrozen snapshots calculated before kickoff."""
+    if not fixture_ids:
+        return {}
+    cursor.execute(
+        """
+        SELECT s.fixture_id, s.lambda_home, s.lambda_away, s.lambda_total,
+               s.formula_version, s.calculated_at, s.frozen_at, s.legacy_import
+        FROM usa_mls.schedule AS f
+        INNER JOIN usa_mls.lambda_snapshots AS s
+            ON s.fixture_id = f.fixture_id
+           AND s.match_start = f.match_date
+           AND s.calculated_at < s.match_start
+           AND s.frozen_at IS NULL
+           AND s.formula_version = %s
+        WHERE f.fixture_id = ANY(%s::bigint[])
+          AND f.competition_phase = 'regular_season'
+        """,
+        (ACTIVE_CONFIG.version, fixture_ids),
+    )
+    return {
+        str(row[0]): {
+            "lambda_home": float(row[1]), "lambda_away": float(row[2]),
+            "lambda_total": float(row[3]), "formula_version": row[4],
+            "calculated_at": row[5], "frozen_at": row[6],
+            "legacy_import": bool(row[7]),
+        }
+        for row in cursor.fetchall()
+    }
+
+
 def _home_away_score(home_goals: Any, away_goals: Any) -> str:
     """Format the result in canonical home:away order, matching the card layout."""
     return f"{home_goals} : {away_goals}"
@@ -414,6 +473,7 @@ def _read_future_fixtures(team_id: int) -> tuple[list[dict[str, Any]], str]:
                 LEFT JOIN usa_mls.teams al ON al.team_id = f.away_team_id
                 WHERE f.league_id = %s
                   AND f.match_date > NOW()
+                  AND f.competition_phase = 'regular_season'
                   AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN
                       ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')
                   AND (f.home_team_id = %s OR f.away_team_id = %s)
@@ -1080,41 +1140,14 @@ def team(team_id: str) -> dict[str, Any]:
                             or str(r["away_team_id"]) == str(numeric_team_id)]
             team_history.sort(key=lambda r: (str(r["match_date"]), str(r["fixture_id"])), reverse=True)
             historical_ids = [int(row["fixture_id"]) for row in team_history[:5]]
-            cursor.execute(
-                """
-                SELECT s.fixture_id, s.lambda_home, s.lambda_away, s.lambda_total,
-                       s.formula_version, s.calculated_at, s.frozen_at, s.legacy_import
-                FROM usa_mls.lambda_snapshots AS s
-                INNER JOIN usa_mls.matches AS m
-                    ON m.fixture_id = s.fixture_id
-                   AND m.match_date = s.match_start
-                WHERE s.fixture_id = ANY(%s::bigint[])
-                """,
-                (historical_ids,),
-            )
-            snapshot_rows = cursor.fetchall()
-            frozen_by_id = {
-                str(row[0]): {
-                    "lambda_home": float(row[1]), "lambda_away": float(row[2]),
-                    "lambda_total": float(row[3]), "formula_version": row[4],
-                    "calculated_at": row[5], "frozen_at": row[6],
-                    "legacy_import": bool(row[7]),
-                }
-                for row in snapshot_rows
-            }
+            frozen_by_id = _read_frozen_match_snapshots(cursor, historical_ids)
         team_name = name_row[0] if name_row else "—"
-        historical = run_chronological_engine(history, ACTIVE_CONFIG)
-        historical_by_id = {str(item["fixture_id"]): item
-                            for item in historical.get("lambda_rows", [])}
         last_five = []
         for row in team_history[:5]:
             is_home = str(row["home_team_id"]) == str(numeric_team_id)
             opponent_id = str(row["away_team_id"] if is_home else row["home_team_id"])
             item = frozen_by_id.get(str(row["fixture_id"]))
-            lambda_source = "snapshot" if item is not None else None
-            if item is None:
-                item = historical_by_id.get(str(row["fixture_id"]))
-                lambda_source = "retroactiv" if item is not None else "indisponibil"
+            lambda_source = "snapshot" if item is not None else "indisponibil"
             own_match_lambda, opponent_match_lambda, match_total = _team_oriented_lambdas(item, is_home)
             last_five.append({
                 "fixture_id": str(row["fixture_id"]),
@@ -1150,25 +1183,9 @@ def team(team_id: str) -> dict[str, Any]:
         try:
             snapshot_connection = connect_read_only()
             with snapshot_connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    SELECT s.fixture_id, s.lambda_home, s.lambda_away, s.lambda_total,
-                           s.formula_version, s.calculated_at, s.frozen_at, s.legacy_import
-                    FROM usa_mls.schedule AS f
-                    INNER JOIN usa_mls.lambda_snapshots AS s
-                        ON s.fixture_id = f.fixture_id
-                       AND s.match_start = f.match_date
-                    WHERE f.fixture_id = ANY(%s::bigint[])
-                    """,
-                    ([int(item["fixture_id"]) for item in future],),
+                future_snapshots = _read_future_match_snapshots(
+                    cursor, [int(item["fixture_id"]) for item in future]
                 )
-                for row in cursor.fetchall():
-                    future_snapshots[str(row[0])] = {
-                        "lambda_home": float(row[1]), "lambda_away": float(row[2]),
-                        "lambda_total": float(row[3]), "formula_version": row[4],
-                        "calculated_at": row[5], "frozen_at": row[6],
-                        "legacy_import": bool(row[7]),
-                    }
         except Exception:
             snapshot_status = "unavailable"
         finally:
