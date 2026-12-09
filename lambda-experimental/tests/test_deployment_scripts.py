@@ -265,9 +265,9 @@ def test_frontend_only_updater_isolated_from_database_services_and_release_switc
     assert 'position:absolute;left:50%;transform:translateX(-50%)' in frontend_only
     assert 'class="country-mls"' in frontend_only
     assert '<img class="mls-logo"' in frontend_only
-    assert "MLS – Total" in frontend_only
-    assert "MLS – Est" in frontend_only
-    assert "MLS – Vest" in frontend_only
+    assert "MLS TOTAL" in frontend_only
+    assert "MLS EST" in frontend_only
+    assert "MLS VEST" in frontend_only
     assert ".mls-logo{width:36px;height:36px;object-fit:contain" in frontend_only
     assert "border-radius:0;clip-path:none" in frontend_only
     assert 'id="leagueHistoricalGoals"' in frontend_only
