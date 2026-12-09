@@ -473,7 +473,7 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "Clasament oficial · Est" in html
     assert "Clasament oficial · Vest" in html
     assert "button.id=section.id==='all'?'openLambda'" in html
-    assert "section.id==='east'?'openEast'" in html
+    assert "section.id==='west'?'openWest':'openEast'" in html
     assert "section.id==='west'?'openWest'" in html
     assert "const logo=document.createElement('img')" in html
     assert "logo.src=MLS_LOGO_URL" in html
