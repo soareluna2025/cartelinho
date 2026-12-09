@@ -261,6 +261,28 @@ def _xg_prediction(row, history, totals, xg_config):
     )
 
 
+def _feature_is_available(feature: str, row: dict[str, Any]) -> bool:
+    if feature in ("recency_weighted_goals", "incremental_home_advantage"):
+        return True
+    keys = {
+        "match_stats_xg_blend": ("match_stats_home_xg", "match_stats_away_xg"),
+        "asa_xg_blend": ("asa_home_xg", "asa_away_xg"),
+        "altitude_difference": ("altitude_difference_m",),
+        "away_travel_distance": ("away_travel_km",),
+        "rest_days_difference": ("rest_difference_days",),
+        "previous_match_red_card_advantage": ("previous_match_red_card_advantage",),
+        "previous_match_penalty_advantage": ("previous_match_penalty_advantage",),
+        "known_absence_advantage": ("known_absence_advantage",),
+    }
+    if feature == "combined_xg_rating":
+        return all(row.get(key) is not None for key in (
+            "match_stats_home_xg", "match_stats_away_xg",
+            "asa_home_xg", "asa_away_xg",
+        ))
+    required = keys.get(feature, ())
+    return bool(required) and all(row.get(key) is not None for key in required)
+
+
 def _candidate_prediction(feature: str, parameter: float, row: dict[str, Any],
                           base: dict[str, float], recency_predictions: dict[float, Any],
                           match_stats_prediction: dict[str, Any] | None,
@@ -282,7 +304,7 @@ def _candidate_prediction(feature: str, parameter: float, row: dict[str, Any],
     }
     value = feature_values.get(feature)
     if value is None:
-        return None
+        return base
     return _adjust(base, feature, float(value), parameter)
 
 
@@ -406,6 +428,10 @@ def evaluate_opponent_strength_season(row_factory, test_season: int):
     }
     training_cutoff = evaluation_start = evaluation_end = None
     validation_rows = test_rows = 0
+    feature_availability = {
+        feature: {"validation": 0, "test": 0}
+        for feature in FEATURE_CANDIDATES
+    }
     previous_season = None
 
     for batch in _iter_day_batches(row_factory(test_season), test_season):
@@ -563,6 +589,9 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
             active_away = goal_totals[1] / goal_totals[2]
             for source_row in batch:
                 row = add_derived_features(source_row)
+                for feature in FEATURE_CANDIDATES:
+                    if _feature_is_available(feature, row):
+                        feature_availability[feature][phase] += 1
                 base = _calculate_from_state(
                     row, goal_history, league_home, league_away, base_config
                 )
@@ -647,6 +676,8 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
     for feature, parameters in FEATURE_CANDIDATES.items():
         reports = []
         eligible = []
+        validation_feature_matches = feature_availability[feature]["validation"]
+        test_feature_matches = feature_availability[feature]["test"]
         for parameter in parameters:
             stats = candidate_stats[feature][parameter]
             validation = _metric_for(stats, "validation")
@@ -666,6 +697,18 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
                 and active_improvement is not None and active_improvement > 0
             ):
                 eligible.append((improvement, parameter))
+        if validation_feature_matches < MIN_VALIDATION_MATCHES:
+            features[feature] = {
+                "status": "insufficient_validation_feature_coverage",
+                "selected_parameter": None,
+                "validation": None,
+                "test": None,
+                "eligible_in_test": False,
+                "validation_feature_matches": validation_feature_matches,
+                "test_feature_matches": test_feature_matches,
+                "candidates": reports,
+            }
+            continue
         if not eligible:
             features[feature] = {
                 "status": "no_candidate_beats_validation_baseline",
@@ -673,6 +716,8 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
                 "validation": None,
                 "test": None,
                 "eligible_in_test": False,
+                "validation_feature_matches": validation_feature_matches,
+                "test_feature_matches": test_feature_matches,
                 "candidates": reports,
             }
             continue
@@ -693,6 +738,8 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
             "validation": selected_report["validation"],
             "test": test_metrics,
             "eligible_in_test": bool(test_eligible),
+            "validation_feature_matches": validation_feature_matches,
+            "test_feature_matches": test_feature_matches,
             "selection_rule": "best_positive_validation_improvement_only",
             "candidates": reports,
         }
