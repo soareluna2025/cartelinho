@@ -406,7 +406,7 @@ async function openMatch(fixtureId){
  if(alohaXg){
   const home=alohaXg.home===null||alohaXg.home===undefined?null:matchNumber(alohaXg.home);
   const away=alohaXg.away===null||alohaXg.away===undefined?null:matchNumber(alohaXg.away);
-  statList.append(statCompareRow(home,'xG',away));statCount++;
+  statList.append(statCompareRow(home,'xG Aloha',away));statCount++;
  }
  for(const [key,label] of labels){
   const home=d.statistics?.home?.[key],away=d.statistics?.away?.[key];
