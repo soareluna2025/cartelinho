@@ -353,6 +353,7 @@ def build_shadow_predictions(
                     "xg_source": xg_source if role == "candidate" else None,
                     "xg_weight": xg_weight if role == "candidate" else None,
                     "feature_weights": (feature_weights or {}) if role == "candidate" else {},
+                    "opponent_strength_adjusted": bool(opponent_candidate) if role == "candidate" else False,
                     "opponent_decay": opponent_decay if role == "candidate" else None,
                     "opponent_prior_matches": opponent_prior_matches if role == "candidate" else None,
                     "data_leakage": False,
