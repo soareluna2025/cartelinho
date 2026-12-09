@@ -14,7 +14,7 @@ from backend.platform.db.lambda_database import (
     connect_lambda_read_only,
     connect_lambda_writer,
 )
-from backend.leagues.mls.engine import ACTIVE_CONFIG, run_chronological_engine
+from backend.leagues.mls.engine import ACTIVE_CONFIG, calculate_fixture_lambda, run_chronological_engine
 from backend.leagues.mls.snapshots import persist_database_snapshots
 
 router = APIRouter(prefix="/api/v1/engines/mls-usa", tags=["MLS Lambda"])
@@ -74,7 +74,7 @@ def _read_upcoming_fixtures(cursor: Any) -> tuple[list[dict[str, Any]], str]:
                home_team_id::text AS home_team_id,
                away_team_id::text AS away_team_id
         FROM usa_mls.schedule
-        WHERE league_id = %s AND competition_phase = 'regular_season'
+        WHERE league_id = %s
           AND match_date > NOW()
           AND UPPER(BTRIM(COALESCE(status_short, 'NS'))) NOT IN
               ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')
@@ -83,6 +83,72 @@ def _read_upcoming_fixtures(cursor: Any) -> tuple[list[dict[str, Any]], str]:
         (_configured_league_id(),),
     )
     return _rows(cursor), "available"
+
+
+def _played_lambda_coverage(cursor: Any, history_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Count 12-month completed matches without frozen or strictly pre-match Lambda."""
+    cursor.execute(
+        """
+        SELECT m.fixture_id::text AS fixture_id,
+               m.match_date::text AS match_date,
+               to_char(m.match_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS match_day,
+               m.home_team_id::text AS home_team_id,
+               m.away_team_id::text AS away_team_id,
+               m.home_goals, m.away_goals,
+               COALESCE(m.competition_phase, 'unknown') AS competition_phase,
+               s.lambda_home, s.lambda_away, s.lambda_total
+        FROM usa_mls.matches AS m
+        LEFT JOIN usa_mls.lambda_snapshots AS s
+               ON s.fixture_id = m.fixture_id
+              AND s.match_start = m.match_date
+              AND s.calculated_at < s.match_start
+              AND s.frozen_at IS NOT NULL
+        WHERE m.league_id = %s
+          AND m.status_short IN ('FT', 'AET', 'PEN')
+          AND m.match_date >= NOW() - INTERVAL '12 months'
+          AND m.match_date <= NOW()
+          AND m.home_team_id IS NOT NULL
+          AND m.away_team_id IS NOT NULL
+          AND m.home_goals IS NOT NULL
+          AND m.away_goals IS NOT NULL
+        ORDER BY m.match_date ASC, m.fixture_id ASC
+        """,
+        (_configured_league_id(),),
+    )
+    names = [item[0] for item in cursor.description]
+    matches = [dict(zip(names, row)) for row in cursor.fetchall()]
+    phases = ("regular_season", "playoff", "cup", "unknown")
+    without_lambda = {phase: 0 for phase in phases}
+    insufficient_history = {phase: 0 for phase in phases}
+    with_lambda = {phase: 0 for phase in phases}
+    for match in matches:
+        phase = str(match.get("competition_phase") or "unknown")
+        if phase not in without_lambda:
+            without_lambda[phase] = 0
+            insufficient_history[phase] = 0
+            with_lambda[phase] = 0
+        has_snapshot = all(
+            match.get(key) is not None
+            for key in ("lambda_home", "lambda_away", "lambda_total")
+        )
+        calculated = (
+            {"lambda_home": match["lambda_home"], "lambda_away": match["lambda_away"],
+             "lambda_total": match["lambda_total"]}
+            if has_snapshot else calculate_fixture_lambda(history_rows, match, ACTIVE_CONFIG)
+        )
+        if calculated is None:
+            without_lambda[phase] += 1
+            insufficient_history[phase] += 1
+        else:
+            with_lambda[phase] += 1
+    return {
+        "window": "previous_12_calendar_months",
+        "played_matches": len(matches),
+        "with_lambda_by_phase": with_lambda,
+        "without_lambda_by_phase": without_lambda,
+        "without_lambda_due_to_insufficient_history_by_phase": insufficient_history,
+        "exception": "only matches without sufficient regular-season history may lack Lambda",
+    }
 
 
 def _upsert_job_status(cursor: Any, status: str, result: dict[str, Any],
@@ -123,6 +189,7 @@ def run_learning_job() -> dict[str, Any]:
             snapshots = persist_database_snapshots(
                 cursor, rows, fixtures, _data_dir()
             )
+            played_lambda_coverage = _played_lambda_coverage(cursor, rows)
             report = {
                 "engine_id": "mls-usa",
                 "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -131,6 +198,7 @@ def run_learning_job() -> dict[str, Any]:
                 "metrics": active.get("metrics"),
                 "fixtures_access": fixtures_access,
                 "scheduled_snapshots": snapshots,
+                "played_lambda_coverage_12m": played_lambda_coverage,
                 "promotion_status": "fixed_active_formula_no_automatic_promotion",
                 "active_formula_changed": False,
             }
