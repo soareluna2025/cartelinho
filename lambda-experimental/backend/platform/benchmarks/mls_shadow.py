@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 from collections import defaultdict, deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from math import sqrt
 from typing import Any, Iterable
 
@@ -240,10 +240,18 @@ def build_shadow_predictions(
     opponent_prior_matches: float = 8.0,
 ) -> list[dict[str, Any]]:
     """Freeze active and goals+xG candidate Lambdas using only prior-day matches."""
-    if xg_source not in ("asa", "match_stats"):
-        raise ValueError("xg_source must be 'asa' or 'match_stats'")
-    home_key = "asa_home_xg" if xg_source == "asa" else "match_stats_home_xg"
-    away_key = "asa_away_xg" if xg_source == "asa" else "match_stats_away_xg"
+    if xg_source not in ("asa", "match_stats", "combined"):
+        raise ValueError("xg_source must be 'asa', 'match_stats' or 'combined'")
+    home_key = (
+        "asa_home_xg" if xg_source == "asa" else
+        "match_stats_home_xg" if xg_source == "match_stats" else
+        "combined_home_xg"
+    )
+    away_key = (
+        "asa_away_xg" if xg_source == "asa" else
+        "match_stats_away_xg" if xg_source == "match_stats" else
+        "combined_away_xg"
+    )
     history = [dict(row) for row in history_rows]
     history.sort(key=lambda row: (_day(row), str(row.get("fixture_id", ""))))
     timestamp = snapshot_at or datetime.now(timezone.utc)
@@ -265,8 +273,19 @@ def build_shadow_predictions(
             home, away = _team_id(row, "home"), _team_id(row, "away")
             if not home or not away:
                 continue
-            hg = _mixed_target(row["home_goals"], row.get(home_key), xg_weight)
-            ag = _mixed_target(row["away_goals"], row.get(away_key), xg_weight)
+            if xg_source == "combined":
+                home_values = (row.get("match_stats_home_xg"), row.get("asa_home_xg"))
+                away_values = (row.get("match_stats_away_xg"), row.get("asa_away_xg"))
+                xg_home = sum(float(value) for value in home_values) / 2 if all(
+                    value is not None for value in home_values
+                ) else None
+                xg_away = sum(float(value) for value in away_values) / 2 if all(
+                    value is not None for value in away_values
+                ) else None
+            else:
+                xg_home, xg_away = row.get(home_key), row.get(away_key)
+            hg = _mixed_target(row["home_goals"], xg_home, xg_weight)
+            ag = _mixed_target(row["away_goals"], xg_away, xg_weight)
             mixed_history[(home, "home_scored")].append(hg)
             mixed_history[(home, "home_conceded")].append(ag)
             mixed_history[(away, "away_scored")].append(ag)
@@ -404,7 +423,6 @@ def run_shadow_cycle() -> dict[str, Any]:
         read_connection.rollback()
         read_connection.close()
 
-    calibration_rows = _fetch_all(read_connection, CALIBRATION_REPORT_SQL) if False else []
     # The read-only connection is closed above; load the last completed calibration
     # separately so no calibration write or active-formula mutation is possible.
     calibration_connection = connect_lambda_read_only()
