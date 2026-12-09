@@ -154,7 +154,7 @@ def test_web_and_ui_do_not_write_snapshots_or_show_removed_xg_coverage_and_nav()
     assert "lambda_snapshots" in screens
     assert "sourceCoverage" not in frontend
     assert "bottomNav" not in frontend
-    assert "xG: American Soccer Analysis, CC BY-SA 4.0" not in frontend
+    assert "xG: American Soccer Analysis, CC BY-SA 4.0" in frontend
     assert "Actualizat la" in frontend
     assert "36*60*60*1000" in frontend
     assert "LAMBDA_SYNC_PGPASSFILE=$SYNC_PASSFILE" in updater
@@ -251,3 +251,17 @@ def test_frontend_only_updater_isolated_from_database_services_and_release_switc
         assert forbidden not in frontend_only
     assert frontend_only.index('git -C "$ROOT" fetch') < frontend_only.index('mv -f "$TMP_HTML" "$LIVE_HTML"')
     assert frontend_only.index('mv -f "$TMP_HTML" "$LIVE_HTML"') < frontend_only.index('curl --silent')
+
+
+def test_shadow_migration_and_daily_learning_hook_are_installed_with_lambda_release():
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
+    migration = (DEPLOY / "sql" / "007-mls-shadow-predictions.sql").read_text()
+    learning_job = (PROJECT / "backend" / "leagues" / "mls" / "learning_job.py").read_text()
+    assert "007-mls-shadow-predictions.sql" in updater
+    assert "CREATE TABLE IF NOT EXISTS usa_mls.shadow_predictions" in migration
+    assert "OWNER TO lambda_sync" in migration
+    assert "GRANT SELECT ON TABLE usa_mls.shadow_predictions TO lambda_web" in migration
+    assert "GRANT SELECT, INSERT, UPDATE ON TABLE usa_mls.shadow_predictions TO lambda_sync" in migration
+    assert "run_shadow_cycle()" in learning_job
+    assert "shadow" in learning_job
+    assert "active_formula_changed" in learning_job
