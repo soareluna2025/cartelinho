@@ -21,6 +21,7 @@ def main() -> int:
         "metrics": report["metrics"],
         "fixtures_access": report["fixtures_access"],
         "scheduled_snapshots": report["scheduled_snapshots"],
+        "played_lambda_coverage_12m": report["played_lambda_coverage_12m"],
         "promotion_status": report["promotion_status"],
         "shadow": shadow,
     }, ensure_ascii=False))
