@@ -186,7 +186,7 @@ def test_forecast_summary_fills_missing_future_snapshots_with_engine_lambda(monk
     assert "s.frozen_at IS NULL" in cursor.query
     assert "s.formula_version = %s" in cursor.query
     assert "LEFT JOIN LATERAL" in cursor.query
-    assert "ORDER BY snapshot.calculated_at DESC" in cursor.query
+    assert "ORDER BY s.calculated_at DESC" in cursor.query
     assert cursor.params == (screens.ACTIVE_CONFIG.version, screens.MLS_LEAGUE_ID)
     assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in cursor.query
     assert "ORDER BY f.match_date ASC, f.fixture_id ASC" in cursor.query

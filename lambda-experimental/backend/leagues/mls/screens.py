@@ -342,14 +342,14 @@ def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
                s.lambda_home, s.lambda_away, s.lambda_total
         FROM usa_mls.schedule AS f
         LEFT JOIN LATERAL (
-            SELECT snapshot.lambda_home, snapshot.lambda_away, snapshot.lambda_total
-            FROM usa_mls.lambda_snapshots AS snapshot
-            WHERE snapshot.fixture_id = f.fixture_id
-              AND snapshot.match_start = f.match_date
-              AND snapshot.calculated_at < snapshot.match_start
-              AND snapshot.frozen_at IS NULL
-              AND snapshot.formula_version = %s
-            ORDER BY snapshot.calculated_at DESC
+            SELECT s.lambda_home, s.lambda_away, s.lambda_total
+            FROM usa_mls.lambda_snapshots AS s
+            WHERE s.fixture_id = f.fixture_id
+              AND s.match_start = f.match_date
+              AND s.calculated_at < snapshot.match_start
+              AND s.frozen_at IS NULL
+              AND s.formula_version = %s
+            ORDER BY s.calculated_at DESC
             LIMIT 1
         ) AS s ON TRUE
         WHERE f.league_id = %s
