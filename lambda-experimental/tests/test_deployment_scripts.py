@@ -253,6 +253,11 @@ def test_frontend_only_updater_isolated_from_database_services_and_release_switc
     assert 'chown --reference="$LIVE_HTML"' in frontend_only
     assert 'chmod --reference="$LIVE_HTML"' in frontend_only
     assert 'mv -f "$TMP_HTML" "$LIVE_HTML"' in frontend_only
+    assert "verify_standings all 30" in frontend_only
+    assert "verify_standings east 15" in frontend_only
+    assert "verify_standings west 15" in frontend_only
+    assert "Lambda standings are not sorted from highest to lowest" in frontend_only
+    assert "No database, service, timer, sync, calibration, or release changes were performed." in frontend_only
     assert 'curl --silent --show-error --fail --max-time 20 http://127.0.0.1:8502/' in frontend_only
     for forbidden in ("systemctl", "psql", "pg_isready", "runuser", "systemd-run", "lambda-sync", "lambda-web"):
         assert forbidden not in frontend_only
