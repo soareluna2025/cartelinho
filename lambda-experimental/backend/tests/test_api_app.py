@@ -22,7 +22,7 @@ def test_leagues_returns_only_mls():
     ]
 
 
-def test_overview_has_total_and_only_west_east(monkeypatch):
+def test_overview_has_total_and_single_unified_mls_section(monkeypatch):
     from backend.leagues.mls import screens
     connection = MagicMock()
     connection.closed = False
@@ -55,7 +55,7 @@ def test_overview_has_total_and_only_west_east(monkeypatch):
     assert payload["data"]["forecast_lambda_30d"]["status"] == "no_pre_match_snapshots"
     assert payload["data"]["forecast_lambda_30d"]["future_fixtures"] == 20
     assert payload["data"]["forecast_lambda_30d"]["lambda_total"] is None
-    assert [item["id"] for item in payload["data"]["sections"]] == ["west", "east"]
+    assert [item["id"] for item in payload["data"]["sections"]] == ["all"]
     assert payload["data"]["season"] == 2025
     assert "Cup" not in response.text
 
@@ -468,9 +468,13 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert 'id="usaPanel"' in html
     assert 'id="usaToggle" type="button" aria-expanded="false"' in html
     assert '<div class="usa-card-content" id="usaPanel" hidden>' in html
-    assert "Clasamentele MLS nu sunt disponibile momentan" in html
-    assert "button.id=section.id==='west'?'openWest'" in html
+    assert "Clasament Lambda" in html
+    assert "Toate cele 30 de echipe · ordonate după Λ" in html
+    assert "Clasament oficial · Est" in html
+    assert "Clasament oficial · Vest" in html
+    assert "button.id=section.id==='all'?'openLambda'" in html
     assert "section.id==='east'?'openEast'" in html
+    assert "section.id==='west'?'openWest'" in html
     assert "const logo=document.createElement('img')" in html
     assert "logo.src=MLS_LOGO_URL" in html
     assert "const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png'" in html
