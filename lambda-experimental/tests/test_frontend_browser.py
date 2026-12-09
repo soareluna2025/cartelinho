@@ -163,9 +163,17 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.get_by_text("MLS – Est")).to_be_visible()
         expect(page.locator("#usaPanel")).not_to_contain_text("Goluri / meci")
         expect(page.locator("#usaPanel")).not_to_contain_text("λ mediu · program 30 zile")
+        expect(page.locator("#usaToggle .usa-country")).to_contain_text("SUA")
+        expect(page.locator("#usaToggle")).to_contain_text("🇺🇸")
+        expect(page.locator("#usaToggle .country-mls")).to_have_count(0)
+        expect(page.locator("#usaToggle > img")).to_have_count(0)
+        lambda_box = page.locator("#countryLambda").bounding_box()
+        toggle_box = page.locator("#usaToggle").bounding_box()
+        assert lambda_box is not None and toggle_box is not None
+        assert abs((lambda_box["x"] + lambda_box["width"] / 2) -
+                   (toggle_box["x"] + toggle_box["width"] / 2)) <= 1
         logo_url = "https://media.api-sports.io/football/leagues/253.png"
-        for selector in ("#usaToggle > img[alt='Logo MLS']",
-                         "#openLambda .mls-logo", "#openWest .mls-logo", "#openEast .mls-logo"):
+        for selector in ("#openLambda .mls-logo", "#openWest .mls-logo", "#openEast .mls-logo"):
             logo = page.locator(selector)
             expect(logo).to_have_count(1)
             expect(logo).to_be_visible()

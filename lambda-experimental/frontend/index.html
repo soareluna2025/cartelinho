@@ -17,15 +17,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 main{max-width:520px;margin:auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom))}
 .card{display:block;width:100%;background:linear-gradient(180deg,#12171f,#0c1016);border:1px solid var(--bor);border-radius:18px;margin-bottom:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.34)}
 .usa-card-toggle:active{background:rgba(0,212,168,.06)}
-.usa-card-toggle{width:100%;display:flex;align-items:center;gap:12px;padding:16px 18px}
+.usa-card-toggle{position:relative;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px}.usa-country{display:flex;align-items:center;gap:12px;flex:none}
 .usa-card-content{padding:0 12px 10px}
 .usa-card-content[hidden]{display:none}
 .usa-card-content .row{padding:12px 6px}
 .mls-logo{width:36px;height:36px;object-fit:contain;display:block;flex:none;border-radius:0;clip-path:none}
 .crest,.crest img,.crest.lg,.crest.lg img,.crest.head,.crest.head img{width:36px;height:36px;border-radius:0;clip-path:none;object-fit:contain}
-.usa-card-toggle .country-lambda{font-size:23px;font-weight:900;color:var(--ac);flex:none;min-width:42px;text-align:right}
-.usa-card-toggle .country-mls{font-size:14px;font-weight:800;flex:none}
-.usa-card-toggle .mls-logo{width:36px;height:36px}
+.usa-card-toggle .country-lambda{position:absolute;left:50%;transform:translateX(-50%);font-size:23px;font-weight:900;color:var(--ac);min-width:42px;text-align:center;flex:none;pointer-events:none}
 .country-footer{padding:14px 6px 6px;color:var(--mu);font-size:11px;line-height:1.5;text-align:center}
 .updated-at{display:block;margin-top:4px;color:var(--mu2);font-size:10px;font-weight:600;letter-spacing:0;text-transform:none}
 .sync-warning{display:none;margin:10px 4px 0;padding:9px 11px;border:1px solid rgba(255,92,92,.42);border-radius:10px;background:rgba(255,70,70,.09);color:#ff9999;font-size:11px;line-height:1.4}
@@ -139,7 +137,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
   <main>
     <section class="card" id="usaCard" aria-label="SUA">
       <button class="usa-card-toggle" id="usaToggle" type="button" aria-expanded="false" aria-controls="usaPanel">
-        <span style="font-size:27px" aria-hidden="true">🇺🇸</span><span class="grow title">SUA</span><span class="country-lambda" id="countryLambda">—</span><span class="country-mls">MLS</span><img class="mls-logo" src="https://media.api-sports.io/football/leagues/253.png" alt="Logo MLS"><span class="chev" id="usaArrow" aria-hidden="true">▾</span>
+        <span class="usa-country"><span style="font-size:27px" aria-hidden="true">🇺🇸</span><span class="title">SUA</span></span><span class="country-lambda" id="countryLambda">—</span><span class="chev" id="usaArrow" aria-hidden="true">▾</span>
       </button>
       <div class="usa-card-content" id="usaPanel" hidden>
         <div id="standingsSections" aria-label="Clasamente MLS"></div>

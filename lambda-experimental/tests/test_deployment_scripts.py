@@ -248,8 +248,11 @@ def test_frontend_only_updater_isolated_from_database_services_and_release_switc
     assert 'grep -Fq "American Soccer Analysis" "$TMP_HTML"' in frontend_only
     assert 'grep -Fq "xG ASA" "$TMP_HTML"' in frontend_only
     assert 'id="countryLambda"' in frontend_only
-    assert 'class="country-mls">MLS</span>' in frontend_only
-    assert 'alt="Logo MLS"' in frontend_only
+    assert 'class="usa-country"' in frontend_only
+    assert 'class="country-lambda" id="countryLambda"' in frontend_only
+    assert 'position:absolute;left:50%;transform:translateX(-50%)' in frontend_only
+    assert 'class="country-mls"' in frontend_only
+    assert '<img class="mls-logo"' in frontend_only
     assert "MLS – Total" in frontend_only
     assert "MLS – Est" in frontend_only
     assert "MLS – Vest" in frontend_only

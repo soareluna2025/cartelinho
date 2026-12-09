@@ -205,8 +205,12 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
     grep -Fq 'selectedAway' "$TMP_HTML" || fail "Frontend candidate lacks selectedAway venue logic."
     grep -Fq 'grid.append(homeSide,center,awaySide)' "$TMP_HTML" || fail "Frontend candidate lacks home/away side ordering."
     grep -Fq 'id="countryLambda"' "$TMP_HTML" || fail "Frontend candidate is missing the country Lambda value."
-    grep -Fq 'class="country-mls">MLS</span>' "$TMP_HTML" || fail "Frontend candidate is missing the MLS label."
-    grep -Fq 'alt="Logo MLS"' "$TMP_HTML" || fail "Frontend candidate is missing the MLS logo."
+    grep -Fq 'class="usa-country"' "$TMP_HTML" || fail "Frontend candidate is missing the USA identity group."
+    grep -Fq 'class="country-lambda" id="countryLambda"' "$TMP_HTML" || fail "Frontend candidate is missing the centered country Lambda value."
+    grep -Fq 'position:absolute;left:50%;transform:translateX(-50%)' "$TMP_HTML" || fail "Frontend candidate does not center the country Lambda value."
+    if grep -Fq 'class="country-mls"' "$TMP_HTML" || grep -Fq '<img class="mls-logo"' "$TMP_HTML"; then
+        fail "Frontend candidate still shows MLS branding in the collapsed USA card."
+    fi
     grep -Fq "MLS – Total" "$TMP_HTML" || fail "Frontend candidate is missing the unified MLS Lambda ranking."
     grep -Fq "MLS – Est" "$TMP_HTML" || fail "Frontend candidate is missing the official Eastern Conference view."
     grep -Fq "MLS – Vest" "$TMP_HTML" || fail "Frontend candidate is missing the official Western Conference view."
@@ -229,6 +233,7 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
     if ! printf '%s' "$RESPONSE" | grep -Fq 'grid.append(homeSide,center,awaySide)' ||
        ! printf '%s' "$RESPONSE" | grep -Fq 'selectedAway' ||
        ! printf '%s' "$RESPONSE" | grep -Fq 'id="countryLambda"' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'class="usa-country"' ||
        ! printf '%s' "$RESPONSE" | grep -Fq 'MLS – Total' ||
        ! printf '%s' "$RESPONSE" | grep -Fq 'MLS – Est' ||
        ! printf '%s' "$RESPONSE" | grep -Fq 'MLS – Vest' ||
