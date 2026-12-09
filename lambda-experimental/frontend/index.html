@@ -143,7 +143,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
           <span class="grow"><span class="title">Major League Soccer</span></span>
           <span style="text-align:right">
             <span class="lbl">Goluri / meci · 12 luni</span><span class="big" id="leagueHistoricalGoals" style="display:block;font-size:23px">—</span>
-            <span class="lbl" style="display:block;margin-top:6px">λ mediu · program 30 zile</span><span class="big" id="leagueLambda" style="display:block;font-size:23px">—</span>
+            <span class="lbl" id="leagueLambdaLabel" style="display:block;margin-top:6px">λ mediu · program 30 zile</span><span class="big" id="leagueLambda" style="display:block;font-size:23px">—</span>
             <span class="updated-at" id="leagueLambdaCoverage">Fără snapshot-uri pre-meci</span>
             <span class="updated-at" id="lastUpdated">Actualizat la —</span>
           </span>
@@ -232,11 +232,15 @@ async function loadOverview(){
  $('leagueLambda').textContent=lambdaText(forecast.lambda_total);
  const forecastCount=Number(forecast.matches_with_snapshot??0);
  const futureCount=Number(forecast.future_fixtures??0);
- $('leagueLambdaCoverage').textContent=forecastCount>0
-  ? forecastCount+' / '+futureCount+' meciuri cu snapshot'
-  : forecast.status==='no_upcoming_fixtures'?'Fără meciuri programate în următoarele 30 zile'
-  : forecast.status==='no_pre_match_snapshots'?'Meciuri programate, fără snapshot-uri pre-meci'
-  :'Prognoza λ indisponibilă';
+ const recentFallback=forecast.source==='recent_played_matches_last_30_days';
+ $('leagueLambdaLabel').textContent=recentFallback?'λ mediu · ultimele 30 zile':'λ mediu · program 30 zile';
+ $('leagueLambdaCoverage').textContent=recentFallback
+  ? Number(forecast.matches_with_lambda??0)+' / '+Number(forecast.matches_played??0)+' meciuri jucate cu Λ'
+  : forecastCount>0
+   ? forecastCount+' / '+futureCount+' meciuri cu snapshot'
+   : forecast.status==='no_upcoming_fixtures_no_recent_lambda'?'Fără istoric suficient în ultimele 30 zile'
+   : forecast.status==='no_pre_match_snapshots'?'Meciuri programate, fără snapshot-uri pre-meci'
+   :'Prognoza λ indisponibilă';
  $('lastUpdated').textContent='Actualizat la '+formatLocalDate(data.last_sync_success_at);
  const syncTime=data.last_sync_success_at?new Date(data.last_sync_success_at).getTime():0;
  const stale=!syncTime||Date.now()-syncTime>36*60*60*1000;
@@ -265,6 +269,9 @@ function teamMatchCard(m,teamName,teamLogo,upcoming){
  const statusLabel=matchStatusLabel(m.status_short,m.status_long,upcoming);
  center.append(text('div',upcoming?'team-match-programmed':'team-match-score',upcoming?statusLabel:(m.score??'—')));
  if(upcoming&&m.status_short&&m.status_short!=='NS'&&m.status_long)center.append(text('div','team-match-retro',m.status_long));
+ if(m.lambda_source==='retroactiv')center.append(text('div','team-match-retro','retroactiv'));
+ else if(m.lambda_source==='calculat')center.append(text('div','team-match-retro','calculat din sezonul regulat'));
+ if(m.lambda_reason)center.append(text('div','team-match-retro',m.lambda_reason));
  center.append(text('div','team-match-total-label','Λ total'),text('div','team-match-total',lambdaText(m.lambda_total)));
  grid.append(homeSide,center,awaySide);card.append(grid);
  return card;
