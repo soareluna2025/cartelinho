@@ -51,7 +51,15 @@ SELECT
     away_venue.longitude AS away_home_longitude,
     away_venue.altitude_m AS away_home_altitude_m,
     home_rest.rest_days AS home_rest_days,
-    away_rest.rest_days AS away_rest_days
+    away_rest.rest_days AS away_rest_days,
+    CASE WHEN home_prev_events.event_rows > 0 THEN home_prev_events.red_cards END
+        AS home_previous_red_cards,
+    CASE WHEN away_prev_events.event_rows > 0 THEN away_prev_events.red_cards END
+        AS away_previous_red_cards,
+    CASE WHEN home_prev_events.event_rows > 0 THEN home_prev_events.penalties END
+        AS home_previous_penalties,
+    CASE WHEN away_prev_events.event_rows > 0 THEN away_prev_events.penalties END
+        AS away_previous_penalties
 FROM usa_mls.matches m
 LEFT JOIN usa_mls.match_stats_xg stats
        ON stats.fixture_id = m.fixture_id
@@ -76,6 +84,44 @@ LEFT JOIN team_rest home_rest
 LEFT JOIN team_rest away_rest
        ON away_rest.team_id = m.away_team_id
       AND away_rest.match_day = m.match_date::date
+LEFT JOIN LATERAL (
+    SELECT previous.fixture_id
+    FROM usa_mls.matches previous
+    WHERE previous.league_id = m.league_id
+      AND previous.status_short = 'FT'
+      AND previous.competition_phase = 'regular_season'
+      AND (previous.home_team_id = m.home_team_id OR previous.away_team_id = m.home_team_id)
+      AND previous.match_date::date < m.match_date::date
+    ORDER BY previous.match_date DESC, previous.fixture_id DESC
+    LIMIT 1
+) home_previous ON TRUE
+LEFT JOIN LATERAL (
+    SELECT previous.fixture_id
+    FROM usa_mls.matches previous
+    WHERE previous.league_id = m.league_id
+      AND previous.status_short = 'FT'
+      AND previous.competition_phase = 'regular_season'
+      AND (previous.home_team_id = m.away_team_id OR previous.away_team_id = m.away_team_id)
+      AND previous.match_date::date < m.match_date::date
+    ORDER BY previous.match_date DESC, previous.fixture_id DESC
+    LIMIT 1
+) away_previous ON TRUE
+LEFT JOIN LATERAL (
+    SELECT COUNT(*) AS event_rows,
+           COUNT(*) FILTER (WHERE event_type = 'Card'
+               AND detail ILIKE '%red%') AS red_cards,
+           COUNT(*) FILTER (WHERE detail IN ('Penalty', 'Missed Penalty')) AS penalties
+    FROM usa_mls.match_events
+    WHERE fixture_id = home_previous.fixture_id AND team_id = m.home_team_id
+) home_prev_events ON TRUE
+LEFT JOIN LATERAL (
+    SELECT COUNT(*) AS event_rows,
+           COUNT(*) FILTER (WHERE event_type = 'Card'
+               AND detail ILIKE '%red%') AS red_cards,
+           COUNT(*) FILTER (WHERE detail IN ('Penalty', 'Missed Penalty')) AS penalties
+    FROM usa_mls.match_events
+    WHERE fixture_id = away_previous.fixture_id AND team_id = m.away_team_id
+) away_prev_events ON TRUE
 WHERE m.league_id = %s AND m.status_short = 'FT'
   AND m.competition_phase = 'regular_season'
   AND m.season <= %s AND m.match_date IS NOT NULL
@@ -115,6 +161,21 @@ def add_derived_features(source_row: dict[str, Any]) -> dict[str, Any]:
         int(home_rest) - int(away_rest)
         if home_rest is not None and away_rest is not None else None
     )
+    home_red, away_red = row.get("home_previous_red_cards"), row.get("away_previous_red_cards")
+    row["previous_match_red_card_advantage"] = (
+        int(away_red) - int(home_red)
+        if home_red is not None and away_red is not None else None
+    )
+    home_penalties, away_penalties = row.get("home_previous_penalties"), row.get("away_previous_penalties")
+    row["previous_match_penalty_advantage"] = (
+        int(away_penalties) - int(home_penalties)
+        if home_penalties is not None and away_penalties is not None else None
+    )
+    home_absences, away_absences = row.get("home_absence_impact"), row.get("away_absence_impact")
+    row["known_absence_advantage"] = (
+        float(home_absences) - float(away_absences)
+        if home_absences is not None and away_absences is not None else None
+    )
     row["match_stats_xg_total"] = (
         float(row["match_stats_home_xg"]) + float(row["match_stats_away_xg"])
         if row.get("match_stats_home_xg") is not None
@@ -136,6 +197,9 @@ def feature_availability_report(rows: Iterable[dict[str, Any]]) -> dict[str, Any
         "altitude_complete": 0,
         "travel_distance_complete": 0,
         "rest_days_complete": 0,
+        "previous_match_red_cards_complete": 0,
+        "previous_match_penalties_complete": 0,
+        "known_absence_complete": 0,
     }
     for source_row in rows:
         row = add_derived_features(source_row)
@@ -150,6 +214,12 @@ def feature_availability_report(rows: Iterable[dict[str, Any]]) -> dict[str, Any
             totals["travel_distance_complete"] += 1
         if row["rest_difference_days"] is not None:
             totals["rest_days_complete"] += 1
+        if row["previous_match_red_card_advantage"] is not None:
+            totals["previous_match_red_cards_complete"] += 1
+        if row["previous_match_penalty_advantage"] is not None:
+            totals["previous_match_penalties_complete"] += 1
+        if row["known_absence_advantage"] is not None:
+            totals["known_absence_complete"] += 1
     coverage = {
         key: round(value / totals["matches"] * 100, 2) if totals["matches"] else 0.0
         for key, value in totals.items() if key != "matches"
@@ -204,6 +274,9 @@ def run_availability_audit(max_season: int = 2026) -> dict[str, Any]:
             "altitude_difference",
             "away_travel_distance",
             "rest_days_difference",
+            "previous_match_red_card_advantage",
+            "previous_match_penalty_advantage",
+            "known_absence_advantage",
         ],
     })
     return report
