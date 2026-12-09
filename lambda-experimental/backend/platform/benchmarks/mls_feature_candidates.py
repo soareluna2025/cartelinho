@@ -197,6 +197,18 @@ def _append_mixed_target(history, batch, weight: float, home_key: str, away_key:
         history[(away, "away_conceded")].append(hg)
 
 
+def _shrink_history_to_league(history, league_home: float, league_away: float,
+                               strength: float = 0.25) -> None:
+    """Shrink carried team observations toward venue-specific league means at season change."""
+    for (team, venue), values in history.items():
+        mean = league_home if venue in ("home_scored", "away_conceded") else league_away
+        if values:
+            history[(team, venue)] = deque(
+                (mean + (float(value) - mean) * (1.0 - strength) for value in values),
+                maxlen=values.maxlen,
+            )
+
+
 def _append_xg(history, totals: list[float], batch: list[dict[str, Any]],
                home_key: str, away_key: str) -> None:
     for row in batch:
@@ -353,6 +365,7 @@ def evaluate_opponent_strength_season(row_factory, test_season: int):
     }
     training_cutoff = evaluation_start = evaluation_end = None
     validation_rows = test_rows = 0
+    previous_season = None
 
     for batch in _iter_day_batches(row_factory(test_season), test_season):
         season = int(batch[0]["season"])
@@ -483,6 +496,10 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
         day = date.fromisoformat(day_text)
         baseline.trim(day)
         baseline_average = baseline.averages()
+        if previous_season is not None and season != previous_season and baseline_average:
+            for history in mixed_histories.values():
+                _shrink_history_to_league(history, baseline_average[0], baseline_average[1])
+        previous_season = season
         phase = "validation" if season == validation_season else (
             "test" if season == test_season else None
         )
@@ -534,7 +551,7 @@ def evaluate_feature_season(row_factory: Callable[[int], Any],
                             )
                 for feature, parameters in FEATURE_CANDIDATES.items():
                     for parameter in parameters:
-                        if feature in ("match_stats_xg_blend", "asa_xg_blend"):
+                        if feature in ("match_stats_xg_blend", "asa_xg_blend", "combined_xg_rating"):
                             prediction = mixed_predictions.get((feature, parameter))
                         else:
                             prediction = _candidate_prediction(
