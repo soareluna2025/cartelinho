@@ -429,10 +429,6 @@ def evaluate_opponent_strength_season(row_factory, test_season: int):
     }
     training_cutoff = evaluation_start = evaluation_end = None
     validation_rows = test_rows = 0
-    feature_availability = {
-        feature: {"validation": 0, "test": 0}
-        for feature in FEATURE_CANDIDATES
-    }
     previous_season = None
 
     for batch in _iter_day_batches(row_factory(test_season), test_season):
