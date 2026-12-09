@@ -28,6 +28,23 @@ Jobul zilnic MLS recalculează diagnosticul formulei active și creează/actuali
 
 Un job separat de calibrare rulează săptămânal, luni la 05:15, după sincronizarea zilnică. Acesta execută benchmark-ul cronologic pe sezoanele 2024–2026 și experimentele pentru recență, ASA xG, Match Stats xG, avantaj teren propriu, altitudine, deplasare și zile de odihnă. Rezultatele sunt salvate în `usa_mls.test_results`, iar raportul agregat este păstrat în `/var/lib/lambda-mls-calibration/latest.json` și în arhiva de rulări. Jobul folosește rolul `lambda_sync` numai pentru scrierea rezultatelor experimentale în baza izolată; citirea meciurilor este în tranzacție read-only. Nu modifică formula activă și nu promovează automat niciun candidat.
 
+### E4–E6: xG, context pre-meci și shadow
+
+- E4: benchmarkul construiește cronologic ratinguri din ținte mixte goluri+xG, separat pentru `usa_mls.match_stats_xg` și `usa_mls.match_xg` (ASA), plus o variantă combinată când ambele surse au acoperire completă. xG lipsă pentru o observație înseamnă țintă bazată numai pe goluri; nu se impută xG. Greutatea se alege exclusiv pe sezonul anterior. La trecerea de sezon, ratingurile existente se contractă cu 25% spre media ligii; echipele noi folosesc priorul ligii.
+- E5: se evaluează separat zilele de odihnă, distanța de deplasare, altitudinea, cartonașele roșii/second-yellow și penalty-urile din ultimul meci încheiat al fiecărei echipe. Evenimentele provin din `usa_mls.match_events`; interogarea folosește numai meciul anterior datei curente. Dacă istoricul de evenimente lipsește, valoarea rămâne NULL și candidatul folosește predicția de bază pentru acea observație. Nu există în schema/sincronizarea verificată un feed de absențe sau accidentări confirmate înainte de meci: acoperirea acestui factor este zero, selecția lui este blocată și nu se deduc absențe din cartonașe.
+- E6: după recalcularea zilnică reușită, `learning_job` rulează `backend.platform.benchmarks.mls_shadow`. Citește istoricul și programul numai din baza Lambda, apoi îngheață predicția formulei active și a candidatului goluri+ASA xG pentru fiecare meci viitor. Snapshot-urile sunt insert-only; repetarea jobului nu rescrie Lambda deja înghețat. La următoarele sincronizări, după ce meciul devine FT, rezultatul real este atașat snapshot-ului fără a modifica valorile pre-meci. Tabelul `usa_mls.shadow_predictions` este creat prin migrarea izolată `007-mls-shadow-predictions.sql`; rolul `lambda_web` are SELECT, iar `lambda_sync` are SELECT/INSERT/UPDATE.
+- Raportul săptămânal include `same_match_comparison`: fiecare parametru E3/E4/E5 pe eșantionul comun, reperul Poisson mobil 12 luni, formula activă, devianța candidatului, diferența pereche față de reper și intervalul CI95, media Lambda gazde/oaspeți, media golurilor reale și N. Pentru o singură observație CI95 este NULL. Factorii contextuali lipsă folosesc predicția de bază; selecția parametrilor rămâne blocată dacă validarea nu are acoperire minimă. Nicio formulă nu este promovată automat.
+- Shadow candidate implicit: ASA xG, greutate 0.50, fereastră 20 și prior 12. Sursa și greutățile contextuale se pot configura prin variabilele `LAMBDA_SHADOW_*`; factorii E5 au implicit greutate zero până când calibrarea anterioară și aprobarea operațională justifică setarea lor.
+- Interfața marchează datele ASA cu mențiunea: **xG: American Soccer Analysis, CC BY-SA 4.0**.
+
+Actualizarea instalării existente (rulează numai după revizuirea commitului și backupul necesar):
+
+```bash
+sudo bash /opt/lambda-experimental/deploy/update-existing-install.sh
+```
+
+Updaterul existent aplică migrarea 007 în baza izolată, publică release-ul și păstrează mecanismul de rollback. După instalare, sincronizarea zilnică alimentează shadow-ul; cifrele reale apar după ce snapshot-urile pre-meci au rezultate FT. CI folosește date sintetice și verifică logica, nu pretinde rezultate istorice reale.
+
 ## Surse și validare
 
 - Istoricul meciurilor, clasamentele, programul și echipele sunt sincronizate în baza izolată Lambda.
