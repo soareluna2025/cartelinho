@@ -317,3 +317,25 @@ def test_database_benchmark_persists_opponent_strength_before_closing_writer(mon
 def test_feature_query_uses_regular_season_only():
     from backend.platform.benchmarks.mls_feature_data import FEATURE_QUERY
     assert FEATURE_QUERY.count("competition_phase = 'regular_season'") == 3
+
+
+def test_mixed_target_uses_goals_and_xg_and_falls_back_when_missing():
+    from backend.platform.benchmarks.mls_feature_candidates import _mixed_target
+
+    assert _mixed_target(2, 1.0, 0.5) == 1.5
+    assert _mixed_target(2, None, 0.75) == 2.0
+    assert _mixed_target(2, -1.0, 0.75) == 2.0
+
+
+def test_append_mixed_target_updates_venue_specific_rating_history():
+    from collections import defaultdict, deque
+    from backend.platform.benchmarks.mls_feature_candidates import _append_mixed_target
+
+    history = defaultdict(lambda: deque(maxlen=20))
+    batch = [{"home_team_id": 1, "away_team_id": 2, "home_goals": 2, "away_goals": 1,
+              "xgh": 1.0, "xga": 0.5}]
+    _append_mixed_target(history, batch, 0.5, "xgh", "xga")
+    assert history[("1", "home_scored")] == [1.5]
+    assert history[("1", "home_conceded")] == [0.75]
+    assert history[("2", "away_scored")] == [0.75]
+    assert history[("2", "away_conceded")] == [1.5]
