@@ -18,7 +18,7 @@ from backend.platform.benchmarks.mls_feature_candidates import (
     _adjust, _mixed_target, _opponent_strength_prediction, _shrink_history_to_league,
 )
 from backend.platform.benchmarks.mls_feature_data import add_derived_features
-from backend.platform.db.lambda_database import connect_lambda_read_only, connect_lambda_writer
+from backend.platform.db.lambda_database import connect_lambda_writer
 
 HISTORY_SQL = """
 SELECT m.fixture_id, m.season, m.match_date::date AS match_day,
@@ -446,22 +446,17 @@ def paired_shadow_metrics(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
 
 def run_shadow_cycle() -> dict[str, Any]:
     """Daily job: read Lambda fixtures, freeze predictions, then score finished snapshots."""
-    read_connection = connect_lambda_read_only()
+    # learning_job runs as lambda-sync and owns lambda-sync.pgpass. Reuse
+    # that identity for reads, but force the source transaction read-only.
+    read_connection = connect_lambda_writer()
     try:
+        read_connection.set_session(readonly=True)
         history = _fetch_all(read_connection, HISTORY_SQL)
         upcoming = _fetch_all(read_connection, UPCOMING_SQL)
+        calibration_rows = _fetch_all(read_connection, CALIBRATION_REPORT_SQL)
     finally:
         read_connection.rollback()
         read_connection.close()
-
-    # The read-only connection is closed above; load the last completed calibration
-    # separately so no calibration write or active-formula mutation is possible.
-    calibration_connection = connect_lambda_read_only()
-    try:
-        calibration_rows = _fetch_all(calibration_connection, CALIBRATION_REPORT_SQL)
-    finally:
-        calibration_connection.rollback()
-        calibration_connection.close()
     calibration_report = calibration_rows[0].get("result") if calibration_rows else None
     if isinstance(calibration_report, str):
         calibration_report = json.loads(calibration_report)
