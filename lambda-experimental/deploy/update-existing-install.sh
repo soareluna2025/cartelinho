@@ -450,6 +450,49 @@ BEGIN
         SELECT 1
         FROM pg_catalog.pg_class AS c
         JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relname = 'match_events'
+          AND c.relkind IN ('r', 'p')
+          AND (
+              EXISTS (
+                  SELECT 1
+                  FROM unnest(ARRAY[
+                      'fixture_id', 'elapsed', 'elapsed_extra', 'team_id',
+                      'player_id', 'player_name', 'assist_id', 'assist_name',
+                      'type', 'detail', 'comments'
+                  ]) AS required(column_name)
+                  WHERE NOT EXISTS (
+                      SELECT 1
+                      FROM pg_catalog.pg_attribute AS a
+                      WHERE a.attrelid = c.oid
+                        AND a.attname = required.column_name
+                        AND a.attnum > 0
+                        AND NOT a.attisdropped
+                        AND has_column_privilege(reader_oid, c.oid, a.attnum, 'SELECT')
+                  )
+              )
+              OR EXISTS (
+                  SELECT 1
+                  FROM pg_catalog.pg_attribute AS a
+                  WHERE a.attrelid = c.oid
+                    AND a.attnum > 0
+                    AND NOT a.attisdropped
+                    AND a.attname <> ALL (ARRAY[
+                        'fixture_id', 'elapsed', 'elapsed_extra', 'team_id',
+                        'player_id', 'player_name', 'assist_id', 'assist_name',
+                        'type', 'detail', 'comments'
+                    ])
+                    AND has_column_privilege(reader_oid, c.oid, a.attnum, 'SELECT')
+              )
+          )
+    ) THEN
+        RAISE EXCEPTION 'Source ACL verification failed: match_events must expose only the approved eleven columns';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_class AS c
+        JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
         WHERE n.nspname <> 'information_schema'
           AND n.nspname !~ '^pg_'
           AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
