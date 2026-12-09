@@ -267,7 +267,6 @@ function teamMatchCard(m,teamName,teamLogo,upcoming){
  if(upcoming&&m.status_short&&m.status_short!=='NS'&&m.status_long)center.append(text('div','team-match-retro',m.status_long));
  center.append(text('div','team-match-total-label','Λ total'),text('div','team-match-total',lambdaText(m.lambda_total)));
  grid.append(homeSide,center,awaySide);card.append(grid);
- if(!upcoming&&m.lambda_source==='retroactiv')card.append(text('div','team-match-retro','retroactiv'));
  return card;
 }
 async function loadTeam(id,name){selectedTeamId=id;teamReturn='conference';teamScrollY=0;$('teamBack').onclick=()=>show(teamReturn);$('teamName').textContent=name??'—';$('teamLambda').textContent='Λ —';$('teamHeaderCrest').replaceChildren();$('teamLastSection').hidden=true;$('teamNextSection').hidden=true;$('teamScheduleEmpty').hidden=true;empty($('teamLastMatches'),'Se încarcă…');empty($('teamNextMatches'),'Se încarcă…');show('team');const r=await api('/mls/teams/'+encodeURIComponent(id));const d=r?.data;if(!d){$('teamScheduleEmpty').textContent='Meciurile nu sunt disponibile momentan.';$('teamScheduleEmpty').hidden=false;return}
