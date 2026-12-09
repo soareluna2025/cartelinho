@@ -12,6 +12,7 @@ from fastapi import APIRouter
 from backend.platform.db.lambda_database import connect_lambda_read_only as connect_read_only
 from backend.leagues.mls.engine import (
     ACTIVE_CONFIG,
+    calculate_fixture_lambda,
     calculate_team_lambda,
 )
 
@@ -213,7 +214,8 @@ def _read_completed_history(cursor) -> list[dict[str, Any]]:
                away_team_name,
                home_goals,
                away_goals,
-               status_short
+               status_short,
+               competition_phase
         FROM usa_mls.matches
         WHERE league_id = %s
           AND status_short IN ('FT', 'AET', 'PEN')
@@ -258,6 +260,78 @@ def _read_historical_goals_12m(cursor) -> dict[str, Any]:
     }
 
 
+def _read_recent_played_lambda_30d(cursor) -> dict[str, Any]:
+    """Average frozen or strictly pre-match regular-season-based Lambda for recent results."""
+    history = _read_history(cursor)
+    cursor.execute(
+        """
+        SELECT m.fixture_id::text AS fixture_id,
+               m.match_date::text AS match_date,
+               to_char(m.match_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS match_day,
+               m.home_team_id::text AS home_team_id,
+               m.away_team_id::text AS away_team_id,
+               m.home_goals, m.away_goals, m.competition_phase,
+               s.lambda_home, s.lambda_away, s.lambda_total
+        FROM usa_mls.matches AS m
+        LEFT JOIN usa_mls.lambda_snapshots AS s
+               ON s.fixture_id = m.fixture_id
+              AND s.match_start = m.match_date
+              AND s.calculated_at < s.match_start
+              AND s.frozen_at IS NOT NULL
+        WHERE m.league_id = %s
+          AND m.status_short IN ('FT', 'AET', 'PEN')
+          AND m.match_date >= NOW() - INTERVAL '30 days'
+          AND m.match_date <= NOW()
+          AND m.home_team_id IS NOT NULL
+          AND m.away_team_id IS NOT NULL
+          AND m.home_goals IS NOT NULL
+          AND m.away_goals IS NOT NULL
+        ORDER BY m.match_date ASC, m.fixture_id ASC
+        """,
+        (MLS_LEAGUE_ID,),
+    )
+    matches = _rows(cursor)
+    values = []
+    snapshot_count = retroactive_count = 0
+    for match in matches:
+        value = None
+        if all(match.get(key) is not None for key in ("lambda_home", "lambda_away", "lambda_total")):
+            value = {
+                "lambda_home": float(match["lambda_home"]),
+                "lambda_away": float(match["lambda_away"]),
+                "lambda_total": float(match["lambda_total"]),
+            }
+            snapshot_count += 1
+        else:
+            value = calculate_fixture_lambda(history, match)
+            if value is not None:
+                retroactive_count += 1
+        if value is not None:
+            values.append(value)
+    count = len(values)
+    home = sum(item["lambda_home"] for item in values) / count if count else None
+    away = sum(item["lambda_away"] for item in values) / count if count else None
+    total = sum(item["lambda_total"] for item in values) / count if count else None
+    return {
+        "status": "no_upcoming_fixtures_recent_fallback" if count else "no_upcoming_fixtures_no_recent_lambda",
+        "window_days": 30,
+        "future_fixtures": 0,
+        "matches_with_snapshot": 0,
+        "lambda_home": round(home, 4) if home is not None else None,
+        "lambda_away": round(away, 4) if away is not None else None,
+        "lambda_total": round(total, 4) if total is not None else None,
+        "first_kickoff": None,
+        "last_kickoff": None,
+        "source": "recent_played_matches_last_30_days",
+        "label": "ultimele 30 zile",
+        "matches_played": len(matches),
+        "matches_with_lambda": count,
+        "snapshot_matches": snapshot_count,
+        "retroactive_matches": retroactive_count,
+        "formula_version": ACTIVE_CONFIG.version,
+    }
+
+
 def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
     """Summarize active-version, unfrozen pre-kickoff snapshots for the next 30 days."""
     cursor.execute(
@@ -277,7 +351,6 @@ def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
               AND s.frozen_at IS NULL
               AND s.formula_version = %s
         WHERE f.league_id = %s
-          AND f.competition_phase = 'regular_season'
           AND f.match_date > NOW()
           AND f.match_date <= NOW() + INTERVAL '30 days'
           AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN
@@ -288,6 +361,8 @@ def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
     row = cursor.fetchone()
     future_count = int(row[0] or 0) if row else 0
     count = int(row[1] or 0) if row else 0
+    if future_count == 0:
+        return _read_recent_played_lambda_30d(cursor)
     home = float(row[2]) if row and row[2] is not None else None
     away = float(row[3]) if row and row[3] is not None else None
     total = float(row[4]) if row and row[4] is not None else None
@@ -1145,7 +1220,11 @@ def team(team_id: str) -> dict[str, Any]:
             is_home = str(row["home_team_id"]) == str(numeric_team_id)
             opponent_id = str(row["away_team_id"] if is_home else row["home_team_id"])
             item = frozen_by_id.get(str(row["fixture_id"]))
-            lambda_source = "snapshot" if item is not None else "indisponibil"
+            lambda_source = "snapshot" if item is not None else "retroactiv"
+            if item is None:
+                item = calculate_fixture_lambda(history, row)
+                if item is None:
+                    lambda_source = "indisponibil"
             own_match_lambda, opponent_match_lambda, match_total = _team_oriented_lambdas(item, is_home)
             last_five.append({
                 "fixture_id": str(row["fixture_id"]),
@@ -1160,6 +1239,7 @@ def team(team_id: str) -> dict[str, Any]:
                 "lambda_opponent": _format_lambda(opponent_match_lambda),
                 "lambda_total": _format_lambda(match_total),
                 "lambda_source": lambda_source,
+                "lambda_reason": "Istoric insuficient înainte de meci" if item is None else None,
             })
         team_lambda = calculate_team_lambda(history, numeric_team_id)
     except Exception:
@@ -1193,6 +1273,11 @@ def team(team_id: str) -> dict[str, Any]:
     next_three = []
     for fixture in future:
         value = future_snapshots.get(str(fixture["fixture_id"]))
+        lambda_source = "snapshot" if value is not None else "calculat"
+        if value is None:
+            value = calculate_fixture_lambda(history, fixture)
+            if value is None:
+                lambda_source = "indisponibil"
         is_home = str(fixture["home_team_id"]) == str(numeric_team_id)
         own, opponent, match_total = _team_oriented_lambdas(value, is_home)
         next_three.append({
@@ -1207,7 +1292,8 @@ def team(team_id: str) -> dict[str, Any]:
             "lambda_home": _format_lambda(value.get("lambda_home") if value else None),
             "lambda_away": _format_lambda(value.get("lambda_away") if value else None),
             "lambda_total": _format_lambda(match_total),
-            "lambda_source": "snapshot" if value else "indisponibil",
+            "lambda_source": lambda_source,
+            "lambda_reason": "Istoric insuficient înainte de meci" if value is None else None,
             "status_short": fixture.get("status_short") or "NS",
             "status_long": fixture.get("status_long"),
         })
