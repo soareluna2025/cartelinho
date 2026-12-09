@@ -35,17 +35,24 @@ def test_isolated_postgres_setup_never_reconfigures_main_cluster():
     assert "MAIN_BEFORE" in script
 
 
-def test_elefant_change_is_one_column_level_select_grant_block_only():
+def test_elefant_reader_acl_is_select_only_without_changing_public_privileges():
     script = (DEPLOY / "setup-isolated-postgres.sh").read_text()
     block = script.split("runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p \"$SOURCE_PORT\" -d elefant <<'SQL'", 1)[1].split("\nSQL", 1)[0]
-    assert block.count("GRANT SELECT") == 7
+    assert "GRANT CONNECT ON DATABASE elefant TO cartelinho_reader" in block
+    assert "GRANT SELECT ON ALL TABLES IN SCHEMA %I TO cartelinho_reader" in block
+    assert "GRANT SELECT ON ALL SEQUENCES IN SCHEMA %I TO cartelinho_reader" in block
+    assert "REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER" in block
+    assert "REVOKE USAGE, UPDATE ON ALL SEQUENCES" in block
+    assert "REVOKE INSERT (%1$s), UPDATE (%1$s), REFERENCES (%1$s)" in block
+    assert "REVOKE CREATE ON DATABASE elefant FROM cartelinho_reader" in block
+    assert "REVOKE CREATE ON SCHEMA %I FROM cartelinho_reader" in block
+    assert "cartelinho_reader" in block
+    assert "PUBLIC" not in block
     assert "INSERT INTO public." not in block
     assert "UPDATE public." not in block
     assert "DELETE FROM public." not in block
-    assert "cartelinho_reader" in block
-    assert "public.match_stats" in block
-    assert "public.venues" in block
-    assert "venue_id" in block
+    assert "ALTER DATABASE elefant" not in block
+    assert "DROP DATABASE elefant" not in block
 
 
 def test_isolated_postgres_setup_creates_separate_roles_and_database():
