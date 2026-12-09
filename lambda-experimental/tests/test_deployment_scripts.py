@@ -246,7 +246,7 @@ def test_frontend_only_updater_isolated_from_database_services_and_release_switc
     assert 'grid.append(homeSide,center,awaySide)' in frontend_only
     assert 'xG: American Soccer Analysis, CC BY-SA 4.0' not in frontend_only
     assert 'grep -Fq "American Soccer Analysis" "$TMP_HTML"' in frontend_only
-    assert "xG ASA" not in frontend_only
+    assert 'grep -Fq "xG ASA" "$TMP_HTML"' in frontend_only
     assert "Clasament Lambda" in frontend_only
     assert "Clasament oficial · Est" in frontend_only
     assert "Clasament oficial · Vest" in frontend_only
