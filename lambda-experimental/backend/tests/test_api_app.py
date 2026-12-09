@@ -215,6 +215,8 @@ def test_team_screen_reads_completed_matches_only_and_converts_timezone():
     assert "status_short IN ('FT', 'AET', 'PEN')" in sql
     assert "home_team_id" in sql and "away_team_id" in sql
     assert "to_char(match_date AT TIME ZONE 'UTC'" in sql
+    assert "competition_phase" in sql
+    assert "competition_phase = 'regular_season'" not in sql
 
 
 def test_played_match_date_uses_berlin_timezone():
