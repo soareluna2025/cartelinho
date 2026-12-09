@@ -104,7 +104,7 @@ LEFT JOIN LATERAL (
 ) away_previous ON TRUE
 LEFT JOIN LATERAL (
     SELECT COUNT(*) AS event_rows,
-           COUNT(*) FILTER (WHERE event_type = 'Card' AND detail ILIKE '%red%') AS red_cards,
+           COUNT(*) FILTER (WHERE event_type = 'Card' AND (detail ILIKE '%red%' OR detail ILIKE '%second yellow%')) AS red_cards,
            COUNT(*) FILTER (WHERE detail IN ('Penalty', 'Missed Penalty')) AS penalties
     FROM usa_mls.match_events
     WHERE fixture_id = home_previous.fixture_id AND team_id = m.home_team_id
@@ -331,6 +331,7 @@ def run_shadow_cycle() -> dict[str, Any]:
         "rest_days_difference": float(os.environ.get("LAMBDA_SHADOW_REST_WEIGHT", "0")),
         "previous_match_red_card_advantage": float(os.environ.get("LAMBDA_SHADOW_RED_CARD_WEIGHT", "0")),
         "previous_match_penalty_advantage": float(os.environ.get("LAMBDA_SHADOW_PENALTY_WEIGHT", "0")),
+        "known_absence_advantage": float(os.environ.get("LAMBDA_SHADOW_ABSENCE_WEIGHT", "0")),
     }
     predictions = build_shadow_predictions(history, upcoming, candidate_config,
                                             xg_source=xg_source, xg_weight=xg_weight,
