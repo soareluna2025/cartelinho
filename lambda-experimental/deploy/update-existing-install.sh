@@ -212,9 +212,9 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
     if grep -Fq 'class="country-mls"' "$TMP_HTML" || grep -Fq '<img class="mls-logo"' "$TMP_HTML"; then
         fail "Frontend candidate still shows MLS branding in the collapsed USA card."
     fi
-    grep -Fq "MLS – Total" "$TMP_HTML" || fail "Frontend candidate is missing the unified MLS Lambda ranking."
-    grep -Fq "MLS – Est" "$TMP_HTML" || fail "Frontend candidate is missing the official Eastern Conference view."
-    grep -Fq "MLS – Vest" "$TMP_HTML" || fail "Frontend candidate is missing the official Western Conference view."
+    grep -Fq "MLS TOTAL" "$TMP_HTML" || fail "Frontend candidate is missing the unified MLS Lambda ranking."
+    grep -Fq "MLS EST" "$TMP_HTML" || fail "Frontend candidate is missing the official Eastern Conference view."
+    grep -Fq "MLS VEST" "$TMP_HTML" || fail "Frontend candidate is missing the official Western Conference view."
     grep -Fq ".mls-logo{width:36px;height:36px;object-fit:contain" "$TMP_HTML" || fail "Frontend candidate has invalid MLS logo sizing."
     grep -Fq "border-radius:0;clip-path:none" "$TMP_HTML" || fail "Frontend candidate applies circular logo masking."
     if grep -Fq 'id="leagueHistoricalGoals"' "$TMP_HTML" || grep -Fq 'id="leagueLambda"' "$TMP_HTML"; then
@@ -235,9 +235,9 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
        ! printf '%s' "$RESPONSE" | grep -Fq 'selectedAway' ||
        ! printf '%s' "$RESPONSE" | grep -Fq 'id="countryLambda"' ||
        ! printf '%s' "$RESPONSE" | grep -Fq 'class="usa-country"' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS – Total' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS – Est' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS – Vest' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS TOTAL' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS EST' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS VEST' ||
        printf '%s' "$RESPONSE" | grep -Fq 'id="leagueHistoricalGoals"'; then
         cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
         fail "Served frontend does not match the approved MLS card structure; previous HTML was restored."
