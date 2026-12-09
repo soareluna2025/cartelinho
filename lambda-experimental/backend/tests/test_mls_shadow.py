@@ -1,8 +1,8 @@
 from datetime import datetime, timezone, timedelta
+from pathlib import Path
 
 from backend.leagues.mls.engine import LambdaConfig
 from backend.platform.benchmarks.mls_shadow import (
-    CREATE_SHADOW_TABLE_SQL,
     INSERT_SHADOW_SQL,
     SCORE_SHADOW_SQL,
     build_shadow_predictions,
@@ -72,4 +72,6 @@ def test_shadow_score_reports_paired_deviance_ci_and_actual_goal_means():
 def test_shadow_sql_freezes_snapshots_and_scores_only_unscored_rows():
     assert "ON CONFLICT" in INSERT_SHADOW_SQL and "DO NOTHING" in INSERT_SHADOW_SQL
     assert "actual_home_goals IS NULL" in SCORE_SHADOW_SQL
-    assert "CREATE TABLE IF NOT EXISTS usa_mls.shadow_predictions" in CREATE_SHADOW_TABLE_SQL
+    migration = (Path(__file__).resolve().parents[2] / "deploy" / "sql" / "007-mls-shadow-predictions.sql").read_text()
+    assert "CREATE TABLE IF NOT EXISTS usa_mls.shadow_predictions" in migration
+    assert "OWNER TO lambda_sync" in migration
