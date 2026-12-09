@@ -47,6 +47,9 @@ FEATURE_CANDIDATES = {
     "altitude_difference": (-0.05, 0.0, 0.05),
     "away_travel_distance": (-0.05, 0.0, 0.05),
     "rest_days_difference": (-0.05, 0.0, 0.05),
+    "previous_match_red_card_advantage": (-0.05, 0.0, 0.05),
+    "previous_match_penalty_advantage": (-0.05, 0.0, 0.05),
+    "known_absence_advantage": (-0.05, 0.0, 0.05),
 }
 OPPONENT_STRENGTH_CANDIDATES = {
     "decay": (1.0, 0.95, 0.90),
@@ -126,6 +129,12 @@ def _adjust(base: dict[str, float], feature: str, value: float, weight: float):
         home_factor, away_factor = 1.0, _bounded_exp(-effect)
     elif feature == "rest_days_difference":
         effect = weight * value / 7.0
+        home_factor, away_factor = _bounded_exp(effect), _bounded_exp(-effect)
+    elif feature in ("previous_match_red_card_advantage", "previous_match_penalty_advantage"):
+        effect = weight * value
+        home_factor, away_factor = _bounded_exp(effect), _bounded_exp(-effect)
+    elif feature == "known_absence_advantage":
+        effect = -weight * value
         home_factor, away_factor = _bounded_exp(effect), _bounded_exp(-effect)
     else:
         raise ValueError(f"Unknown feature adjustment: {feature}")
@@ -267,6 +276,9 @@ def _candidate_prediction(feature: str, parameter: float, row: dict[str, Any],
         "altitude_difference": row.get("altitude_difference_m"),
         "away_travel_distance": row.get("away_travel_km"),
         "rest_days_difference": row.get("rest_difference_days"),
+        "previous_match_red_card_advantage": row.get("previous_match_red_card_advantage"),
+        "previous_match_penalty_advantage": row.get("previous_match_penalty_advantage"),
+        "known_absence_advantage": row.get("known_absence_advantage"),
     }
     value = feature_values.get(feature)
     if value is None:
