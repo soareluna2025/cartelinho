@@ -147,7 +147,11 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#usaPanel")).to_be_visible()
         expect(page.locator("#usaToggle")).to_have_attribute("aria-expanded", "true")
         expect(page.locator("#usaArrow")).to_have_text("▴")
-        expect(page.locator("#home .card")).to_have_count(1)
+        expect(page.locator("#home .card")).to_have_count(2)
+        expect(page.locator("#italyPanel")).to_be_hidden
+        assert page.locator("#home > main > section.card").evaluate_all(
+            "(cards) => cards.map(card => card.id).join(',')"
+        ) == "usaCard,italyCard"
         expect(page.locator("#countryFooter")).not_to_contain_text("American Soccer Analysis")
         expect(page.locator("#countryFooter")).not_to_contain_text("CC BY-SA 4.0")
         expect(page.locator("#calibrationLine")).to_contain_text("nicio formulă mai bună")
