@@ -123,24 +123,6 @@ WHERE m.league_id = 253 AND m.status_short = 'NS'
   AND m.match_date >= CURRENT_DATE
 ORDER BY m.match_date, m.fixture_id
 """
-CREATE_SHADOW_TABLE_SQL = """
-CREATE TABLE IF NOT EXISTS usa_mls.shadow_predictions (
-    fixture_id BIGINT NOT NULL,
-    kickoff TIMESTAMPTZ NOT NULL,
-    prediction_role TEXT NOT NULL CHECK (prediction_role IN ('active', 'candidate')),
-    formula_version TEXT NOT NULL,
-    snapshot_at TIMESTAMPTZ NOT NULL,
-    lambda_home DOUBLE PRECISION NOT NULL CHECK (lambda_home > 0),
-    lambda_away DOUBLE PRECISION NOT NULL CHECK (lambda_away > 0),
-    baseline_home DOUBLE PRECISION NOT NULL CHECK (baseline_home > 0),
-    baseline_away DOUBLE PRECISION NOT NULL CHECK (baseline_away > 0),
-    actual_home_goals INTEGER,
-    actual_away_goals INTEGER,
-    scored_at TIMESTAMPTZ,
-    report JSONB NOT NULL DEFAULT '{}'::jsonb,
-    PRIMARY KEY (fixture_id, kickoff, prediction_role, formula_version)
-)
-"""
 INSERT_SHADOW_SQL = """
 INSERT INTO usa_mls.shadow_predictions
     (fixture_id, kickoff, prediction_role, formula_version, snapshot_at,
