@@ -229,6 +229,71 @@ def select_shadow_configuration(calibration_report: dict[str, Any] | None) -> di
     return defaults
 
 
+def _apply_h2h_shrinkage(
+    fixture: dict[str, Any],
+    prior_rows: Iterable[dict[str, Any]],
+    prediction: dict[str, Any],
+    *,
+    window_days: int = 730,
+    half_life_days: float = 180.0,
+    prior_matches: float = 12.0,
+    max_weight: float = 0.35,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Apply a conservative, venue-specific H2H adjustment for shadow testing only."""
+    fixture_day = _day(fixture)
+    home, away = _team_id(fixture, "home"), _team_id(fixture, "away")
+    if not fixture_day or not home or not away:
+        return dict(prediction), {"matches": 0, "effective_matches": 0.0, "weight": 0.0}
+    target_day = datetime.fromisoformat(fixture_day).date()
+    cutoff = target_day - timedelta(days=window_days)
+    weighted_home = weighted_away = weight_sum = 0.0
+    count = 0
+    for row in prior_rows:
+        if _team_id(row, "home") != home or _team_id(row, "away") != away:
+            continue
+        day_text = _day(row)
+        if not day_text:
+            continue
+        day = datetime.fromisoformat(day_text).date()
+        if day < cutoff or day >= target_day:
+            continue
+        try:
+            home_goals = float(row["home_goals"])
+            away_goals = float(row["away_goals"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        age = max(0, (target_day - day).days)
+        weight = 0.5 ** (age / max(half_life_days, 1.0))
+        weighted_home += home_goals * weight
+        weighted_away += away_goals * weight
+        weight_sum += weight
+        count += 1
+    if count == 0 or weight_sum <= 0:
+        return dict(prediction), {"matches": 0, "effective_matches": 0.0, "weight": 0.0}
+    h2h_home = weighted_home / weight_sum
+    h2h_away = weighted_away / weight_sum
+    blend_weight = min(max_weight, weight_sum / (weight_sum + prior_matches))
+    adjusted = dict(prediction)
+    adjusted["lambda_home"] = (
+        (1.0 - blend_weight) * float(prediction["lambda_home"])
+        + blend_weight * h2h_home
+    )
+    adjusted["lambda_away"] = (
+        (1.0 - blend_weight) * float(prediction["lambda_away"])
+        + blend_weight * h2h_away
+    )
+    adjusted["lambda_total"] = adjusted["lambda_home"] + adjusted["lambda_away"]
+    return adjusted, {
+        "matches": count,
+        "effective_matches": round(weight_sum, 4),
+        "weight": round(blend_weight, 4),
+        "home_goals_mean": round(h2h_home, 4),
+        "away_goals_mean": round(h2h_away, 4),
+        "window_days": window_days,
+        "half_life_days": half_life_days,
+    }
+
+
 def build_shadow_predictions(
     history_rows: Iterable[dict[str, Any]],
     upcoming_rows: Iterable[dict[str, Any]],
@@ -336,6 +401,7 @@ def build_shadow_predictions(
         candidate = opponent_candidate or xg_rating
         if candidate is None:
             continue
+        candidate, h2h_report = _apply_h2h_shrinkage(fixture, prior, candidate)
         values = {
             "altitude_difference": fixture.get("altitude_difference_m"),
             "away_travel_distance": fixture.get("away_travel_km"),
@@ -371,6 +437,7 @@ def build_shadow_predictions(
                     "opponent_strength_adjusted": bool(opponent_candidate) if role == "candidate" else False,
                     "opponent_decay": opponent_decay if role == "candidate" else None,
                     "opponent_prior_matches": opponent_prior_matches if role == "candidate" else None,
+                    "h2h": h2h_report if role == "candidate" else None,
                     "data_leakage": False,
                     "active_formula_changed": False,
                 },

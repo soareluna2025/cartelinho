@@ -53,6 +53,38 @@ def test_shadow_snapshots_active_and_candidate_using_only_prior_fixtures():
     assert rows[0]["formula_version"] != rows[1]["formula_version"]
 
 
+def test_h2h_shadow_shrinkage_uses_only_recent_same_venue_prior_meetings():
+    from backend.platform.benchmarks.mls_shadow import _apply_h2h_shrinkage
+
+    fixture = {
+        "match_day": "2026-03-01",
+        "home_team_id": 1,
+        "away_team_id": 2,
+    }
+    prior = [
+        {"match_day": "2025-03-01", "home_team_id": 1, "away_team_id": 2,
+         "home_goals": 3, "away_goals": 0},
+        {"match_day": "2026-01-01", "home_team_id": 1, "away_team_id": 2,
+         "home_goals": 2, "away_goals": 1},
+        {"match_day": "2026-02-01", "home_team_id": 2, "away_team_id": 1,
+         "home_goals": 0, "away_goals": 4},
+        {"match_day": "2026-03-01", "home_team_id": 1, "away_team_id": 2,
+         "home_goals": 9, "away_goals": 9},
+        {"match_day": "2026-03-02", "home_team_id": 1, "away_team_id": 2,
+         "home_goals": 9, "away_goals": 9},
+        {"match_day": "2024-01-01", "home_team_id": 1, "away_team_id": 2,
+         "home_goals": 9, "away_goals": 9},
+    ]
+    base = {"lambda_home": 1.5, "lambda_away": 1.0, "lambda_total": 2.5}
+    adjusted, report = _apply_h2h_shrinkage(fixture, prior, base)
+
+    assert report["matches"] == 2
+    assert 0 < report["weight"] <= 0.35
+    assert adjusted["lambda_home"] > base["lambda_home"]
+    assert adjusted["lambda_away"] < base["lambda_away"]
+    assert abs(adjusted["lambda_total"] - adjusted["lambda_home"] - adjusted["lambda_away"]) < 1e-9
+
+
 def test_shadow_score_reports_paired_deviance_ci_and_actual_goal_means():
     records = [
         {"fixture_id": 1, "kickoff": "2026-03-01T18:00:00+00:00", "prediction_role": "active", "actual_home_goals": 2, "actual_away_goals": 1,
