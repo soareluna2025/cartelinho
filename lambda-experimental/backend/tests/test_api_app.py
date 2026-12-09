@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
@@ -466,3 +466,138 @@ def test_future_fixture_permission_error_is_classified_by_sqlstate(monkeypatch):
     assert fixtures == []
     assert access == "permission_denied"
 
+
+
+
+def _regular_lambda_history(count=100):
+    rows = []
+    first = datetime(2025, 1, 1, 18, tzinfo=timezone.utc)
+    for index in range(count):
+        day = first + timedelta(days=index)
+        home, away = (("10", "20") if index % 2 == 0 else ("20", "10"))
+        rows.append({
+            "fixture_id": str(700000 + index),
+            "match_date": day.isoformat(),
+            "match_day": day.date().isoformat(),
+            "home_team_id": home,
+            "away_team_id": away,
+            "home_goals": 1 + (index % 3 == 0),
+            "away_goals": 1 if index % 4 else 0,
+        })
+    return rows
+
+
+def test_team_screen_calculates_playoff_lambdas_from_prior_regular_season(monkeypatch):
+    from backend.leagues.mls import screens
+
+    connections = [MagicMock(), MagicMock()]
+    for connection in connections:
+        connection.closed = False
+    connections[0].cursor.return_value.__enter__.return_value.fetchone.return_value = ("Vancouver",)
+    history = _regular_lambda_history()
+    played = {
+        "fixture_id": "900101",
+        "match_date": "2025-04-12T18:00:00+00:00",
+        "match_day": "2025-04-12",
+        "home_team_id": "10", "home_team_name": "Vancouver",
+        "away_team_id": "20", "away_team_name": "San Jose",
+        "home_goals": 2, "away_goals": 1, "status_short": "FT",
+        "competition_phase": "playoff",
+    }
+    future = {
+        "fixture_id": "900102", "match_date": "2025-04-13T18:00:00+00:00",
+        "match_day": "2025-04-13", "local_date": "13.04.2025 20:00",
+        "home_team_id": "10", "home_team_name": "Vancouver",
+        "home_team_logo": None, "away_team_id": "20",
+        "away_team_name": "San Jose", "away_team_logo": None,
+        "status_short": "NS", "status_long": None,
+    }
+    monkeypatch.setattr(screens, "connect_read_only", MagicMock(side_effect=connections))
+    monkeypatch.setattr(screens, "_latest_season", lambda cursor: 2026)
+    monkeypatch.setattr(screens, "_read_history", lambda cursor: history)
+    monkeypatch.setattr(screens, "_read_completed_history", lambda cursor: [played])
+    monkeypatch.setattr(screens, "_read_all_logo_map", lambda cursor: {})
+    monkeypatch.setattr(screens, "_read_frozen_match_snapshots", lambda cursor, ids: {})
+    monkeypatch.setattr(screens, "_read_future_fixtures", lambda team_id: ([future], "available"))
+    monkeypatch.setattr(screens, "_read_future_match_snapshots", lambda cursor, ids: {})
+
+    payload = client.get("/api/v1/mls/teams/10").json()
+    past = payload["data"]["last_five"][0]
+    upcoming = payload["data"]["next_three"][0]
+
+    assert past["lambda_source"] == "retroactiv"
+    assert past["lambda_team"] != "—"
+    assert past["lambda_opponent"] != "—"
+    assert past["lambda_total"] != "—"
+    assert past["lambda_reason"] is None
+    assert upcoming["lambda_source"] == "calculat"
+    assert upcoming["lambda_team"] != "—"
+    assert upcoming["lambda_opponent"] != "—"
+    assert upcoming["lambda_total"] != "—"
+    assert payload["database"] == "connected_read_only"
+
+
+def test_team_screen_explains_missing_lambda_when_regular_history_is_insufficient(monkeypatch):
+    from backend.leagues.mls import screens
+
+    connections = [MagicMock(), MagicMock()]
+    for connection in connections:
+        connection.closed = False
+    connections[0].cursor.return_value.__enter__.return_value.fetchone.return_value = ("Vancouver",)
+    history = _regular_lambda_history(20)
+    played = {
+        "fixture_id": "900201", "match_date": "2025-02-01T18:00:00+00:00",
+        "match_day": "2025-02-01", "home_team_id": "10",
+        "home_team_name": "Vancouver", "away_team_id": "20",
+        "away_team_name": "San Jose", "home_goals": 1, "away_goals": 0,
+        "status_short": "FT", "competition_phase": "playoff",
+    }
+    future = {
+        "fixture_id": "900202", "match_date": "2025-02-02T18:00:00+00:00",
+        "match_day": "2025-02-02", "local_date": "02.02.2025 20:00",
+        "home_team_id": "10", "home_team_name": "Vancouver",
+        "home_team_logo": None, "away_team_id": "20",
+        "away_team_name": "San Jose", "away_team_logo": None,
+        "status_short": "NS", "status_long": None,
+    }
+    monkeypatch.setattr(screens, "connect_read_only", MagicMock(side_effect=connections))
+    monkeypatch.setattr(screens, "_latest_season", lambda cursor: 2026)
+    monkeypatch.setattr(screens, "_read_history", lambda cursor: history)
+    monkeypatch.setattr(screens, "_read_completed_history", lambda cursor: [played])
+    monkeypatch.setattr(screens, "_read_all_logo_map", lambda cursor: {})
+    monkeypatch.setattr(screens, "_read_frozen_match_snapshots", lambda cursor, ids: {})
+    monkeypatch.setattr(screens, "_read_future_fixtures", lambda team_id: ([future], "available"))
+    monkeypatch.setattr(screens, "_read_future_match_snapshots", lambda cursor, ids: {})
+
+    payload = client.get("/api/v1/mls/teams/10").json()
+
+    assert payload["data"]["last_five"][0]["lambda_total"] == "—"
+    assert payload["data"]["last_five"][0]["lambda_reason"] == "Istoric insuficient înainte de meci"
+    assert payload["data"]["next_three"][0]["lambda_total"] == "—"
+    assert payload["data"]["next_three"][0]["lambda_reason"] == "Istoric insuficient înainte de meci"
+
+
+def test_overview_uses_recent_played_lambda_when_no_fixture_is_scheduled(monkeypatch):
+    from backend.leagues.mls import screens
+
+    cursor = MagicMock()
+    cursor.fetchone.return_value = (0, 0, None, None, None, None, None)
+    cursor.description = [
+        ("fixture_id",), ("match_date",), ("match_day",), ("home_team_id",),
+        ("away_team_id",), ("home_goals",), ("away_goals",), ("competition_phase",),
+        ("lambda_home",), ("lambda_away",), ("lambda_total",),
+    ]
+    cursor.fetchall.return_value = [
+        ("900301", "2025-04-12T18:00:00+00:00", "2025-04-12", "10", "20",
+         2, 1, "playoff", None, None, None),
+    ]
+    connection = MagicMock()
+    connection.closed = False
+    monkeypatch.setattr(screens, "_read_history", lambda cursor: _regular_lambda_history())
+    result = screens._read_forecast_lambda_30d(cursor)
+
+    assert result["source"] == "recent_played_matches_last_30_days"
+    assert result["label"] == "ultimele 30 zile"
+    assert result["matches_played"] == 1
+    assert result["matches_with_lambda"] == 1
+    assert result["lambda_total"] is not None
