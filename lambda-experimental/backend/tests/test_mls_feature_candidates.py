@@ -79,6 +79,7 @@ def test_feature_parameter_selection_uses_previous_season_not_test_outcomes():
     assert normal["active_formula_changed"] is False
     assert normal["formula_approval_required_before_promotion"] is True
     assert normal["comparison_formula_version"] == ACTIVE_CONFIG.version
+    assert {"match_stats_xg_blend", "asa_xg_blend", "combined_xg_rating"}.issubset(normal["features"])
     for feature in normal["features"]:
         assert normal["features"][feature]["selected_parameter"] == changed["features"][feature]["selected_parameter"]
         assert normal["features"][feature]["validation"] == changed["features"][feature]["validation"]
