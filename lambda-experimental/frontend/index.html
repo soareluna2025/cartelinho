@@ -396,6 +396,7 @@ async function openMatch(fixtureId){
   const away=values.away===null||values.away===undefined?null:matchNumber(values.away);
   statList.append(statCompareRow(home,label,away));statCount++;
  }
+ if(d.xg?.asa)statList.append(text('div','source-footer','xG: American Soccer Analysis, CC BY-SA 4.0'));
  for(const [key,label] of labels){
   const home=d.statistics?.home?.[key],away=d.statistics?.away?.[key];
   if(home===undefined&&away===undefined)continue;
