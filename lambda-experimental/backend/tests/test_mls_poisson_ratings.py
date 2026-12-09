@@ -67,7 +67,7 @@ def test_poisson_ratings_exclude_same_day_and_future_results():
     baseline = fit_poisson_ratings(rows, as_of, 1.5, 1.1, config)
     contaminated = rows + [
         {
-            "fixture_id": 9000, "match_date": (as_of - timedelta(days=366)).isoformat(),
+            "fixture_id": 9000, "match_date": (as_of - timedelta(days=731)).isoformat(),
             "home_team_id": "A", "away_team_id": "B",
             "home_goals": 40, "away_goals": 0,
         },

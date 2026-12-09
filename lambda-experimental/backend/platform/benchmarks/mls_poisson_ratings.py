@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from math import exp, log
 from typing import Any, Iterable
 
@@ -43,7 +43,7 @@ def fit_poisson_ratings(
     league_away_mean: float,
     config: PoissonRatingConfig,
 ) -> dict[str, Any] | None:
-    """Fit team attack and defensive-vulnerability multipliers using only prior 12m.
+    """Fit team attack and defensive-vulnerability multipliers using only prior 24m.
 
     Home and away goal processes are fitted together by alternating Poisson
     coordinate updates. Exponential half-life weights model recency; Gamma-like
@@ -53,7 +53,7 @@ def fit_poisson_ratings(
         raise ValueError("half_life_days and iterations must be positive")
     home_mean = max(float(league_home_mean), 0.05)
     away_mean = max(float(league_away_mean), 0.05)
-    cutoff = _one_year_before(as_of_day)
+    cutoff = as_of_day - timedelta(days=730)
     observations: list[tuple[str, str, int, int, float, date]] = []
     weight_sum = weight_sq_sum = 0.0
 

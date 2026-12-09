@@ -315,9 +315,10 @@ def test_database_benchmark_persists_opponent_strength_before_closing_writer(mon
 
 
 
-def test_feature_query_uses_regular_season_only():
+def test_feature_query_includes_all_completed_mls_phases():
     from backend.platform.benchmarks.mls_feature_data import FEATURE_QUERY
-    assert FEATURE_QUERY.count("competition_phase = 'regular_season'") == 5
+    assert "competition_phase = 'regular_season'" not in FEATURE_QUERY
+    assert FEATURE_QUERY.count("status_short IN ('FT', 'AET', 'PEN')") == 5
 
 
 def test_mixed_target_uses_goals_and_xg_and_falls_back_when_missing():

@@ -237,14 +237,15 @@ def test_active_formula_is_scored_on_the_same_test_matches_as_selected_candidate
 
 
 
-def test_database_benchmark_query_filters_regular_season_only():
+def test_database_benchmark_query_includes_all_completed_mls_phases():
     connection = MagicMock()
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.fetchmany.side_effect = [[], []]
     with patch("backend.platform.benchmarks.mls_chronological.connect_lambda_writer", return_value=connection):
         list(_database_rows(2026))
     query = cursor.execute.call_args.args[0]
-    assert "competition_phase = 'regular_season'" in query
+    assert "competition_phase = 'regular_season'" not in query
+    assert "status_short IN ('FT', 'AET', 'PEN')" in query
 
 
 

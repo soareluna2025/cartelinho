@@ -14,8 +14,7 @@ FEATURE_QUERY = """
 WITH team_matches AS (
     SELECT home_team_id AS team_id, match_date::date AS match_day
     FROM usa_mls.matches
-    WHERE league_id = %s AND status_short = 'FT'
-      AND competition_phase = 'regular_season'
+    WHERE league_id = %s AND status_short IN ('FT', 'AET', 'PEN')
       AND season <= %s AND match_date IS NOT NULL
     UNION ALL
     SELECT away_team_id AS team_id, match_date::date AS match_day
@@ -88,8 +87,7 @@ LEFT JOIN LATERAL (
     SELECT previous.fixture_id
     FROM usa_mls.matches previous
     WHERE previous.league_id = m.league_id
-      AND previous.status_short = 'FT'
-      AND previous.competition_phase = 'regular_season'
+      AND previous.status_short IN ('FT', 'AET', 'PEN')
       AND (previous.home_team_id = m.home_team_id OR previous.away_team_id = m.home_team_id)
       AND previous.match_date::date < m.match_date::date
     ORDER BY previous.match_date DESC, previous.fixture_id DESC
@@ -123,8 +121,7 @@ LEFT JOIN LATERAL (
     FROM usa_mls.match_events
     WHERE fixture_id = away_previous.fixture_id AND team_id = m.away_team_id
 ) away_prev_events ON TRUE
-WHERE m.league_id = %s AND m.status_short = 'FT'
-  AND m.competition_phase = 'regular_season'
+WHERE m.league_id = %s AND m.status_short IN ('FT', 'AET', 'PEN')
   AND m.season <= %s AND m.match_date IS NOT NULL
 ORDER BY m.match_date, m.fixture_id
 """

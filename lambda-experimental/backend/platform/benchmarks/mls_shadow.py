@@ -38,8 +38,7 @@ LEFT JOIN LATERAL (
     ORDER BY matched.retrieved_at DESC, matched.asa_game_id
     LIMIT 1
 ) asa ON TRUE
-WHERE m.league_id = 253 AND m.status_short = 'FT'
-  AND m.competition_phase = 'regular_season'
+WHERE m.league_id = 253 AND m.status_short IN ('FT', 'AET', 'PEN')
   AND m.match_date IS NOT NULL
 ORDER BY m.match_date, m.fixture_id
 """
@@ -54,8 +53,8 @@ UPCOMING_SQL = """
 WITH team_matches AS (
     SELECT home_team_id AS team_id, match_date::date AS match_day
     FROM usa_mls.matches
-    WHERE league_id = 253 AND status_short = 'FT'
-      AND competition_phase = 'regular_season' AND match_date IS NOT NULL
+    WHERE league_id = 253 AND status_short IN ('FT', 'AET', 'PEN')
+      AND match_date IS NOT NULL
     UNION ALL
     SELECT away_team_id AS team_id, match_date::date AS match_day
     FROM usa_mls.matches
@@ -97,8 +96,7 @@ LEFT JOIN team_rest away_rest ON away_rest.team_id = m.away_team_id
       AND away_rest.match_day = m.match_date::date
 LEFT JOIN LATERAL (
     SELECT previous.fixture_id FROM usa_mls.matches previous
-    WHERE previous.league_id = m.league_id AND previous.status_short = 'FT'
-      AND previous.competition_phase = 'regular_season'
+    WHERE previous.league_id = m.league_id AND previous.status_short IN ('FT', 'AET', 'PEN')
       AND (previous.home_team_id = m.home_team_id OR previous.away_team_id = m.home_team_id)
       AND previous.match_date::date < m.match_date::date
     ORDER BY previous.match_date DESC, previous.fixture_id DESC LIMIT 1
@@ -128,7 +126,6 @@ LEFT JOIN LATERAL (
     WHERE fixture_id = away_previous.fixture_id
 ) away_prev_events ON TRUE
 WHERE m.league_id = 253 AND m.status_short = 'NS'
-  AND m.competition_phase = 'regular_season'
   AND m.match_date > clock_timestamp()
 ORDER BY m.match_date, m.fixture_id
 """
@@ -146,7 +143,7 @@ SET actual_home_goals = m.home_goals,
     scored_at = clock_timestamp()
 FROM usa_mls.matches m
 WHERE p.fixture_id = m.fixture_id
-  AND m.status_short = 'FT'
+  AND m.status_short IN ('FT', 'AET', 'PEN')
   AND m.home_goals IS NOT NULL AND m.away_goals IS NOT NULL
   AND p.actual_home_goals IS NULL
 """

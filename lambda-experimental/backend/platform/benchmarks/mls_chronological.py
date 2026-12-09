@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Callable, Iterable
 
 from psycopg2.extras import Json
@@ -177,7 +177,7 @@ def _append_state(state: _State, batch: list[dict[str, Any]]) -> None:
         else:
             state.model_rows.append(dict(row))
             match_day = date.fromisoformat(_day(row))
-            cutoff = _one_year_before(match_day)
+            cutoff = match_day - timedelta(days=730)
             while state.model_rows and date.fromisoformat(_day(state.model_rows[0])) < cutoff:
                 state.model_rows.popleft()
         state.totals[0] += home_goals
@@ -556,8 +556,7 @@ def _database_rows(max_season: int):
                 SELECT fixture_id, season, match_date, home_team_id, home_team_name,
                        away_team_id, away_team_name, home_goals, away_goals
                 FROM usa_mls.matches
-                WHERE league_id = %s AND status_short = 'FT'
-                  AND competition_phase = 'regular_season'
+                WHERE league_id = %s AND status_short IN ('FT', 'AET', 'PEN')
                   AND season <= %s AND match_date IS NOT NULL
                 ORDER BY match_date, fixture_id
                 """,
