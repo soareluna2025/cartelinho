@@ -131,3 +131,35 @@ def test_database_feature_rows_handles_empty_named_cursor_without_description():
 
     connection.rollback.assert_called_once()
     connection.close.assert_called_once()
+
+
+def test_previous_match_red_cards_penalties_and_known_absences_are_pre_match_features():
+    row = add_derived_features({
+        "home_previous_red_cards": 1,
+        "away_previous_red_cards": 0,
+        "home_previous_penalties": 0,
+        "away_previous_penalties": 2,
+        "home_absence_impact": 0.8,
+        "away_absence_impact": 0.2,
+    })
+    assert row["previous_match_red_card_advantage"] == -1
+    assert row["previous_match_penalty_advantage"] == 2
+    assert row["known_absence_advantage"] == 0.6
+
+
+def test_unknown_previous_match_events_or_absences_remain_missing_not_zero():
+    row = add_derived_features({
+        "home_previous_red_cards": None, "away_previous_red_cards": None,
+        "home_previous_penalties": None, "away_previous_penalties": None,
+    })
+    assert row["previous_match_red_card_advantage"] is None
+    assert row["previous_match_penalty_advantage"] is None
+    assert row["known_absence_advantage"] is None
+
+
+def test_feature_query_uses_only_previous_match_events_before_current_match_day():
+    from backend.platform.benchmarks.mls_feature_data import FEATURE_QUERY
+    assert "previous.match_date::date < m.match_date::date" in FEATURE_QUERY
+    assert "usa_mls.match_events" in FEATURE_QUERY
+    assert "event_type = 'Card'" in FEATURE_QUERY
+    assert "detail IN ('Penalty', 'Missed Penalty')" in FEATURE_QUERY
