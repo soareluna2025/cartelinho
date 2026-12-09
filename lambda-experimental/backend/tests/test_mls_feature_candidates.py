@@ -390,3 +390,28 @@ def test_metric_report_includes_paired_baseline_confidence_interval_and_goals_me
     assert result["mean_lambda_away"] == 1.0
     assert result["mean_actual_home_goals"] == 2.0
     assert result["mean_actual_away_goals"] == 1.0
+
+
+def test_e5_previous_match_events_and_known_absences_adjust_home_away_lambdas():
+    from backend.platform.benchmarks.mls_feature_candidates import _adjust
+
+    base = {"lambda_home": 1.5, "lambda_away": 1.0}
+    red = _adjust(base, "previous_match_red_card_advantage", 1.0, 0.05)
+    penalty = _adjust(base, "previous_match_penalty_advantage", 1.0, 0.05)
+    absence = _adjust(base, "known_absence_advantage", 1.0, 0.05)
+    assert red["lambda_home"] > base["lambda_home"]
+    assert red["lambda_away"] < base["lambda_away"]
+    assert penalty["lambda_home"] > base["lambda_home"]
+    assert absence["lambda_home"] < base["lambda_home"]
+    assert absence["lambda_away"] > base["lambda_away"]
+
+
+def test_e5_candidates_are_separate_for_each_pre_match_context_feature():
+    from backend.platform.benchmarks.mls_feature_candidates import FEATURE_CANDIDATES
+
+    assert "rest_days_difference" in FEATURE_CANDIDATES
+    assert "away_travel_distance" in FEATURE_CANDIDATES
+    assert "altitude_difference" in FEATURE_CANDIDATES
+    assert "previous_match_red_card_advantage" in FEATURE_CANDIDATES
+    assert "previous_match_penalty_advantage" in FEATURE_CANDIDATES
+    assert "known_absence_advantage" in FEATURE_CANDIDATES
