@@ -402,3 +402,37 @@ def test_sync_warning_is_visible_after_36_hours():
         expect(page.locator("#syncWarning")).to_be_visible()
         expect(page.locator("#calibrationLine")).to_contain_text("există candidat")
         browser.close()
+
+def test_italy_country_card_expands_to_independent_serie_a_and_serie_b_screens():
+    html = TestClient(app).get("/").text.replace(
+        "<head>", '<head><base href="http://lambda.test/">', 1
+    )
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.set_content(html, wait_until="domcontentloaded")
+        page.locator("#enterLambda").click()
+        expect(page.locator("#home")).to_be_visible()
+        expect(page.locator("#usaCard")).to_be_visible()
+        expect(page.locator("#italyCard")).to_be_visible()
+        assert page.locator("#home > main > section.card").evaluate_all(
+            "(cards) => cards.map(card => card.id).join(',')"
+        ) == "usaCard,italyCard"
+        expect(page.locator("#italyPanel")).to_be_hidden()
+        page.locator("#italyToggle").click()
+        expect(page.locator("#italyPanel")).to_be_visible()
+        expect(page.locator("#italyToggle")).to_have_attribute("aria-expanded", "true")
+        expect(page.locator("#italyPanel .italy-competition")).to_have_count(2)
+        expect(page.locator("#openSerieA .title")).to_have_text("SERIE A")
+        expect(page.locator("#openSerieB .title")).to_have_text("SERIE B")
+        page.locator("#openSerieA").click()
+        expect(page.locator("#competition")).to_be_visible()
+        expect(page.locator("#competitionTitle")).to_have_text("SERIE A")
+        expect(page.locator("#competitionSubtitle")).to_contain_text("PRIMA LIGĂ")
+        expect(page.locator("#competitionPlaceholder")).to_contain_text("motorului propriu")
+        page.locator('#competition [data-back="home"]').click()
+        page.locator("#openSerieB").click()
+        expect(page.locator("#competition")).to_be_visible()
+        expect(page.locator("#competitionTitle")).to_have_text("SERIE B")
+        expect(page.locator("#competitionSubtitle")).to_contain_text("A DOUA LIGĂ")
+        browser.close()
