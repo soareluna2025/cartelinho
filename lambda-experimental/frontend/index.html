@@ -146,6 +146,23 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
         <div class="updated-at" id="lastUpdated">Actualizat la —</div>
       </div>
     </section>
+    <section class="card" id="italyCard" aria-label="Italia">
+      <button class="usa-card-toggle" id="italyToggle" type="button" aria-expanded="false" aria-controls="italyPanel">
+        <span class="usa-country"><span style="font-size:27px" aria-hidden="true">🇮🇹</span><span class="title">ITALIA</span></span><span class="country-lambda" aria-hidden="true">Λ</span><span class="chev" id="italyArrow" aria-hidden="true">▾</span>
+      </button>
+      <div class="usa-card-content" id="italyPanel" hidden>
+        <button class="row standings-section italy-competition" id="openSerieA" type="button" data-competition="serie-a" aria-label="Serie A italiană">
+          <span class="grow"><span class="title">SERIE A</span></span>
+          <span class="section-count">Italia · prima ligă</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <button class="row standings-section italy-competition" id="openSerieB" type="button" data-competition="serie-b" aria-label="Serie B italiană">
+          <span class="grow"><span class="title">SERIE B</span></span>
+          <span class="section-count">Italia · a doua ligă</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+      </div>
+    </section>
     <div id="syncWarning" class="sync-warning" role="status">Avertisment: ultima sincronizare reușită este mai veche de 36 de ore.</div>
     <footer class="country-footer" id="countryFooter">
       <div id="calibrationLine" class="calibration-line">Ultima calibrare: —</div>
@@ -156,6 +173,14 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 <section id="conference" class="hidden">
   <header class="hdr"><button class="back" data-back="home" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
   <main><h1 id="conferenceTitle" class="title" style="margin:8px 6px 14px"></h1><div class="card list" id="teams"></div></main>
+</section>
+<section id="competition" class="hidden">
+  <header class="hdr"><button class="back" data-back="home" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
+  <main>
+    <h1 id="competitionTitle" class="title" style="margin:8px 6px 6px"></h1>
+    <p id="competitionSubtitle" class="sub" style="margin:0 6px 14px"></p>
+    <div class="card empty" id="competitionPlaceholder">Ecranul competiției este pregătit. Lista echipelor și datele vor fi conectate după verificarea motorului propriu al competiției.</div>
+  </main>
 </section>
 <section id="team" class="hidden">
   <header class="hdr"><button class="back" id="teamBack" aria-label="Înapoi">‹</button><div id="teamHeader"><span class="crest head" id="teamHeaderCrest"></span><span class="team-header-name" id="teamName">—</span><span class="team-header-lambda" id="teamLambda">—</span></div></header>
@@ -176,7 +201,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 <main id="matchContent"><div class="card empty">Se încarcă…</div></main>
 </section>
 <script>
-const screens=['splash','home','conference','team','match'];
+const screens=['splash','home','conference','competition','team','match'];
 let current='splash',lastConference='west',lastGroupName='MLS Vest',selectedTeamId=null,teamReturn='conference',teamScrollY=0;
 const $=id=>document.getElementById(id);
 function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));current=id;window.scrollTo(0,0)}
@@ -415,6 +440,8 @@ $('matchBack').addEventListener('click',()=>{show('team');requestAnimationFrame(
 
 $('enterLambda').addEventListener('click',()=>show('home'));
 $('usaToggle').addEventListener('click',async()=>{const open=$('usaToggle').getAttribute('aria-expanded')!=='true';$('usaToggle').setAttribute('aria-expanded',String(open));$('usaArrow').textContent=open?'▴':'▾';$('usaPanel').hidden=!open;if(open)await loadOverview()});
+$('italyToggle').addEventListener('click',()=>{const open=$('italyToggle').getAttribute('aria-expanded')!=='true';$('italyToggle').setAttribute('aria-expanded',String(open));$('italyArrow').textContent=open?'▴':'▾';$('italyPanel').hidden=!open});
+document.querySelectorAll('.italy-competition').forEach(button=>button.addEventListener('click',()=>{const serie=button.dataset.competition==='serie-a'?'SERIE A':'SERIE B';$('competitionTitle').textContent=serie;$('competitionSubtitle').textContent='ITALIA · '+(serie==='SERIE A'?'PRIMA LIGĂ':'A DOUA LIGĂ');$('competitionPlaceholder').textContent='Ecranul '+serie+' este pregătit. Lista echipelor și datele vor fi conectate după verificarea motorului propriu al competiției.';show('competition')}));
 document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.back)));
 
 </script>
