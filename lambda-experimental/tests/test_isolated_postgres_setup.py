@@ -35,7 +35,7 @@ def test_isolated_postgres_setup_never_reconfigures_main_cluster():
     assert "MAIN_BEFORE" in script
 
 
-def test_elefant_reader_acl_is_select_only_without_changing_public_privileges():
+def test_elefant_reader_acl_blocks_persistent_writes_without_changing_public_privileges():
     script = (DEPLOY / "setup-isolated-postgres.sh").read_text()
     block = script.split("runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p \"$SOURCE_PORT\" -d elefant <<'SQL'", 1)[1].split("\nSQL", 1)[0]
     assert "GRANT CONNECT ON DATABASE elefant TO cartelinho_reader" in block
