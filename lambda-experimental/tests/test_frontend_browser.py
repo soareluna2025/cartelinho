@@ -263,6 +263,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#matchContent")).to_contain_text("Λ gazde")
         expect(page.locator("#matchContent")).to_contain_text("Λ total")
         expect(page.locator("#matchContent")).to_contain_text("Λ oaspeți")
+        expect(page.locator("#matchContent")).not_to_contain_text("retroactiv")
         expect(page.locator("#matchContent")).to_contain_text("Home Scorer")
         expect(page.locator("#matchContent")).to_contain_text("pasă: Home Assist")
         expect(page.locator("#matchContent")).to_contain_text("Penalty")
