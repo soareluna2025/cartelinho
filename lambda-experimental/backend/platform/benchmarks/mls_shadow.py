@@ -129,7 +129,7 @@ LEFT JOIN LATERAL (
 ) away_prev_events ON TRUE
 WHERE m.league_id = 253 AND m.status_short = 'NS'
   AND m.competition_phase = 'regular_season'
-  AND m.match_date >= CURRENT_DATE
+  AND m.match_date > clock_timestamp()
 ORDER BY m.match_date, m.fixture_id
 """
 INSERT_SHADOW_SQL = """
@@ -266,6 +266,13 @@ def build_shadow_predictions(
         kickoff = fixture.get("match_date")
         fixture_day = _day(fixture)
         if not kickoff or not fixture_day or fixture.get("fixture_id") is None:
+            continue
+        kickoff_dt = kickoff if isinstance(kickoff, datetime) else datetime.fromisoformat(
+            str(kickoff).replace("Z", "+00:00")
+        )
+        if kickoff_dt.tzinfo is None:
+            kickoff_dt = kickoff_dt.replace(tzinfo=timezone.utc)
+        if kickoff_dt <= timestamp:
             continue
         prior = [row for row in history if _day(row) < fixture_day]
         active = calculate_fixture_lambda(prior, fixture, ACTIVE_CONFIG)
