@@ -43,7 +43,7 @@ Un job separat de calibrare rulează săptămânal, luni la 05:15, după sincron
 Actualizarea numai a interfeței existente (fără migrare, recalculare, sincronizare sau restart de servicii):
 
 ```bash
-sudo env LAMBDA_FRONTEND_ONLY=1 bash /opt/lambda-experimental/lambda-experimental/deploy/update-existing-install.sh
+set -euo pipefail; cd /opt/lambda-experimental && git fetch --no-tags origin feat/lambda-stage2-isolated-db && git cat-file -e FETCH_HEAD:lambda-experimental/deploy/update-existing-install.sh && git show FETCH_HEAD:lambda-experimental/deploy/update-existing-install.sh | sudo env LAMBDA_FRONTEND_ONLY=1 bash -s
 ```
 
 Actualizarea completă a instalării existente (rulează numai când este necesară o migrare/release completă și după backup):
