@@ -14,7 +14,7 @@ from backend.leagues.mls.engine import (
     ACTIVE_CONFIG, LambdaConfig, _calculate_from_state, _day, _poisson_deviance,
     _team_id, calculate_fixture_lambda,
 )
-from backend.platform.benchmarks.mls_feature_candidates import _mixed_target
+from backend.platform.benchmarks.mls_feature_candidates import _adjust, _mixed_target
 from backend.platform.benchmarks.mls_feature_data import add_derived_features
 from backend.platform.db.lambda_database import connect_lambda_read_only, connect_lambda_writer
 
@@ -69,7 +69,15 @@ SELECT m.fixture_id, m.season, m.match_date, m.match_date::date AS match_day,
        away_venue.longitude AS away_home_longitude,
        away_venue.altitude_m AS away_home_altitude_m,
        home_rest.rest_days AS home_rest_days,
-       away_rest.rest_days AS away_rest_days
+       away_rest.rest_days AS away_rest_days,
+       CASE WHEN home_prev_events.event_rows > 0 THEN home_prev_events.red_cards END
+           AS home_previous_red_cards,
+       CASE WHEN away_prev_events.event_rows > 0 THEN away_prev_events.red_cards END
+           AS away_previous_red_cards,
+       CASE WHEN home_prev_events.event_rows > 0 THEN home_prev_events.penalties END
+           AS home_previous_penalties,
+       CASE WHEN away_prev_events.event_rows > 0 THEN away_prev_events.penalties END
+           AS away_previous_penalties
 FROM usa_mls.matches m
 LEFT JOIN usa_mls.venues match_venue ON match_venue.venue_id = m.venue_id
 LEFT JOIN usa_mls.teams away_team ON away_team.team_id = m.away_team_id
@@ -78,6 +86,36 @@ LEFT JOIN team_rest home_rest ON home_rest.team_id = m.home_team_id
       AND home_rest.match_day = m.match_date::date
 LEFT JOIN team_rest away_rest ON away_rest.team_id = m.away_team_id
       AND away_rest.match_day = m.match_date::date
+LEFT JOIN LATERAL (
+    SELECT previous.fixture_id FROM usa_mls.matches previous
+    WHERE previous.league_id = m.league_id AND previous.status_short = 'FT'
+      AND previous.competition_phase = 'regular_season'
+      AND (previous.home_team_id = m.home_team_id OR previous.away_team_id = m.home_team_id)
+      AND previous.match_date::date < m.match_date::date
+    ORDER BY previous.match_date DESC, previous.fixture_id DESC LIMIT 1
+) home_previous ON TRUE
+LEFT JOIN LATERAL (
+    SELECT previous.fixture_id FROM usa_mls.matches previous
+    WHERE previous.league_id = m.league_id AND previous.status_short = 'FT'
+      AND previous.competition_phase = 'regular_season'
+      AND (previous.home_team_id = m.away_team_id OR previous.away_team_id = m.away_team_id)
+      AND previous.match_date::date < m.match_date::date
+    ORDER BY previous.match_date DESC, previous.fixture_id DESC LIMIT 1
+) away_previous ON TRUE
+LEFT JOIN LATERAL (
+    SELECT COUNT(*) AS event_rows,
+           COUNT(*) FILTER (WHERE event_type = 'Card' AND detail ILIKE '%red%') AS red_cards,
+           COUNT(*) FILTER (WHERE detail IN ('Penalty', 'Missed Penalty')) AS penalties
+    FROM usa_mls.match_events
+    WHERE fixture_id = home_previous.fixture_id AND team_id = m.home_team_id
+) home_prev_events ON TRUE
+LEFT JOIN LATERAL (
+    SELECT COUNT(*) AS event_rows,
+           COUNT(*) FILTER (WHERE event_type = 'Card' AND detail ILIKE '%red%') AS red_cards,
+           COUNT(*) FILTER (WHERE detail IN ('Penalty', 'Missed Penalty')) AS penalties
+    FROM usa_mls.match_events
+    WHERE fixture_id = away_previous.fixture_id AND team_id = m.away_team_id
+) away_prev_events ON TRUE
 WHERE m.league_id = 253 AND m.status_short = 'NS'
   AND m.competition_phase = 'regular_season'
   AND m.match_date >= CURRENT_DATE
@@ -135,6 +173,7 @@ def build_shadow_predictions(
     snapshot_at: datetime | None = None,
     xg_source: str = "asa",
     xg_weight: float = 0.5,
+    feature_weights: dict[str, float] | None = None,
 ) -> list[dict[str, Any]]:
     """Freeze active and goals+xG candidate Lambdas using only prior-day matches."""
     if xg_source not in ("asa", "match_stats"):
@@ -179,6 +218,18 @@ def build_shadow_predictions(
         candidate = xg_rating
         if candidate is None:
             continue
+        values = {
+            "altitude_difference": fixture.get("altitude_difference_m"),
+            "away_travel_distance": fixture.get("away_travel_km"),
+            "rest_days_difference": fixture.get("rest_difference_days"),
+            "previous_match_red_card_advantage": fixture.get("previous_match_red_card_advantage"),
+            "previous_match_penalty_advantage": fixture.get("previous_match_penalty_advantage"),
+            "known_absence_advantage": fixture.get("known_absence_advantage"),
+        }
+        for feature, weight in (feature_weights or {}).items():
+            value = values.get(feature)
+            if value is not None and weight:
+                candidate = _adjust(candidate, feature, float(value), float(weight))
         for role, version, prediction in (
             ("active", ACTIVE_CONFIG.version, active),
             ("candidate", candidate_config.version, candidate),
@@ -198,6 +249,7 @@ def build_shadow_predictions(
                     "calculation_basis": "FT regular-season matches before fixture day",
                     "xg_source": xg_source if role == "candidate" else None,
                     "xg_weight": xg_weight if role == "candidate" else None,
+                    "feature_weights": feature_weights or {} if role == "candidate" else {},
                     "data_leakage": False,
                     "active_formula_changed": False,
                 },
@@ -273,12 +325,19 @@ def run_shadow_cycle() -> dict[str, Any]:
         window=int(os.environ.get("LAMBDA_SHADOW_WINDOW", "20")),
         prior_matches=float(os.environ.get("LAMBDA_SHADOW_PRIOR_MATCHES", "12")),
     )
+    feature_weights = {
+        "altitude_difference": float(os.environ.get("LAMBDA_SHADOW_ALTITUDE_WEIGHT", "0")),
+        "away_travel_distance": float(os.environ.get("LAMBDA_SHADOW_TRAVEL_WEIGHT", "0")),
+        "rest_days_difference": float(os.environ.get("LAMBDA_SHADOW_REST_WEIGHT", "0")),
+        "previous_match_red_card_advantage": float(os.environ.get("LAMBDA_SHADOW_RED_CARD_WEIGHT", "0")),
+        "previous_match_penalty_advantage": float(os.environ.get("LAMBDA_SHADOW_PENALTY_WEIGHT", "0")),
+    }
     predictions = build_shadow_predictions(history, upcoming, candidate_config,
-                                            xg_source=xg_source, xg_weight=xg_weight)
+                                            xg_source=xg_source, xg_weight=xg_weight,
+                                            feature_weights=feature_weights)
     writer = connect_lambda_writer()
     try:
         with writer.cursor() as cursor:
-            cursor.execute(CREATE_SHADOW_TABLE_SQL)
             for item in predictions:
                 cursor.execute(INSERT_SHADOW_SQL, (
                     item["fixture_id"], item["kickoff"], item["prediction_role"],
