@@ -435,3 +435,17 @@ def test_known_absence_feature_is_gated_when_probe_rows_have_no_absence_source()
     assert absence["status"] == "insufficient_validation_feature_coverage"
     assert absence["validation_feature_matches"] == 0
     assert absence["selected_parameter"] is None
+
+
+def test_e4_e5_feature_candidates_share_the_same_held_out_match_count():
+    rows = _feature_rows()
+    report = evaluate_feature_season(
+        lambda maximum: [row for row in rows if row["season"] <= maximum], 2025
+    )
+    counts = {
+        candidate["test"]["evaluated_matches"]
+        for feature in report["features"].values()
+        for candidate in feature["candidates"]
+        if candidate.get("test") and candidate["test"].get("evaluated_matches")
+    }
+    assert len(counts) == 1
