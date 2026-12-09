@@ -141,6 +141,15 @@ WHERE p.fixture_id = m.fixture_id
   AND m.home_goals IS NOT NULL AND m.away_goals IS NOT NULL
   AND p.actual_home_goals IS NULL
 """
+SHADOW_SCORES_SQL = """
+SELECT fixture_id, prediction_role, formula_version,
+       lambda_home, lambda_away, baseline_home, baseline_away,
+       actual_home_goals, actual_away_goals
+FROM usa_mls.shadow_predictions
+WHERE formula_version IN (%s, %s)
+  AND actual_home_goals IS NOT NULL AND actual_away_goals IS NOT NULL
+ORDER BY kickoff, fixture_id, prediction_role
+"""
 
 
 def _fetch_all(connection, sql: str) -> list[dict[str, Any]]:
@@ -332,6 +341,11 @@ def run_shadow_cycle() -> dict[str, Any]:
                 ))
             cursor.execute(SCORE_SHADOW_SQL)
             scored_rows = cursor.rowcount
+            cursor.execute(SHADOW_SCORES_SQL, (ACTIVE_CONFIG.version, candidate_config.version))
+            scored_records = [
+                dict(zip([column[0] for column in cursor.description], row))
+                for row in cursor.fetchall()
+            ]
         writer.commit()
     except Exception:
         writer.rollback()
@@ -349,6 +363,7 @@ def run_shadow_cycle() -> dict[str, Any]:
         "candidate_xg_source": xg_source,
         "candidate_xg_weight": xg_weight,
         "scored_rows_updated": scored_rows,
+        "scored_metrics": paired_shadow_metrics(scored_records),
         "read_only_source": True,
         "write_target": "isolated_lambda.usa_mls.shadow_predictions",
         "snapshot_policy": "insert_only_immutable_until_match_result",
