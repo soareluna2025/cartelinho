@@ -42,6 +42,7 @@ FEATURE_CANDIDATES = {
     "recency_weighted_goals": (1.0, 0.95, 0.90),
     "match_stats_xg_blend": (0.0, 0.25, 0.50, 0.75),
     "asa_xg_blend": (0.0, 0.25, 0.50, 0.75),
+    "combined_xg_rating": (0.0, 0.25, 0.50, 0.75),
     "incremental_home_advantage": (-0.05, 0.0, 0.05),
     "altitude_difference": (-0.05, 0.0, 0.05),
     "away_travel_distance": (-0.05, 0.0, 0.05),
