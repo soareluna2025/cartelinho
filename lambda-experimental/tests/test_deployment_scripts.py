@@ -182,26 +182,40 @@ def test_database_backup_is_full_custom_dump_and_records_status():
 
 
 
-def test_source_reader_grants_exact_required_mls_columns_including_match_events():
+def test_source_reader_gets_database_wide_select_only_access():
     setup = (DEPLOY / "setup-isolated-postgres.sh").read_text()
-    expected = {
-        "fixtures_history": (
-            "fixture_id", "league_id", "season", "match_date", "status_short",
-            "home_team_id", "away_team_id", "home_goals", "away_goals",
-        ),
-        "standings": ("league_id", "season", "group_name", "team_id", "team_name", "rank"),
-        "match_events": (
-            "fixture_id", "elapsed", "elapsed_extra", "team_id", "player_id",
-            "player_name", "assist_id", "assist_name", "type", "detail", "comments",
-        ),
-    }
-    for table, columns in expected.items():
-        assert f"ON TABLE public.{table} TO cartelinho_reader;" in setup
-        for column in columns:
-            assert f"table_name='{table}' AND column_name='$column'" in setup
-            assert column in setup
-    assert "GRANT SELECT (fixture_id, elapsed, elapsed_extra, team_id, player_id, player_name," in setup
-    assert "GRANT SELECT (fixture_id, league_id, season, match_date, status_short," in setup
+    updater = (DEPLOY / "update-existing-install.sh").read_text()
+
+    for script in (setup, updater):
+        assert "GRANT CONNECT ON DATABASE elefant TO cartelinho_reader" in script
+        assert "GRANT USAGE ON SCHEMA %I TO cartelinho_reader" in script
+        assert "GRANT SELECT ON ALL TABLES IN SCHEMA %I TO cartelinho_reader" in script
+        assert "GRANT SELECT ON ALL SEQUENCES IN SCHEMA %I TO cartelinho_reader" in script
+        assert "REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA %I FROM cartelinho_reader" in script
+        assert "REVOKE USAGE, UPDATE ON ALL SEQUENCES IN SCHEMA %I FROM cartelinho_reader" in script
+        assert "REVOKE INSERT (%1$s), UPDATE (%1$s), REFERENCES (%1$s)" in script
+        assert "has_table_privilege" in script
+        assert "has_column_privilege" in script
+        assert "has_sequence_privilege" in script
+        assert "has_schema_privilege" in script
+        assert "pg_auth_members" in script
+        assert "rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls" in script
+        assert "owns source objects" in script
+        assert "GRANT SELECT (" not in script
+
+    updater_sql = updater.split("DO $readonly_access$", 1)[1].split("$readonly_access$;", 1)[0]
+    assert "GRANT SELECT ON ALL TABLES IN SCHEMA" in updater_sql
+    assert "INSERT INTO" not in updater_sql
+    assert "UPDATE " not in updater_sql
+    assert "DELETE FROM" not in updater_sql
+    assert "TRUNCATE TABLE" not in updater_sql
+
+    setup_sql = setup.split("DO $readonly_access$", 1)[1].split("$readonly_access$;", 1)[0]
+    assert "GRANT SELECT ON ALL TABLES IN SCHEMA" in setup_sql
+    assert "INSERT INTO" not in setup_sql
+    assert "UPDATE " not in setup_sql
+    assert "DELETE FROM" not in setup_sql
+    assert "TRUNCATE TABLE" not in setup_sql
 
 
 def test_source_preflight_requires_select_on_every_match_event_column():
@@ -215,23 +229,19 @@ def test_source_preflight_requires_select_on_every_match_event_column():
     assert '"match_events": {' in preflight
     assert "and match_events_ready" in preflight
 
-def test_existing_updater_grants_only_required_match_event_columns_before_update_or_sync():
+def test_existing_updater_applies_read_only_acl_before_fetch_and_sync():
     updater = (DEPLOY / "update-existing-install.sh").read_text()
-    grant_start = updater.index("GRANT SELECT (fixture_id, elapsed, elapsed_extra, team_id, player_id, player_name,")
-    grant_end = updater.index("SQL", grant_start)
-    grant_block = updater[grant_start:grant_end]
-    required = (
-        "fixture_id", "elapsed", "elapsed_extra", "team_id", "player_id",
-        "player_name", "assist_id", "assist_name", "type", "detail", "comments",
-    )
-    for column in required:
-        assert column in grant_block
-    assert "ON TABLE public.match_events TO cartelinho_reader;" in grant_block
-    assert "information_schema.columns" in updater
-    assert "Required public.match_events columns are missing" in updater
-    grant_end = updater.index("ON TABLE public.match_events TO cartelinho_reader;")
-    assert grant_end < updater.index('git -C "$ROOT" fetch', grant_end)
-    assert updater.index("ON TABLE public.match_events TO cartelinho_reader;") < updater.index('systemctl enable --now "$SYNC_TIMER"')
+    grant_end = updater.index("DO $readonly_access$")
+    grant_end = updater.index("$readonly_access$;", grant_end)
+    fetch = updater.index('git -C "$ROOT" fetch')
+    sync = updater.index("--unit=lambda-sync-initial")
+    assert grant_end < fetch < sync
+    assert "SOURCE_PORT=5432" in updater
+    assert "GRANT SELECT ON ALL TABLES IN SCHEMA %I TO cartelinho_reader" in updater
+    assert "REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER" in updater
+    assert "Source ACL verification failed: every user relation must be SELECT-only" in updater
+    assert "cartelinho_reader inherits another role" in updater
+    assert "cartelinho_reader owns source objects" in updater
 
 
 def test_frontend_only_updater_isolated_from_database_services_and_release_switch():
