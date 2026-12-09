@@ -204,9 +204,17 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
     git -C "$ROOT" show "$COMMIT:lambda-experimental/frontend/index.html" > "$TMP_HTML"
     grep -Fq 'selectedAway' "$TMP_HTML" || fail "Frontend candidate lacks selectedAway venue logic."
     grep -Fq 'grid.append(homeSide,center,awaySide)' "$TMP_HTML" || fail "Frontend candidate lacks home/away side ordering."
-    grep -Fq "Clasament Lambda" "$TMP_HTML" || fail "Frontend candidate is missing the unified Lambda standings."
-    grep -Fq "Clasament oficial · Est" "$TMP_HTML" || fail "Frontend candidate is missing the official Eastern Conference view."
-    grep -Fq "Clasament oficial · Vest" "$TMP_HTML" || fail "Frontend candidate is missing the official Western Conference view."
+    grep -Fq 'id="countryLambda"' "$TMP_HTML" || fail "Frontend candidate is missing the country Lambda value."
+    grep -Fq 'class="country-mls">MLS</span>' "$TMP_HTML" || fail "Frontend candidate is missing the MLS label."
+    grep -Fq 'alt="Logo MLS"' "$TMP_HTML" || fail "Frontend candidate is missing the MLS logo."
+    grep -Fq "MLS – Total" "$TMP_HTML" || fail "Frontend candidate is missing the unified MLS Lambda ranking."
+    grep -Fq "MLS – Est" "$TMP_HTML" || fail "Frontend candidate is missing the official Eastern Conference view."
+    grep -Fq "MLS – Vest" "$TMP_HTML" || fail "Frontend candidate is missing the official Western Conference view."
+    grep -Fq ".mls-logo{width:36px;height:36px;object-fit:contain" "$TMP_HTML" || fail "Frontend candidate has invalid MLS logo sizing."
+    grep -Fq "border-radius:0;clip-path:none" "$TMP_HTML" || fail "Frontend candidate applies circular logo masking."
+    if grep -Fq 'id="leagueHistoricalGoals"' "$TMP_HTML" || grep -Fq 'id="leagueLambda"' "$TMP_HTML"; then
+        fail "Frontend candidate still contains the removed duplicate MLS summary."
+    fi
     if grep -Fq "xG ASA" "$TMP_HTML" || grep -Fq "American Soccer Analysis" "$TMP_HTML"; then
         fail "Frontend candidate still exposes ASA attribution or xG labels."
     fi
@@ -219,9 +227,14 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
         fail "Frontend-only HTTP verification failed; previous HTML was restored."
     fi
     if ! printf '%s' "$RESPONSE" | grep -Fq 'grid.append(homeSide,center,awaySide)' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'selectedAway'; then
+       ! printf '%s' "$RESPONSE" | grep -Fq 'selectedAway' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'id="countryLambda"' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS – Total' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS – Est' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS – Vest' ||
+       printf '%s' "$RESPONSE" | grep -Fq 'id="leagueHistoricalGoals"'; then
         cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
-        fail "Served frontend does not contain the expected venue ordering; previous HTML was restored."
+        fail "Served frontend does not match the approved MLS card structure; previous HTML was restored."
     fi
 
     command -v python3 >/dev/null || {
