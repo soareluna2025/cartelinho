@@ -112,9 +112,11 @@ for column in fixture_id team_id team_name expected_goals created_at goals_preve
     [[ "$exists" == t ]] || fail "Required source column public.match_stats.$column is missing."
 done
 
-# Grant database-wide read access to existing user objects, while proving that
-# cartelinho_reader has no data-write, object-create, ownership, or inherited rights.
-# All source-database operations below change ACLs only; no source rows or DDL are run.
+# Grant database-wide read access while denying persistent writes and schema creation.
+# PostgreSQL grants TEMPORARY to PUBLIC by default; this session-local privilege cannot
+# be revoked for one role without changing the shared PUBLIC ACL, which is out of scope.
+# All source-database operations below change only cartelinho_reader ACLs; no source rows,
+# persistent objects, schemas, or shared PUBLIC privileges are changed.
 runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -p "$SOURCE_PORT" -d elefant <<'SQL'
 DO $readonly_access$
 DECLARE
@@ -193,9 +195,8 @@ BEGIN
         END LOOP;
     END LOOP;
 
-    IF has_database_privilege(reader_oid, 'elefant', 'CREATE')
-       OR has_database_privilege(reader_oid, 'elefant', 'TEMPORARY') THEN
-        RAISE EXCEPTION 'cartelinho_reader still has CREATE or TEMPORARY on database elefant';
+    IF has_database_privilege(reader_oid, 'elefant', 'CREATE') THEN
+        RAISE EXCEPTION 'cartelinho_reader still has CREATE on database elefant';
     END IF;
 
     IF EXISTS (
