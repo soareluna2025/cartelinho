@@ -151,19 +151,34 @@ def test_recent_played_lambda_uses_only_active_formula_snapshots(monkeypatch):
     assert params == (screens.ACTIVE_CONFIG.version, screens.MLS_LEAGUE_ID)
 
 
-def test_forecast_summary_uses_only_future_pre_kickoff_snapshots():
+def test_forecast_summary_fills_missing_future_snapshots_with_engine_lambda(monkeypatch):
     from backend.leagues.mls import screens
     from backend.leagues.mls.screens import _read_forecast_lambda_30d
 
     class Cursor:
+        description = [
+            ("fixture_id",), ("match_date",), ("home_team_id",), ("away_team_id",),
+            ("lambda_home",), ("lambda_away",), ("lambda_total",),
+        ]
+
         def execute(self, query, params):
             self.query = query
             self.params = params
 
-        def fetchone(self):
-            return (15, 12, 1.7, 1.3, 3.0, "2026-12-10", "2027-01-05")
+        def fetchall(self):
+            return [
+                ("101", "2026-12-10 20:00:00+00", "1", "2", 1.7, 1.3, 3.0),
+                ("102", "2026-12-12 20:00:00+00", "3", "4", None, None, None),
+            ]
 
     cursor = Cursor()
+    monkeypatch.setattr(screens, "_read_history", lambda _cursor: [{"fixture_id": "old"}])
+    monkeypatch.setattr(
+        screens, "calculate_fixture_lambda",
+        lambda history, fixture: {
+            "lambda_home": 1.6, "lambda_away": 1.4, "lambda_total": 3.0,
+        },
+    )
     result = _read_forecast_lambda_30d(cursor)
 
     assert "INTERVAL '30 days'" in cursor.query
@@ -172,10 +187,50 @@ def test_forecast_summary_uses_only_future_pre_kickoff_snapshots():
     assert "s.formula_version = %s" in cursor.query
     assert cursor.params == (screens.ACTIVE_CONFIG.version, screens.MLS_LEAGUE_ID)
     assert "('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')" in cursor.query
+    assert "ORDER BY f.match_date ASC, f.fixture_id ASC" in cursor.query
     assert result["status"] == "available"
-    assert result["future_fixtures"] == 15
-    assert result["matches_with_snapshot"] == 12
+    assert result["future_fixtures"] == 2
+    assert result["matches_with_snapshot"] == 1
+    assert result["matches_with_lambda"] == 2
+    assert result["matches_calculated_from_history"] == 1
     assert result["lambda_total"] == 3.0
+    assert result["source"] == "future_schedule_snapshots_plus_engine_fallback"
+
+
+def test_forecast_without_any_snapshots_still_calculates_total_lambda(monkeypatch):
+    from backend.leagues.mls import screens
+
+    class Cursor:
+        description = [
+            ("fixture_id",), ("match_date",), ("home_team_id",), ("away_team_id",),
+            ("lambda_home",), ("lambda_away",), ("lambda_total",),
+        ]
+
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+
+        def fetchall(self):
+            return [
+                ("201", "2026-12-10 20:00:00+00", "1", "2", None, None, None),
+                ("202", "2026-12-12 20:00:00+00", "3", "4", None, None, None),
+            ]
+
+    cursor = Cursor()
+    monkeypatch.setattr(screens, "_read_history", lambda _cursor: [{"fixture_id": "old"}])
+    monkeypatch.setattr(
+        screens, "calculate_fixture_lambda",
+        lambda history, fixture: {
+            "lambda_home": 1.5, "lambda_away": 1.25, "lambda_total": 2.75,
+        },
+    )
+    result = screens._read_forecast_lambda_30d(cursor)
+
+    assert result["status"] == "available"
+    assert result["matches_with_snapshot"] == 0
+    assert result["matches_with_lambda"] == 2
+    assert result["lambda_total"] == 2.75
+    assert result["source"] == "future_schedule_engine_calculation"
 
 
 def test_future_fixtures_exclude_terminal_and_cancelled_statuses(monkeypatch):

@@ -332,16 +332,14 @@ def _read_recent_played_lambda_30d(cursor) -> dict[str, Any]:
 
 
 def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
-    """Summarize active-version, unfrozen pre-kickoff snapshots for the next 30 days."""
+    """Average future fixture Lambdas, filling missing snapshots with the chronological engine."""
     cursor.execute(
         """
-        SELECT COUNT(DISTINCT f.fixture_id)::int,
-               COUNT(DISTINCT s.fixture_id)::int,
-               AVG(s.lambda_home),
-               AVG(s.lambda_away),
-               AVG(s.lambda_total),
-               MIN(s.match_start)::text,
-               MAX(s.match_start)::text
+        SELECT f.fixture_id::text AS fixture_id,
+               f.match_date::text AS match_date,
+               f.home_team_id::text AS home_team_id,
+               f.away_team_id::text AS away_team_id,
+               s.lambda_home, s.lambda_away, s.lambda_total
         FROM usa_mls.schedule AS f
         LEFT JOIN usa_mls.lambda_snapshots AS s
                ON s.fixture_id = f.fixture_id
@@ -354,34 +352,67 @@ def _read_forecast_lambda_30d(cursor) -> dict[str, Any]:
           AND f.match_date <= NOW() + INTERVAL '30 days'
           AND UPPER(BTRIM(COALESCE(f.status_short, 'NS'))) NOT IN
               ('FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO', 'PST', 'SUSP', 'INT', 'TBD')
+        ORDER BY f.match_date ASC, f.fixture_id ASC
         """,
         (ACTIVE_CONFIG.version, MLS_LEAGUE_ID),
     )
-    row = cursor.fetchone()
-    future_count = int(row[0] or 0) if row else 0
-    count = int(row[1] or 0) if row else 0
+    fixtures = _rows(cursor)
+    future_count = len(fixtures)
     if future_count == 0:
         return _read_recent_played_lambda_30d(cursor)
-    home = float(row[2]) if row and row[2] is not None else None
-    away = float(row[3]) if row and row[3] is not None else None
-    total = float(row[4]) if row and row[4] is not None else None
-    status = "available" if count else (
-        "no_pre_match_snapshots" if future_count else "no_upcoming_fixtures"
-    )
+
+    missing_snapshots = [
+        fixture for fixture in fixtures
+        if not all(fixture.get(key) is not None
+                   for key in ("lambda_home", "lambda_away", "lambda_total"))
+    ]
+    history = _read_history(cursor) if missing_snapshots else []
+    values = []
+    snapshot_count = calculated_count = 0
+    for fixture in fixtures:
+        if all(fixture.get(key) is not None
+               for key in ("lambda_home", "lambda_away", "lambda_total")):
+            value = {
+                "lambda_home": float(fixture["lambda_home"]),
+                "lambda_away": float(fixture["lambda_away"]),
+                "lambda_total": float(fixture["lambda_total"]),
+            }
+            snapshot_count += 1
+        else:
+            value = calculate_fixture_lambda(history, fixture)
+            if value is not None:
+                calculated_count += 1
+        if value is not None:
+            values.append(value)
+
+    count = len(values)
+    home = sum(item["lambda_home"] for item in values) / count if count else None
+    away = sum(item["lambda_away"] for item in values) / count if count else None
+    total = sum(item["lambda_total"] for item in values) / count if count else None
+    status = "available" if count == future_count else ("partial" if count else "no_pre_match_lambda")
+    if snapshot_count == future_count:
+        source = "future_schedule_pre_kickoff_lambda_snapshots"
+    elif snapshot_count and calculated_count:
+        source = "future_schedule_snapshots_plus_engine_fallback"
+    elif calculated_count:
+        source = "future_schedule_engine_calculation"
+    else:
+        source = "future_schedule_pre_kickoff_lambda_snapshots"
     return {
         "status": status,
         "window_days": 30,
         "future_fixtures": future_count,
-        "matches_with_snapshot": count,
+        "matches_with_snapshot": snapshot_count,
+        "matches_with_lambda": count,
+        "matches_calculated_from_history": calculated_count,
         "lambda_home": round(home, 4) if home is not None else None,
         "lambda_away": round(away, 4) if away is not None else None,
         "lambda_total": round(total, 4) if total is not None else None,
-        "first_kickoff": row[5] if row else None,
-        "last_kickoff": row[6] if row else None,
-        "source": "future_schedule_pre_kickoff_lambda_snapshots",
+        "first_kickoff": fixtures[0].get("match_date"),
+        "last_kickoff": fixtures[-1].get("match_date"),
+        "source": source,
         "formula_version": ACTIVE_CONFIG.version,
     }
-
 
 def _read_logo_map(cursor, season: int) -> dict[str, str | None]:
     """Read MLS team crests from the canonical teams table, keyed by team_id."""
