@@ -479,7 +479,7 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert 'id="usaPanel"' in html
     assert 'id="usaToggle" type="button" aria-expanded="false"' in html
     assert '<div class="usa-card-content" id="usaPanel" hidden>' in html
-    assert "MLS – Total" in html
+    assert "MLS TOTAL" in html
     assert "Toate cele 30 de echipe · ordonate după Λ" in html
     assert "MLS – Est" in html
     assert "MLS – Vest" in html
