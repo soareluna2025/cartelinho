@@ -15,7 +15,7 @@ from backend.leagues.mls.engine import (
     _team_id, calculate_fixture_lambda,
 )
 from backend.platform.benchmarks.mls_feature_candidates import (
-    _adjust, _mixed_target, _opponent_strength_prediction,
+    _adjust, _mixed_target, _opponent_strength_prediction, _shrink_history_to_league,
 )
 from backend.platform.benchmarks.mls_feature_data import add_derived_features
 from backend.platform.db.lambda_database import connect_lambda_read_only, connect_lambda_writer
@@ -269,7 +269,14 @@ def build_shadow_predictions(
         mixed_history = defaultdict(lambda: deque(maxlen=candidate_config.window))
         totals = [0.0, 0.0, 0.0]
         mixed_rows = []
+        previous_season = None
         for row in prior:
+            season = int(row.get("season") or 0)
+            if previous_season is not None and season != previous_season and totals[2]:
+                _shrink_history_to_league(
+                    mixed_history, totals[0] / totals[2], totals[1] / totals[2], 0.25
+                )
+            previous_season = season
             home, away = _team_id(row, "home"), _team_id(row, "away")
             if not home or not away:
                 continue
