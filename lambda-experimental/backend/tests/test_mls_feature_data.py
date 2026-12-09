@@ -144,7 +144,7 @@ def test_previous_match_red_cards_penalties_and_known_absences_are_pre_match_fea
     })
     assert row["previous_match_red_card_advantage"] == -1
     assert row["previous_match_penalty_advantage"] == 2
-    assert row["known_absence_advantage"] == 0.6
+    assert abs(row["known_absence_advantage"] - 0.6) < 1e-9
 
 
 def test_unknown_previous_match_events_or_absences_remain_missing_not_zero():
