@@ -111,10 +111,10 @@ LEFT JOIN LATERAL (
 ) home_prev_events ON TRUE
 LEFT JOIN LATERAL (
     SELECT COUNT(*) AS event_rows,
-           COUNT(*) FILTER (WHERE event_type = 'Card' AND detail ILIKE '%red%') AS red_cards,
-           COUNT(*) FILTER (WHERE detail IN ('Penalty', 'Missed Penalty')) AS penalties
+           COUNT(*) FILTER (WHERE team_id = m.away_team_id AND event_type = 'Card' AND (detail ILIKE '%red%' OR detail ILIKE '%second yellow%')) AS red_cards,
+           COUNT(*) FILTER (WHERE team_id = m.away_team_id AND detail IN ('Penalty', 'Missed Penalty')) AS penalties
     FROM usa_mls.match_events
-    WHERE fixture_id = away_previous.fixture_id AND team_id = m.away_team_id
+    WHERE fixture_id = away_previous.fixture_id
 ) away_prev_events ON TRUE
 WHERE m.league_id = 253 AND m.status_short = 'NS'
   AND m.competition_phase = 'regular_season'
