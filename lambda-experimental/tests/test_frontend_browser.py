@@ -61,8 +61,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
                     "fixture_id": 9001, "date": "07.12.2026", "opponent": "Past FC",
                     "opponent_id": 998, "opponent_logo": "https://cdn.example/998.png",
                     "venue": "Deplasare", "score": "1 : 2",
-                    "lambda_team": "1,20", "lambda_opponent": "1,45",
-                    "lambda_total": "2,65", "lambda_source": "retroactiv",
+                    "lambda_team": "—", "lambda_opponent": "—",
+                    "lambda_total": "—", "lambda_source": "indisponibil",
                 }],
             }, "database": "connected_read_only", "fixtures_access": "available"}
         if path == "/api/v1/mls/matches/9001":
@@ -215,7 +215,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.get_by_text("Opponent FC")).to_be_visible()
         expect(page.get_by_text("07.12.2026")).to_be_visible()
         expect(page.get_by_text("1 : 2")).to_be_visible()
-        expect(page.get_by_text("retroactiv")).to_be_visible()
+        expect(page.get_by_text("retroactiv")).to_have_count(0)
+        expect(page.locator("#teamLastMatches .team-match-total")).to_have_text("—")
         page.screenshot(path=str(artifacts / "07-team-390x844.png"), full_page=False)
         page.locator("#teamLastMatches .team-match").click()
         expect(page.locator("#match")).to_be_visible()
