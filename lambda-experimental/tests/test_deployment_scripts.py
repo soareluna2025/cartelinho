@@ -182,7 +182,7 @@ def test_database_backup_is_full_custom_dump_and_records_status():
 
 
 
-def test_source_reader_gets_database_wide_select_only_access():
+def test_source_reader_gets_database_wide_read_only_access_with_match_event_column_allowlist():
     setup = (DEPLOY / "setup-isolated-postgres.sh").read_text()
     updater = (DEPLOY / "update-existing-install.sh").read_text()
 
@@ -201,7 +201,12 @@ def test_source_reader_gets_database_wide_select_only_access():
         assert "pg_auth_members" in script
         assert "rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls" in script
         assert "owns source objects" in script
-        assert "GRANT SELECT (" not in script
+
+    assert "GRANT SELECT (" not in setup
+    assert "REVOKE SELECT ON TABLE %I.%I FROM cartelinho_reader" in updater
+    assert "GRANT SELECT (fixture_id, elapsed, elapsed_extra, team_id, player_id, player_name, assist_id, assist_name, type, detail, comments) ON TABLE %I.%I TO cartelinho_reader" in updater
+    assert "match_events must expose only the approved eleven columns" in updater
+    assert "a.attname <> ALL" in updater
 
     updater_sql = updater.split("DO $readonly_access$", 1)[1].split("$readonly_access$;", 1)[0]
     assert "GRANT SELECT ON ALL TABLES IN SCHEMA" in updater_sql
