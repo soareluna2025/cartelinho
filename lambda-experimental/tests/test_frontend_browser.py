@@ -158,9 +158,16 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         page.screenshot(path=str(artifacts / "03-home-expanded-390x844.png"), full_page=False)
         expect(page.locator("#usaPanel")).to_be_visible()
         assert page.locator("#usaPanel").evaluate("(panel) => panel.parentElement.id") == "usaCard"
-        expect(page.get_by_text("MLS – Total")).to_be_visible()
-        expect(page.get_by_text("MLS – Vest")).to_be_visible()
-        expect(page.get_by_text("MLS – Est")).to_be_visible()
+        expect(page.locator("#standingsSections .row")).to_have_count(3)
+        expect(page.locator("#openLambda .title")).to_have_text("MLS TOTAL")
+        expect(page.locator("#openWest .title")).to_have_text("MLS VEST")
+        expect(page.locator("#openEast .title")).to_have_text("MLS EST")
+        expect(page.locator("#openLambda .sub")).to_contain_text("30 de echipe")
+        expect(page.locator("#openWest .sub")).to_contain_text("15 echipe")
+        expect(page.locator("#openEast .sub")).to_contain_text("15 echipe")
+        assert page.locator("#standingsSections .row").evaluate_all(
+            "(rows) => rows.map(row => row.dataset.group).join(',')"
+        ) == "all,west,east"
         expect(page.locator("#usaPanel")).not_to_contain_text("Goluri / meci")
         expect(page.locator("#usaPanel")).not_to_contain_text("λ mediu · program 30 zile")
         expect(page.locator("#usaToggle .usa-country")).to_contain_text("SUA")

@@ -188,9 +188,9 @@ const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png';
 function renderSections(_sections){
  const container=$('standingsSections');container.replaceChildren();
  const sections=[
-  {id:'all',name:'MLS – Total',subtitle:'Toate cele 30 de echipe · ordonate după Λ',mode:'lambda'},
-  {id:'east',name:'MLS – Est',subtitle:'Clasament oficial · 15 echipe',mode:'official'},
-  {id:'west',name:'MLS – Vest',subtitle:'Clasament oficial · 15 echipe',mode:'official'}
+  {id:'all',name:'MLS TOTAL',subtitle:'30 de echipe · ordonate după Λ',mode:'lambda'},
+  {id:'west',name:'MLS VEST',subtitle:'15 echipe · clasament oficial',mode:'official'},
+  {id:'east',name:'MLS EST',subtitle:'15 echipe · clasament oficial',mode:'official'}
  ];
  sections.forEach((section,index)=>{
   const button=document.createElement('button');button.className='row';button.type='button';
