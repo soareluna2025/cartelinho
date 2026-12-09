@@ -247,9 +247,16 @@ def test_frontend_only_updater_isolated_from_database_services_and_release_switc
     assert 'xG: American Soccer Analysis, CC BY-SA 4.0' not in frontend_only
     assert 'grep -Fq "American Soccer Analysis" "$TMP_HTML"' in frontend_only
     assert 'grep -Fq "xG ASA" "$TMP_HTML"' in frontend_only
-    assert "Clasament Lambda" in frontend_only
-    assert "Clasament oficial · Est" in frontend_only
-    assert "Clasament oficial · Vest" in frontend_only
+    assert 'id="countryLambda"' in frontend_only
+    assert 'class="country-mls">MLS</span>' in frontend_only
+    assert 'alt="Logo MLS"' in frontend_only
+    assert "MLS – Total" in frontend_only
+    assert "MLS – Est" in frontend_only
+    assert "MLS – Vest" in frontend_only
+    assert ".mls-logo{width:36px;height:36px;object-fit:contain" in frontend_only
+    assert "border-radius:0;clip-path:none" in frontend_only
+    assert 'id="leagueHistoricalGoals"' in frontend_only
+    assert 'id="leagueLambda"' in frontend_only
     assert 'chown --reference="$LIVE_HTML"' in frontend_only
     assert 'chmod --reference="$LIVE_HTML"' in frontend_only
     assert 'mv -f "$TMP_HTML" "$LIVE_HTML"' in frontend_only
