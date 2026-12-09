@@ -10,6 +10,7 @@ LEARNING_TIMER=lambda-mls-learning.timer
 CALIBRATION_SERVICE=lambda-mls-calibration.service
 CALIBRATION_TIMER=lambda-mls-calibration.timer
 SYNC_SERVICE=lambda-sync.service
+SOURCE_PORT=5432
 SYNC_TIMER=lambda-sync.timer
 BACKUP_SERVICE=lambda-db-backup.service
 BACKUP_TIMER=lambda-db-backup.timer
@@ -370,8 +371,8 @@ BEGIN
         RAISE EXCEPTION 'cartelinho_reader owns source objects; ownership would bypass read-only ACLs';
     END IF;
 
-    GRANT CONNECT ON DATABASE elefant TO cartelinho_reader;
-    REVOKE CREATE, TEMPORARY ON DATABASE elefant FROM cartelinho_reader;
+    EXECUTE 'GRANT CONNECT ON DATABASE elefant TO cartelinho_reader';
+    EXECUTE 'REVOKE CREATE, TEMPORARY ON DATABASE elefant FROM cartelinho_reader';
 
     FOR schema_record IN
         SELECT oid, nspname
