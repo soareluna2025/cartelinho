@@ -184,6 +184,7 @@ def select_shadow_configuration(calibration_report: dict[str, Any] | None) -> di
         return defaults
     latest = max(results, key=lambda item: int(item.get("season") or 0))
     features = latest.get("features") or {}
+    eligibility = feature_report.get("eligibility_all_three_seasons") or {}
     xg_candidates = []
     for source, feature in (
         ("asa", "asa_xg_blend"),
@@ -193,7 +194,9 @@ def select_shadow_configuration(calibration_report: dict[str, Any] | None) -> di
         result = features.get(feature) or {}
         validation = result.get("validation") or {}
         selected = result.get("selected_parameter")
-        if result.get("status") != "evaluated" or not result.get("eligible_in_test") or selected is None:
+        all_seasons_eligible = (eligibility.get(feature) or {}).get("eligible_all_test_seasons")
+        if (result.get("status") != "evaluated" or not result.get("eligible_in_test")
+                or not all_seasons_eligible or selected is None):
             continue
         deviance = validation.get("model_poisson_deviance_per_match")
         if deviance is not None:
@@ -210,7 +213,8 @@ def select_shadow_configuration(calibration_report: dict[str, Any] | None) -> di
     }
     for key, feature in e5_map.items():
         result = features.get(feature) or {}
-        if result.get("status") == "evaluated" and result.get("eligible_in_test"):
+        all_seasons_eligible = (eligibility.get(feature) or {}).get("eligible_all_test_seasons")
+        if result.get("status") == "evaluated" and result.get("eligible_in_test") and all_seasons_eligible:
             selected = result.get("selected_parameter")
             if selected is not None:
                 defaults["feature_weights"][key] = float(selected)
@@ -218,7 +222,8 @@ def select_shadow_configuration(calibration_report: dict[str, Any] | None) -> di
     if opponent_reports:
         opponent = max(opponent_reports, key=lambda item: int(item.get("season") or 0))
         selected = opponent.get("selected_parameters") or {}
-        if opponent.get("status") == "evaluated" and opponent.get("eligible_in_test"):
+        opponent_eligible = (eligibility.get("opponent_strength") or {}).get("eligible_all_test_seasons")
+        if opponent.get("status") == "evaluated" and opponent.get("eligible_in_test") and opponent_eligible:
             defaults["opponent_decay"] = float(selected.get("decay", defaults["opponent_decay"]))
             defaults["opponent_prior_matches"] = float(
                 selected.get("prior_matches", defaults["opponent_prior_matches"])
