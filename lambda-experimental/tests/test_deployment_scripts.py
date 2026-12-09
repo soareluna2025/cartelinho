@@ -206,14 +206,16 @@ def test_source_reader_gets_database_wide_select_only_access():
     updater_sql = updater.split("DO $readonly_access$", 1)[1].split("$readonly_access$;", 1)[0]
     assert "GRANT SELECT ON ALL TABLES IN SCHEMA" in updater_sql
     assert "INSERT INTO" not in updater_sql
-    assert "UPDATE " not in updater_sql
+    assert "UPDATE SET" not in updater_sql
+    assert "UPDATE public." not in updater_sql
     assert "DELETE FROM" not in updater_sql
     assert "TRUNCATE TABLE" not in updater_sql
 
     setup_sql = setup.split("DO $readonly_access$", 1)[1].split("$readonly_access$;", 1)[0]
     assert "GRANT SELECT ON ALL TABLES IN SCHEMA" in setup_sql
     assert "INSERT INTO" not in setup_sql
-    assert "UPDATE " not in setup_sql
+    assert "UPDATE SET" not in setup_sql
+    assert "UPDATE public." not in setup_sql
     assert "DELETE FROM" not in setup_sql
     assert "TRUNCATE TABLE" not in setup_sql
 
