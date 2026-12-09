@@ -219,3 +219,31 @@ def test_shadow_metrics_exclude_unpaired_fixtures():
     assert report["paired_fixtures"] == 1
     assert report["paired_comparison"]["active"]["n"] == 1
     assert report["paired_comparison"]["candidate"]["n"] == 1
+
+
+def test_daily_shadow_uses_lambda_sync_identity_but_enforces_read_only_source_transaction(monkeypatch):
+    from unittest.mock import MagicMock
+    from backend.platform.benchmarks import mls_shadow
+
+    read_connection = MagicMock()
+    read_connection.closed = 0
+    writer_connection = MagicMock()
+    writer_connection.closed = 0
+    cursor = MagicMock()
+    cursor.rowcount = 0
+    cursor.description = [("fixture_id",)]
+    cursor.fetchall.return_value = []
+    cursor_context = MagicMock()
+    cursor_context.__enter__.return_value = cursor
+    writer_connection.cursor.return_value = cursor_context
+    connections = iter([read_connection, writer_connection])
+    monkeypatch.setattr(mls_shadow, "connect_lambda_writer", lambda: next(connections))
+    monkeypatch.setattr(mls_shadow, "_fetch_all", lambda connection, sql: [])
+    monkeypatch.setattr(mls_shadow, "build_shadow_predictions", lambda *args, **kwargs: [])
+
+    report = mls_shadow.run_shadow_cycle()
+    read_connection.set_session.assert_called_once_with(readonly=True)
+    read_connection.rollback.assert_called_once()
+    read_connection.close.assert_called_once()
+    writer_connection.commit.assert_called_once()
+    assert report["read_only_source"] is True
