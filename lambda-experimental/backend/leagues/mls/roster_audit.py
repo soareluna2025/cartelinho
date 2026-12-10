@@ -38,6 +38,7 @@ def build_asa_roster_audit(
     participation: list[dict[str, Any]],
     managers: list[dict[str, Any]],
     games: list[dict[str, Any]],
+    include_players: bool = False,
 ) -> dict[str, Any]:
     """Build a transparent coverage report from already retrieved ASA rows."""
     team_by_id: dict[str, dict[str, Any]] = {}
@@ -127,7 +128,7 @@ def build_asa_roster_audit(
             "players_with_season_statistics": len(team_players),
             "player_profiles_matched": profile_matches,
             "player_profiles_missing": len(team_players) - profile_matches,
-            "players": player_rows,
+            "player_sample": player_rows[:5],
             "last_manager_observed": {
                 "manager_id": manager_id,
                 "manager_name": manager_record.get("manager_name") if manager_record else None,
@@ -136,6 +137,8 @@ def build_asa_roster_audit(
                 "current_manager_confirmed": False,
             },
         })
+        if include_players:
+            team_reports[-1]["players"] = player_rows
 
     team_count = len(season_team_ids)
     return {
@@ -175,7 +178,7 @@ def build_asa_roster_audit(
     }
 
 
-def run_asa_roster_audit(season: int = 2026) -> dict[str, Any]:
+def run_asa_roster_audit(season: int = 2026, include_players: bool = False) -> dict[str, Any]:
     """Fetch ASA reference and season data; no PostgreSQL or filesystem writes."""
     if season < 2013 or season > 2100:
         raise ValueError("ASA MLS season must be between 2013 and 2100")
@@ -196,15 +199,18 @@ def run_asa_roster_audit(season: int = 2026) -> dict[str, Any]:
         )
 
     return build_asa_roster_audit(
-        season, teams, players, participation, managers, games
+        season, teams, players, participation, managers, games,
+        include_players=include_players,
     )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Read-only ASA MLS squad coverage audit")
     parser.add_argument("--season", type=int, default=2026)
+    parser.add_argument("--include-players", action="store_true",
+                        help="include every ASA player participation row in the JSON report")
     args = parser.parse_args()
-    report = run_asa_roster_audit(args.season)
+    report = run_asa_roster_audit(args.season, include_players=args.include_players)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["all_30_teams_present_in_asa"] else 2
 
