@@ -500,7 +500,7 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "teamScrollY" in html
     assert "xG Aloha" not in html and "xG ASA" not in html
     assert "Λ GAZDE" in html and "Λ TOTAL" in html and "Λ OASPEȚI" in html
-    assert "pauză " in html
+    assert "HT:'PAUZĂ'" in html
     assert "'STATISTICI'" in html
     assert "'FORMĂ, ULTIMELE 5'" in html
     assert "'MECIURI DIRECTE'" in html
