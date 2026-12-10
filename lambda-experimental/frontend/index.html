@@ -373,31 +373,49 @@ function observeStandingsMetrics(box){
  }
 }
 async function loadStandings(which,displayName,available=true,mode='official'){
- lastConference=which;lastGroupName=displayName;$('conferenceTitle').textContent=displayName;
+ lastConference=which;lastGroupName=displayName;
+ $('conferenceTitle').textContent=displayName;
  $('conferenceTeamCount').textContent=which==='all'?'30/30':'';
- const box=$('teams');box.replaceChildren();
- if(!available){empty(box,'Clasamentul nu este disponibil încă.');show('conference');return}
+ const box=$('teams');
+ box.replaceChildren();
+ show('conference');
+ if(!available){empty(box,'Clasamentul nu este disponibil încă.');return}
+ const renderRows=rows=>{
+  box.replaceChildren();
+  rows.forEach(team=>box.append(teamCard(team)));
+  observeStandingsMetrics(box);
+ };
  const cached=standingsCache.get(which);
- if(cached){cached.forEach(t=>box.append(teamCard(t)));observeStandingsMetrics(box);show('conference');return}
+ if(Array.isArray(cached)&&cached.length){renderRows(cached);return}
+ if(cached)standingsCache.delete(which);
  try{
   const saved=JSON.parse(sessionStorage.getItem('lambda:standings:'+which)||'null');
-  if(saved&&Date.now()-saved.time<300000&&Array.isArray(saved.rows)){
-   standingsCache.set(which,saved.rows);saved.rows.forEach(t=>box.append(teamCard(t)));observeStandingsMetrics(box);show('conference');return;
+  if(saved&&Date.now()-saved.time<300000&&Array.isArray(saved.rows)&&saved.rows.length){
+   standingsCache.set(which,saved.rows);
+   renderRows(saved.rows);
+   return;
   }
+  if(saved&&Array.isArray(saved.rows)&&!saved.rows.length)sessionStorage.removeItem('lambda:standings:'+which);
  }catch(_){}
- show('conference');empty(box,'Se încarcă clasamentul…');
+ empty(box,'Se încarcă clasamentul…');
  let pending=standingsPending.get(which);
  if(!pending){
   pending=api('/mls/standings/'+encodeURIComponent(which)).then(response=>{
-   const rows=Array.isArray(response?.data)?response.data:[];
-   if(response?.database!=='unavailable'&&rows.length){standingsCache.set(which,rows);try{sessionStorage.setItem('lambda:standings:'+which,JSON.stringify({time:Date.now(),rows}))}catch(_){}}
-   return response;
+   const payload=response?.data;
+   const rows=Array.isArray(payload)?payload:(Array.isArray(payload?.data)?payload.data:[]);
+   if(rows.length){
+    standingsCache.set(which,rows);
+    try{sessionStorage.setItem('lambda:standings:'+which,JSON.stringify({time:Date.now(),rows}))}catch(_){}
+   }
+   return {response,rows};
   }).finally(()=>standingsPending.delete(which));
   standingsPending.set(which,pending);
  }
- const r=await pending,rows=r?.data??[];
- if(r?.database==='unavailable'||!rows.length){empty(box,'Clasamentul nu este disponibil momentan.')}
- else{rows.forEach(t=>box.append(teamCard(t)));observeStandingsMetrics(box)}
+ const result=await pending;
+ if(lastConference!==which)return;
+ if(result.rows.length){renderRows(result.rows);return}
+ const reason=result.response?.error||result.response?.detail||result.response?.database||'răspuns fără echipe';
+ empty(box,'Nu s-au primit echipe pentru '+displayName+' ('+reason+').');
 }
 function matchStatusLabel(code,detail,upcoming){
  const labels={NS:'PROGRAMAT',TBD:'DATĂ DE STABILIT',PST:'AMÂNAT',CANC:'ANULAT',ABD:'ABANDONAT',SUSP:'SUSPENDAT',INT:'ÎNTRERUPT','1H':'LIVE',HT:'PAUZĂ','2H':'LIVE',ET:'PRELUNGIRI',BT:'PAUZĂ PRELUNGIRI',P:'PENALTY',LIVE:'LIVE',FT:'TERMINAT',AET:'DUPĂ PRELUNGIRI',PEN:'DUPĂ PENALTY'};
