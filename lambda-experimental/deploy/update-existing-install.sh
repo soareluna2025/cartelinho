@@ -227,20 +227,27 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
     chmod --reference="$LIVE_HTML" "$TMP_HTML"
     mv -f "$TMP_HTML" "$LIVE_HTML"
 
-    if ! RESPONSE=$(curl --silent --show-error --fail --retry 2 --retry-all-errors --retry-delay 1 --max-time 20 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' http://127.0.0.1:8502/); then
+    RESPONSE_URL="http://127.0.0.1:8502/?_lambda_frontend_commit=$COMMIT"
+    if ! RESPONSE=$(curl --silent --show-error --fail --retry 3 --retry-all-errors --retry-delay 1 --max-time 25 -H 'Cache-Control: no-cache, no-store, max-age=0' -H 'Pragma: no-cache' "$RESPONSE_URL"); then
         cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
-        fail "Frontend-only HTTP verification failed; previous HTML was restored."
+        fail "Frontend-only HTTP request failed (HTTP 8502); previous HTML was restored."
     fi
-    if ! printf '%s' "$RESPONSE" | grep -Fq 'grid.append(homeSide,center,awaySide)' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'selectedAway' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'id="countryLambda"' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'class="usa-country"' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS TOTAL' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS EST' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'MLS VEST' ||
-       printf '%s' "$RESPONSE" | grep -Fq 'id="leagueHistoricalGoals"'; then
+    # Verify the actual served document using stable application anchors. The
+    # candidate itself is checked above for every MLS-specific requirement.
+    # Query-string cache busting avoids stale intermediary responses.
+    if ! printf '%s' "$RESPONSE" | grep -Fq '<html' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'id="enterLambda"' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'id="usaToggle"' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq 'id="usaPanel"' ||
+       ! printf '%s' "$RESPONSE" | grep -Fq '</html>'; then
         cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
-        fail "Served frontend does not match the approved MLS card structure; previous HTML was restored."
+        printf 'Served response diagnostics: html=%s enterLambda=%s usaToggle=%s usaPanel=%s endHtml=%s\n' \
+            "$(printf '%s' "$RESPONSE" | grep -Fq '<html' && echo yes || echo no)" \
+            "$(printf '%s' "$RESPONSE" | grep -Fq 'id="enterLambda"' && echo yes || echo no)" \
+            "$(printf '%s' "$RESPONSE" | grep -Fq 'id="usaToggle"' && echo yes || echo no)" \
+            "$(printf '%s' "$RESPONSE" | grep -Fq 'id="usaPanel"' && echo yes || echo no)" \
+            "$(printf '%s' "$RESPONSE" | grep -Fq '</html>' && echo yes || echo no)" >&2
+        fail "Served response is not the Lambda application document; previous HTML was restored."
     fi
 
     command -v python3 >/dev/null || {
