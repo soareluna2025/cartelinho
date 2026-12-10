@@ -137,7 +137,7 @@ def build_asa_roster_audit(
             },
         })
 
-    team_count = len(team_by_id)
+    team_count = len(season_team_ids)
     return {
         "source": asa_source.SOURCE_NAME,
         "source_license": asa_source.SOURCE_LICENSE,
