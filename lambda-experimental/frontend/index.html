@@ -468,7 +468,7 @@ function renderTeamEvolution(matches){
  let min=Math.min(...values),max=Math.max(...values);
  if(max-min<0.08){min-=0.08;max+=0.08}else{const pad=(max-min)*.18;min=Math.max(0,min-pad);max+=pad}
  const y=value=>top+(max-value)/(max-min)*plotHeight;
- const svg=svgNode('svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':'Grafic cu lumânări al evoluției Lambda pentru ultimele meciuri'});
+ const svg=svgNode('svg',{class:'candle-chart',viewBox:'0 0 '+width+' '+height,role:'img','aria-label':'Grafic cu lumânări al evoluției Lambda pentru ultimele meciuri'});
  for(let i=0;i<4;i++){
   const yy=top+i*plotHeight/3,level=max-i*(max-min)/3;
   svg.append(svgNode('line',{x1:left,y1:yy,x2:width-right,y2:yy,class:'candle-grid'}));
