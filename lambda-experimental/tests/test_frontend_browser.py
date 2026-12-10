@@ -219,8 +219,8 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#teams button.team .pill")).to_have_count(0)
         first_logo = page.locator("#teams button.team img").first
         expect(first_logo).to_have_attribute("src", "https://cdn.example/west-0.png")
-        assert first_logo.bounding_box()["width"] == 36
-        assert first_logo.bounding_box()["height"] == 36
+        assert first_logo.bounding_box()["width"] == 28
+        assert first_logo.bounding_box()["height"] == 28
         long_name = page.locator("#teams button.team .name").first
         assert long_name.evaluate("(node) => getComputedStyle(node).whiteSpace") == "nowrap"
         assert long_name.evaluate("(node) => getComputedStyle(node).textOverflow") == "ellipsis"
