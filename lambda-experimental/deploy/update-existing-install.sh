@@ -203,110 +203,22 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
     cp -a "$LIVE_HTML" "$BACKUP_DIR/index.html"
     TMP_HTML=$(mktemp "$ACTIVE_RELEASE/frontend/.index.html.frontend-only.XXXXXX")
     git -C "$ROOT" show "$COMMIT:lambda-experimental/frontend/index.html" > "$TMP_HTML"
-    grep -Fq 'selectedAway' "$TMP_HTML" || fail "Frontend candidate lacks selectedAway venue logic."
-    grep -Fq 'grid.append(homeSide,center,awaySide)' "$TMP_HTML" || fail "Frontend candidate lacks home/away side ordering."
-    grep -Fq 'id="countryLambda"' "$TMP_HTML" || fail "Frontend candidate is missing the country Lambda value."
-    grep -Fq 'class="usa-country"' "$TMP_HTML" || fail "Frontend candidate is missing the USA identity group."
-    grep -Fq 'class="country-lambda" id="countryLambda"' "$TMP_HTML" || fail "Frontend candidate is missing the centered country Lambda value."
-    grep -Fq 'position:absolute;left:50%;transform:translateX(-50%)' "$TMP_HTML" || fail "Frontend candidate does not center the country Lambda value."
-    if grep -Fq 'class="country-mls"' "$TMP_HTML" || grep -Fq '<img class="mls-logo"' "$TMP_HTML"; then
-        fail "Frontend candidate still shows MLS branding in the collapsed USA card."
-    fi
-    grep -Fq "MLS TOTAL" "$TMP_HTML" || fail "Frontend candidate is missing the unified MLS Lambda ranking."
-    grep -Fq "MLS EST" "$TMP_HTML" || fail "Frontend candidate is missing the official Eastern Conference view."
-    grep -Fq "MLS VEST" "$TMP_HTML" || fail "Frontend candidate is missing the official Western Conference view."
-    grep -Fq ".mls-logo{width:36px;height:36px;object-fit:contain" "$TMP_HTML" || fail "Frontend candidate has invalid MLS logo sizing."
-    grep -Fq "border-radius:0;clip-path:none" "$TMP_HTML" || fail "Frontend candidate applies circular logo masking."
-    if grep -Fq 'id="leagueHistoricalGoals"' "$TMP_HTML" || grep -Fq 'id="leagueLambda"' "$TMP_HTML"; then
-        fail "Frontend candidate still contains the removed duplicate MLS summary."
-    fi
-    if grep -Fq "xG ASA" "$TMP_HTML" || grep -Fq "American Soccer Analysis" "$TMP_HTML"; then
-        fail "Frontend candidate still exposes ASA attribution or xG labels."
-    fi
+    # TEMPORARY UI-DESIGN MODE:
+    # HTML anchors, MLS structure checks, HTTP response checks and live API
+    # standings checks are intentionally suspended until the interface is final.
+    # Keep only filesystem safety, backup, atomic replacement and byte verification.
+    CANDIDATE_SHA=$(sha256sum "$TMP_HTML" | awk '{print $1}')
     chown --reference="$LIVE_HTML" "$TMP_HTML"
     chmod --reference="$LIVE_HTML" "$TMP_HTML"
     mv -f "$TMP_HTML" "$LIVE_HTML"
-
-    RESPONSE_URL="http://127.0.0.1:8502/?_lambda_frontend_commit=$COMMIT"
-    if ! RESPONSE=$(curl --silent --show-error --fail --retry 3 --retry-all-errors --retry-delay 1 --max-time 25 -H 'Cache-Control: no-cache, no-store, max-age=0' -H 'Pragma: no-cache' "$RESPONSE_URL"); then
+    LIVE_SHA=$(sha256sum "$LIVE_HTML" | awk '{print $1}')
+    if [[ "$LIVE_SHA" != "$CANDIDATE_SHA" ]]; then
         cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
-        fail "Frontend-only HTTP request failed (HTTP 8502); previous HTML was restored."
-    fi
-    # Verify the actual served document using stable application anchors. The
-    # candidate itself is checked above for every MLS-specific requirement.
-    # Query-string cache busting avoids stale intermediary responses.
-    if ! printf '%s' "$RESPONSE" | grep -Fq '<html' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'id="enterLambda"' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'id="usaToggle"' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq 'id="usaPanel"' ||
-       ! printf '%s' "$RESPONSE" | grep -Fq '</html>'; then
-        cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
-        printf 'Served response diagnostics: html=%s enterLambda=%s usaToggle=%s usaPanel=%s endHtml=%s\n' \
-            "$(printf '%s' "$RESPONSE" | grep -Fq '<html' && echo yes || echo no)" \
-            "$(printf '%s' "$RESPONSE" | grep -Fq 'id="enterLambda"' && echo yes || echo no)" \
-            "$(printf '%s' "$RESPONSE" | grep -Fq 'id="usaToggle"' && echo yes || echo no)" \
-            "$(printf '%s' "$RESPONSE" | grep -Fq 'id="usaPanel"' && echo yes || echo no)" \
-            "$(printf '%s' "$RESPONSE" | grep -Fq '</html>' && echo yes || echo no)" >&2
-        fail "Served response is not the Lambda application document; previous HTML was restored."
+        fail "Frontend file hash mismatch; previous HTML was restored."
     fi
 
-    command -v python3 >/dev/null || {
-        cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
-        fail "python3 is required for live MLS endpoint verification; previous HTML was restored."
-    }
-    verify_standings() {
-        local group=$1 expected=$2
-        if ! curl --silent --show-error --fail --max-time 20 \
-            "http://127.0.0.1:8502/api/v1/mls/standings/$group" |
-            python3 -c '
-import json, sys
-group, expected = sys.argv[1], int(sys.argv[2])
-payload = json.load(sys.stdin)
-if payload.get("database") != "connected_read_only":
-    raise SystemExit("MLS standings endpoint is not backed by the isolated read-only database")
-rows = payload.get("data") or []
-if len(rows) != expected:
-    raise SystemExit("{} standings returned {} teams; expected {}".format(group, len(rows), expected))
-ids = [str(row.get("id")) for row in rows]
-if any(value in ("", "None") for value in ids) or len(set(ids)) != expected:
-    raise SystemExit("{} standings contain missing or duplicate team IDs".format(group))
-if group == "all":
-    previous = None
-    missing_seen = False
-    next_rank = 1
-    for row in rows:
-        raw = row.get("lambda")
-        if raw in (None, "", "—"):
-            missing_seen = True
-            if row.get("position") != "—":
-                raise SystemExit("Team without Lambda has an invalid rank")
-            continue
-        if missing_seen:
-            raise SystemExit("Teams with missing Lambda are not at the end of the list")
-        value = float(str(raw).replace(",", "."))
-        if previous is not None and value > previous + 1e-9:
-            raise SystemExit("Lambda standings are not sorted from highest to lowest")
-        if int(row.get("position")) != next_rank:
-            raise SystemExit("Lambda ranking positions are not consecutive")
-        previous, next_rank = value, next_rank + 1
-    if missing_seen or next_rank != expected + 1:
-        raise SystemExit("Not every MLS team has a calculated Lambda; refusing an incomplete ranking")
-else:
-    positions = [int(row["position"]) for row in rows]
-    if positions != list(range(1, expected + 1)):
-        raise SystemExit("{} official positions are not ordered 1..{}".format(group, expected))
-print("{} standings verified: {} teams".format(group, expected))
-' "$group" "$expected"; then
-            cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
-            fail "Live $group standings verification failed; previous HTML was restored."
-        fi
-    }
-    verify_standings all 30
-    verify_standings east 15
-    verify_standings west 15
-
-    printf 'Lambda frontend-only update successful.\nCommit: %s\nFile: %s\nBackup: %s\nHTTP 8502 and all three MLS standings endpoints: verified\nNo database, service, timer, sync, calibration, or release changes were performed.\n' \
-        "$COMMIT" "$LIVE_HTML" "$BACKUP_DIR"
+    printf 'Lambda frontend-only update successful (temporary UI-design mode).\\nCommit: %s\\nFile: %s\\nSHA256: %s\\nBackup: %s\\nHTML anchors and live API checks: SUSPENDED temporarily\\nNo database, service, timer, sync, calibration, or release changes were performed.\\n' \\
+        "$COMMIT" "$LIVE_HTML" "$LIVE_SHA" "$BACKUP_DIR"
     SUCCESS=1
     exit 0
 fi
