@@ -217,7 +217,7 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
         fail "Frontend file hash mismatch; previous HTML was restored."
     fi
 
-    printf 'Lambda frontend-only update successful (temporary UI-design mode).\\nCommit: %s\\nFile: %s\\nSHA256: %s\\nBackup: %s\\nHTML anchors and live API checks: SUSPENDED temporarily\\nNo database, service, timer, sync, calibration, or release changes were performed.\\n' \\
+    printf 'Lambda frontend-only update successful (temporary UI-design mode).\nCommit: %s\nFile: %s\nSHA256: %s\nBackup: %s\nHTML anchors and live API checks: SUSPENDED temporarily\nNo database, service, timer, sync, calibration, or release changes were performed.\n' \
         "$COMMIT" "$LIVE_HTML" "$LIVE_SHA" "$BACKUP_DIR"
     SUCCESS=1
     exit 0
