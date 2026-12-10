@@ -16,7 +16,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .back{width:34px;height:34px;border-radius:10px;background:var(--sur2);color:var(--ac);font-size:22px;text-align:center;line-height:30px;flex:none}
 main{max-width:520px;margin:auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom))}
 .card{display:block;width:100%;background:linear-gradient(180deg,#12171f,#0c1016);border:1px solid var(--bor);border-radius:18px;margin-bottom:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.34)}
-.usa-card-toggle:active{background:rgba(0,212,168,.06)}
+.home-header-league{margin-left:auto;color:var(--mu2);font-size:11px;font-weight:900;letter-spacing:1px}.home-season{display:flex;justify-content:space-between;align-items:baseline;padding:8px 6px 12px}.home-season strong{font-size:11px;color:var(--mu2);letter-spacing:1px}.home-season span{font-size:18px;font-weight:900;letter-spacing:.5px}.home-mls-card{min-height:66px;padding:12px 12px!important;margin:7px 0!important;border-radius:13px!important;background:linear-gradient(180deg,#151d2b,#101725)!important}.home-mls-card .usa-flag{font-size:22px;flex:none}.home-mls-card .home-mls-meta{display:flex;flex-direction:column;gap:4px;min-width:0}.home-mls-card .home-mls-meta .title{font-size:12px}.home-mls-card .home-mls-count{font-size:10px;color:var(--mu2);font-weight:800}.home-mls-card .home-mls-status{font-size:9px;color:var(--ac);font-weight:800}.home-mls-card .chev{margin-left:auto}.usa-card-toggle:active{background:rgba(0,212,168,.06)}
 .usa-card-toggle{position:relative;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px}.usa-country{display:flex;align-items:center;gap:12px;flex:none}
 .usa-card-content{padding:0 12px 10px}
 .usa-card-content[hidden]{display:none}
@@ -182,13 +182,14 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
   </button>
 </section>
 <section id="home" class="hidden">
-  <header class="hdr"><button class="back" data-back="splash" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
+  <header class="hdr"><button class="back" data-back="splash" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div><div class="home-header-league">MLS</div></header>
   <main>
-    <section class="card" id="usaCard" aria-label="SUA">
-      <button class="usa-card-toggle" id="usaToggle" type="button" aria-expanded="false" aria-controls="usaPanel">
-        <span class="usa-country"><span style="font-size:27px" aria-hidden="true">🇺🇸</span><span class="title">SUA</span></span><span class="country-lambda" id="countryLambda">—</span><span class="chev" id="usaArrow" aria-hidden="true">▾</span>
+    <div class="home-season"><span>MLS</span><strong>SEZON 2026</strong></div>
+    <section class="card" id="usaCard" aria-label="MLS">
+      <button class="usa-card-toggle" id="usaToggle" type="button" aria-expanded="true" aria-controls="usaPanel">
+        <span class="usa-country"><span style="font-size:27px" aria-hidden="true">🇺🇸</span><span class="title">MLS</span></span><span class="country-lambda" id="countryLambda">—</span><span class="chev" id="usaArrow" aria-hidden="true">▴</span>
       </button>
-      <div class="usa-card-content" id="usaPanel" hidden>
+      <div class="usa-card-content" id="usaPanel">
         <div id="standingsSections" aria-label="Clasamente MLS"></div>
         <div class="updated-at" id="lastUpdated">Actualizat la —</div>
       </div>
@@ -288,25 +289,30 @@ function lambdaText(v){return typeof v==='number'?v.toFixed(2).replace('.',','):
 function statBlock(a,b,c){const wrap=document.createElement('div');wrap.className='stats';[['Λ echipă',a],['Λ adversar',b],['Λ total',c]].forEach((x,i)=>{const cell=document.createElement('div');if(i===2)cell.className='t';cell.append(text('span','lbl',x[0]),text('b','',lambdaText(x[1])));wrap.append(cell)});return wrap}
 function empty(target,message){target.replaceChildren(text('div','empty',message))}
 const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png';
-function renderSections(_sections){
+function renderSections(_sections,activeCount,lastSync){
  const container=$('standingsSections');container.replaceChildren();
  const sections=[
-  {id:'all',name:'MLS TOTAL',count:'30 de echipe',mode:'lambda'},
-  {id:'west',name:'MLS VEST',count:'15 echipe',mode:'official'},
-  {id:'east',name:'MLS EST',count:'15 echipe',mode:'official'}
+  {id:'all',name:'MLS TOTAL',count:'30 ECHIPE'},
+  {id:'west',name:'MLS VEST',count:'15 ECHIPE'},
+  {id:'east',name:'MLS EST',count:'15 ECHIPE'}
  ];
+ const stamp=lastSync?new Date(lastSync):null;
+ const updated=stamp&&!Number.isNaN(stamp.getTime())?'Actualizat: '+stamp.toLocaleDateString('ro-RO',{day:'numeric',month:'short',timeZone:'Europe/Berlin'}):'Actualizat: —';
  sections.forEach(section=>{
-  const button=document.createElement('button');button.className='row standings-section';button.type='button';
+  const button=document.createElement('button');button.className='row standings-section home-mls-card';button.type='button';
   button.id=section.id==='all'?'openLambda':section.id==='west'?'openWest':'openEast';
   button.dataset.group=section.id;button.style.width='100%';
   button.setAttribute('aria-label',section.name+', '+section.count);
-  const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Logo MLS';
-  const body=document.createElement('span');body.className='grow';
-  body.append(text('span','title',section.name));
-  const count=text('span','sub section-count',section.id==='all'?'30 de echipe · ordonate după Λ':section.count);
+  const flag=text('span','usa-flag','🇺🇸');
+  const body=document.createElement('span');body.className='grow home-mls-meta';
+  body.append(text('span','title',section.name),text('span','home-mls-count',section.count));
+  if(section.id==='all'){
+   body.append(text('span','home-mls-status',(activeCount===null?'—':activeCount)+'/30 ACTIVE'));
+   body.append(text('span','home-mls-count',updated));
+  }
   const arrow=text('span','chev','›');arrow.setAttribute('aria-hidden','true');
-  button.append(logo,body,count,arrow);
-  button.addEventListener('click',()=>loadStandings(section.id,section.name,true,section.mode));
+  button.append(flag,body,arrow);
+  button.addEventListener('click',()=>loadStandings(section.id,section.name,true,section.id==='all'?'lambda':'official'));
   container.append(button);
  });
 }
@@ -323,7 +329,9 @@ async function loadOverview(){
   $('syncWarning').textContent='Datele campionatului nu au putut fi încărcate.';
   $('syncWarning').classList.add('visible');
  }else{
-  renderSections(data.sections??[]);
+  const allStandings=await api('/mls/standings/all');
+  const activeCount=Array.isArray(allStandings?.data)?allStandings.data.length:null;
+  renderSections(data.sections??[],activeCount,data.last_sync_success_at);
  }
  const forecast=data.forecast_lambda_30d??{};
  $('countryLambda').textContent=lambdaText(forecast.lambda_total);
@@ -631,7 +639,7 @@ $('matchBack').addEventListener('click',()=>{show('team');requestAnimationFrame(
 $('teamTabOverview').addEventListener('click',()=>setTeamTab('overview'));
 $('teamTabEvolution').addEventListener('click',()=>setTeamTab('evolution'));
 
-$('enterLambda').addEventListener('click',()=>show('home'));
+$('enterLambda').addEventListener('click',()=>{show('home');loadOverview()});
 $('usaToggle').addEventListener('click',async()=>{const open=$('usaToggle').getAttribute('aria-expanded')!=='true';$('usaToggle').setAttribute('aria-expanded',String(open));$('usaArrow').textContent=open?'▴':'▾';$('usaPanel').hidden=!open;if(open)await loadOverview()});
 $('italyToggle').addEventListener('click',()=>{const open=$('italyToggle').getAttribute('aria-expanded')!=='true';$('italyToggle').setAttribute('aria-expanded',String(open));$('italyArrow').textContent=open?'▴':'▾';$('italyPanel').hidden=!open});
 document.querySelectorAll('.italy-competition').forEach(button=>button.addEventListener('click',()=>{const serie=button.dataset.competition==='serie-a'?'SERIE A':'SERIE B';$('competitionTitle').textContent=serie;$('competitionSubtitle').textContent='ITALIA · '+(serie==='SERIE A'?'PRIMA LIGĂ':'A DOUA LIGĂ');$('competitionPlaceholder').textContent='Ecranul '+serie+' este pregătit. Lista echipelor și datele vor fi conectate după verificarea motorului propriu al competiției.';show('competition')}));
