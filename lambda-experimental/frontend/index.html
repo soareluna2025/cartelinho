@@ -495,7 +495,8 @@ function renderTeamEvolution(matches){
  const step=plotWidth/chronological.length,candleWidth=Math.min(22,step*.48);
  chronological.forEach((match,index)=>{
   const previous=index?chronological[index-1].value:match.value;
-  const open=previous,close=match.value,candleHigh=numericLambda(match.lambda_high??match.lambda_max??match.high),candleLow=numericLambda(match.lambda_low??match.lambda_min??match.low);\n  const high=candleHigh===null?Math.max(open,close):Math.max(candleHigh,open,close),low=candleLow===null?Math.min(open,close):Math.min(candleLow,open,close);
+  const open=previous,close=match.value,candleHigh=numericLambda(match.lambda_high??match.lambda_max??match.high),candleLow=numericLambda(match.lambda_low??match.lambda_min??match.low);
+  const high=candleHigh===null?Math.max(open,close):Math.max(candleHigh,open,close),low=candleLow===null?Math.min(open,close):Math.min(candleLow,open,close);
   const x=left+step*(index+.5),color=close>=open?'#00d67d':'#ff5964';
   svg.append(svgNode('line',{x1:x,y1:y(high),x2:x,y2:y(low),stroke:color,'stroke-width':2}));
   const bodyY=Math.min(y(open),y(close)),bodyH=Math.max(4,Math.abs(y(open)-y(close)));
