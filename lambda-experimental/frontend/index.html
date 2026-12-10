@@ -182,13 +182,13 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
   </button>
 </section>
 <section id="home" class="hidden">
-  <header class="hdr"><button class="back" data-back="splash" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
+  <header class="hdr"><div class="logo">Λ <span>LAMBDA</span></div></header>
   <main>
     <section class="card" id="usaCard" aria-label="SUA">
-      <button class="usa-card-toggle" id="usaToggle" type="button" aria-expanded="true" aria-controls="usaPanel">
-        <span class="usa-country"><span style="font-size:27px" aria-hidden="true">🇺🇸</span><span class="title">SUA</span></span><span class="country-lambda" id="countryLambda">—</span><span class="chev" id="usaArrow" aria-hidden="true">▴</span>
+      <button class="usa-card-toggle" id="usaToggle" type="button" aria-expanded="false" aria-controls="usaPanel">
+        <span class="usa-country"><span style="font-size:27px" aria-hidden="true">🇺🇸</span><span class="title">SUA</span></span><span class="country-lambda" id="countryLambda">—</span><span class="chev" id="usaArrow" aria-hidden="true">▾</span>
       </button>
-      <div class="usa-card-content" id="usaPanel">
+      <div class="usa-card-content" id="usaPanel" hidden>
         <div id="standingsSections" aria-label="Clasamente MLS"></div>
       </div>
     </section>
@@ -298,8 +298,6 @@ async function loadOverview(){
  const data=r?.data??{};
  if(!r||r.database!=='connected_read_only'){
   $('standingsSections').replaceChildren(text('div','empty','Nu pot citi baza de date MLS. Verifică serviciul și sincronizarea Lambda.'));
-  $('syncWarning').textContent='Datele campionatului nu au putut fi încărcate.';
-  $('syncWarning').classList.add('visible');
  }else{
   const allStandings=await api('/mls/standings/all');
   const activeCount=Array.isArray(allStandings?.data)?allStandings.data.length:null;
@@ -307,14 +305,6 @@ async function loadOverview(){
  }
  const forecast=data.forecast_lambda_30d??{};
  $('countryLambda').textContent=lambdaText(forecast.lambda_total);
-
- $('lastUpdated').textContent='Actualizat la '+formatLocalDate(data.last_sync_success_at);
- const syncTime=data.last_sync_success_at?new Date(data.last_sync_success_at).getTime():0;
- const stale=!syncTime||Date.now()-syncTime>36*60*60*1000;
- $('syncWarning').classList.toggle('visible',stale);
- const calibrationDate=formatLocalDate(data.last_calibration_at);
- const calibrationText=data.last_calibration_status==='never_run'?'calibrarea nu a rulat încă':(data.last_calibration_status==='partial'?'rezultat parțial':(data.calibration_has_candidate?'există candidat':'nicio formulă mai bună'));
- $('calibrationLine').textContent='Ultima calibrare: '+calibrationDate+' – '+calibrationText;
 }
 function numericLambda(value){
  if(value===null||value===undefined||value==='')return null;
