@@ -422,15 +422,15 @@ function matchStatusLabel(code,detail,upcoming){
 function teamMatchCard(m,teamName,teamLogo,upcoming){
  const card=document.createElement('button');card.type='button';card.className='team-match';card.addEventListener('click',()=>openMatch(m.fixture_id));
  const meta=document.createElement('div');meta.className='team-match-meta';
- meta.append(text('span','',m.date??'—'),text('span','',m.venue??'—'));card.append(meta);
+ const statusLabel=matchStatusLabel(m.status_short,m.status_long,upcoming);
+ meta.append(text('span','',m.date??'—'),text('span',upcoming?'team-match-programmed':'',upcoming?statusLabel:(m.venue??'—')));card.append(meta);
  const grid=document.createElement('div');grid.className='team-match-grid';
  const side=(name,logo,value,selected)=>{const box=document.createElement('div');box.className=selected?'team-match-side selected':'team-match-side';box.append(crest(logo,name));box.append(text('div','team-match-name',name));box.append(text('div','team-match-lambda',lambdaText(value)));return box};
  const selectedAway=String(m.venue??'').trim().toLocaleLowerCase('ro-RO')==='deplasare'||String(m.venue??'').trim().toLowerCase()==='away';
  const homeSide=selectedAway?side(m.opponent,m.opponent_logo,m.lambda_opponent,false):side(teamName,teamLogo,m.lambda_team,true);
  const awaySide=selectedAway?side(teamName,teamLogo,m.lambda_team,true):side(m.opponent,m.opponent_logo,m.lambda_opponent,false);
  const center=document.createElement('div');center.className='team-match-center';
- const statusLabel=matchStatusLabel(m.status_short,m.status_long,upcoming);
- center.append(text('div',upcoming?'team-match-programmed':'team-match-score',upcoming?statusLabel:(m.score??'—')));
+ if(!upcoming)center.append(text('div','team-match-score',m.score??'—'));
  if(upcoming&&m.status_short&&m.status_short!=='NS'&&m.status_long)center.append(text('div','team-match-retro',m.status_long));
  center.append(text('div','team-match-total-label','Λ total'),text('div','team-match-total',lambdaText(m.lambda_total)));
  grid.append(homeSide,center,awaySide);card.append(grid);
