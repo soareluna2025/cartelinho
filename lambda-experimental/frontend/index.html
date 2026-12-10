@@ -117,11 +117,13 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 .match-event-assist{display:block;color:var(--mu2);font-size:8px;margin-top:1px}
 .match-event-icon{margin-right:2px}
 .match-stat-list{display:grid;gap:6px}
-.match-stat-compare{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;gap:5px;align-items:center;font-size:10px}
-.match-stat-compare .home{text-align:left;font-weight:800}
-.match-stat-compare .label{text-align:center;color:var(--mu2);font-size:9px;line-height:1.15}
-.match-stat-compare .away{text-align:right;font-weight:800}
-.match-stat-bars{grid-column:1/-1;display:flex;gap:3px;height:3px;margin-top:-3px}
+.match-stat-compare{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;grid-template-rows:22px 3px;column-gap:5px;row-gap:3px;align-items:center;min-height:28px;font-size:10px}
+.match-stat-compare .home,.match-stat-compare .label,.match-stat-compare .away{grid-row:1;min-width:0;height:22px;display:flex;align-items:center;line-height:1.15}
+.match-stat-compare .home{text-align:left;justify-content:flex-start;font-weight:800}
+.match-stat-compare .label{text-align:center;justify-content:center;color:var(--mu2);font-size:9px;line-height:11px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.match-stat-compare .away{text-align:right;justify-content:flex-end;font-weight:800}
+.match-stat-bars{grid-column:1/-1;grid-row:2;display:flex;gap:3px;height:3px;width:100%;overflow:hidden;margin:0}
+.match-stat-bars .home-bar,.match-stat-bars .away-bar{display:block;min-width:0;height:3px;flex:0 0 auto}
 .match-stat-bars .home-bar{background:#53617c;border-radius:4px 0 0 4px}
 .match-stat-bars .away-bar{background:var(--ac);border-radius:0 4px 4px 0}
 #teamLastSection,#teamNextSection{min-width:0}
@@ -561,13 +563,12 @@ function statCompareRow(home,label,away){
  const row=document.createElement('div');row.className='match-stat-compare';
  row.append(text('span','home',home??'—'),text('span','label',label),text('span','away',away??'—'));
  const h=statNumber(home),a=statNumber(away);
- if(h!==null||a!==null){
-  const total=Math.max((h??0)+(a??0),0.0001);
-  const bars=document.createElement('div');bars.className='match-stat-bars';
-  const hb=document.createElement('span');hb.className='home-bar';hb.style.width=((h??0)/total*100)+'%';
-  const ab=document.createElement('span');ab.className='away-bar';ab.style.width=((a??0)/total*100)+'%';
-  bars.append(hb,ab);row.append(bars);
- }
+ const total=Math.max((h??0)+(a??0),0.0001);
+ const bars=document.createElement('div');bars.className='match-stat-bars';
+ const hb=document.createElement('span');hb.className='home-bar';hb.style.width=((h??0)/total*100)+'%';
+ const ab=document.createElement('span');ab.className='away-bar';ab.style.width=((a??0)/total*100)+'%';
+ if(h===null&&a===null){hb.style.width='50%';ab.style.width='50%';hb.style.opacity='.2';ab.style.opacity='.2'}
+ bars.append(hb,ab);row.append(bars);
  return row;
 }
 function poissonSeries(lambda,maxGoals=12){
