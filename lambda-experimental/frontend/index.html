@@ -227,8 +227,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
     </section>
     <section id="teamEvolutionPanel" hidden>
       <div class="card evolution-card">
-        <div class="evolution-caption">EVOLUȚIA LAMBDA · ULTIMELE MECIURI</div>
-        <div class="evolution-range"><button id="evolutionLast5" class="active" type="button" aria-pressed="true">ULTIMELE 5</button><button id="evolutionLast10" type="button" aria-pressed="false" disabled>ULTIMELE 10</button></div>
+        <div class="evolution-range"><button id="evolutionLast5" class="active" type="button" aria-pressed="true">ULTIMELE 5 MECIURI</button><button id="evolutionLast10" type="button" aria-pressed="false" disabled>ULTIMELE 10 MECIURI</button></div>
         <div id="teamEvolutionChart"></div>
         <div class="evolution-legend">
           <span><i class="evolution-dot up"></i> CREȘTERE</span>
@@ -526,7 +525,7 @@ async function loadTeam(id,name){
 }
 
 function matchNumber(value){return typeof value==='number'?value.toFixed(2).replace('.',','):'—'}
-function matchSection(title,content){const card=document.createElement('section');card.className='card match-section';card.append(text('h2','',title),content);return card}
+function matchSection(title,content){const card=document.createElement('section');card.className='card match-section';if(title)card.append(text('h2','',title));card.append(content);return card}
 function eventPresentation(event){
  const icons={goal:'⚽',penalty:'⚽',own_goal:'⚽',penalty_missed:'✕',yellow_card:'🟨',red_card:'🟥',substitution:'⇄',shootout:'⚽',other:'•'};
  const labels={goal:'Gol',penalty:'Penalty',own_goal:'Autogol',penalty_missed:'Penalty ratat',yellow_card:'Cartonaș galben',red_card:'Cartonaș roșu',substitution:'Schimbare',shootout:'Departajare',other:event.detail??event.event_type??'Eveniment'};
@@ -607,7 +606,7 @@ function renderMatchContext(d,root){
  if(events.length){
   const timeline=document.createElement('div');timeline.className='match-events';
   events.forEach(event=>timeline.append(eventRow(event)));
-  root.append(matchSection('EVENIMENTE MECI',timeline));
+  root.append(matchSection('',timeline));
  }
  const home=d.statistics?.home??{},away=d.statistics?.away??{};
  const fields=[
@@ -635,7 +634,7 @@ function renderMatchContext(d,root){
   if((h===null||h===undefined||h==='')&&(a===null||a===undefined||a===''))return;
   stats.append(statCompareRow(h??'—',label,a??'—'));count++;
  });
- if(count)root.append(matchSection('STATISTICI MECI',stats));
+ if(count)root.append(matchSection('',stats));
 }
 async function openMatch(fixtureId){
  if(!fixtureId)return;
@@ -664,23 +663,23 @@ async function openMatch(fixtureId){
  [['Λ GAZDE',homeLambda],['Λ TOTAL',totalLambda],['Λ OASPEȚI',awayLambda]].forEach(([label,value])=>{
   const cell=document.createElement('div');cell.append(text('span','lbl',label),text('b','',lambdaText(value)));values.append(cell)
  });
- root.append(matchProbabilitySection('LAMBDA',values));
+ root.append(matchProbabilitySection('',values));
  const probabilities=calculateMatchProbabilities(homeLambda,awayLambda);
  if(!probabilities){root.append(text('div','card empty','Probabilitățile nu pot fi calculate fără valori Lambda valide.'));return}
  const resultGrid=document.createElement('div');resultGrid.className='match-prob-grid';
  [['1',probabilities.oneXtwo[0]],['X',probabilities.oneXtwo[1]],['2',probabilities.oneXtwo[2]]].forEach(([label,value])=>resultGrid.append(probabilityRow(label,value)));
- root.append(matchProbabilitySection('1 · X · 2',resultGrid));
+ root.append(matchProbabilitySection('',resultGrid));
  const overGrid=document.createElement('div');overGrid.className='over-grid';
  [['OVER 0.5',probabilities.over[0]],['OVER 1.5',probabilities.over[1]],['OVER 2.5',probabilities.over[2]]].forEach(([label,value])=>{
   const cell=document.createElement('div');cell.className='over-cell';cell.append(text('span','',label),text('b','',percentage(value)));overGrid.append(cell)
  });
- root.append(matchProbabilitySection('PROBABILITATE GOLURI',overGrid));
+ root.append(matchProbabilitySection('',overGrid));
  const scoreGrid=document.createElement('div');scoreGrid.className='scoreline-grid';
  probabilities.scores.forEach(score=>{
   const cell=document.createElement('div');cell.className='scoreline-cell';
   cell.append(text('b','',score.home+' : '+score.away),text('span','',percentage(score.p)));scoreGrid.append(cell)
  });
- root.append(matchProbabilitySection('4 SCORURI PROBABILE',scoreGrid));
+ root.append(matchProbabilitySection('',scoreGrid));
 }
 $('matchBack').addEventListener('click',()=>{show('team');requestAnimationFrame(()=>window.scrollTo(0,teamScrollY))});
 $('teamTabOverview').addEventListener('click',()=>setTeamTab('overview'));
