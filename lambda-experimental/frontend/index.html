@@ -567,8 +567,11 @@ function statCompareRow(home,label,away){
  const bars=document.createElement('div');bars.className='match-stat-bars';
  const hb=document.createElement('span');hb.className='home-bar';hb.style.width=((h??0)/total*100)+'%';
  const ab=document.createElement('span');ab.className='away-bar';ab.style.width=((a??0)/total*100)+'%';
- if(h!==null||a!==null){
-  if((h??0)!==0||(a??0)!==0)bars.append(hb,ab);
+ if(h===0&&a===0){
+  ab.style.width='100%';
+  bars.append(ab);
+ }else if(h!==null||a!==null){
+  bars.append(hb,ab);
  }
  row.append(bars);
  return row;
