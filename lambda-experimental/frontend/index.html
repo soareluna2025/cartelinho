@@ -635,6 +635,12 @@ function renderMatchContext(d,root){
   stats.append(statCompareRow(h??'—',label,a??'—'));count++;
  });
  if(count)root.append(matchSection('',stats));
+ const xg=d.xg??{},xgStats=document.createElement('div');xgStats.className='match-stat-list';let xgCount=0;
+ [['xG ALOHA',xg.match_stats],['xG ASA',xg.asa]].forEach(([label,values])=>{
+  if(!values||((values.home===null||values.home===undefined)&&(values.away===null||values.away===undefined)))return;
+  xgStats.append(statCompareRow(matchNumber(statNumber(values.home)),label,matchNumber(statNumber(values.away))));xgCount++;
+ });
+ if(xgCount)root.append(matchSection('',xgStats));
 }
 async function openMatch(fixtureId){
  if(!fixtureId)return;
