@@ -303,7 +303,7 @@ function renderSections(_sections){
   const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Logo MLS';
   const body=document.createElement('span');body.className='grow';
   body.append(text('span','title',section.name));
-  const count=text('span','section-count',section.count);
+  const count=text('span','sub section-count',section.id==='all'?'30 de echipe · ordonate după Λ':section.count);
   const arrow=text('span','chev','›');arrow.setAttribute('aria-hidden','true');
   button.append(logo,body,count,arrow);
   button.addEventListener('click',()=>loadStandings(section.id,section.name,true,section.mode));
