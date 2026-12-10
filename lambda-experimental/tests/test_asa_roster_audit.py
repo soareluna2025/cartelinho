@@ -47,7 +47,7 @@ def test_audit_does_not_invent_missing_injuries_or_suspensions():
         players=[],
         participation=[],
         managers=[],
-        games=[],
+        games=[{"home_team_id": "t1", "date_time_utc": "2026-01-01T00:00:00Z"}],
     )
     assert report["teams"][0]["players_with_season_statistics"] == 0
     assert report["coverage_interpretation"]["injuries"].startswith("not_documented")
@@ -83,7 +83,7 @@ def test_active_season_team_count_ignores_historical_directory_entries():
         2026, teams, [], [], [], games
     )
     assert report["asa_team_directory_rows_returned"] == 31
-    assert report["season_teams_identified_from_2026_games_or_player_statistics"] == 30
+    assert report["season_teams_identified_from_games_or_player_statistics"] == 30
     assert report["all_30_teams_present_in_asa"] is True
 
 
