@@ -227,7 +227,7 @@ if [[ "${LAMBDA_FRONTEND_ONLY:-0}" == 1 ]]; then
     chmod --reference="$LIVE_HTML" "$TMP_HTML"
     mv -f "$TMP_HTML" "$LIVE_HTML"
 
-    if ! RESPONSE=$(curl --silent --show-error --fail --max-time 20 http://127.0.0.1:8502/); then
+    if ! RESPONSE=$(curl --silent --show-error --fail --retry 2 --retry-all-errors --retry-delay 1 --max-time 20 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' http://127.0.0.1:8502/); then
         cp -a "$BACKUP_DIR/index.html" "$LIVE_HTML"
         fail "Frontend-only HTTP verification failed; previous HTML was restored."
     fi
