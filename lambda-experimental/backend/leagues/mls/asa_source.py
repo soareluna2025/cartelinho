@@ -26,6 +26,8 @@ _ALLOWED_ENDPOINTS = {
     "teams/xgoals",
     "players",
     "players/xgoals",
+    "players/goals-added",
+    "managers",
     "goalkeepers/xgoals",
 }
 _MAX_RESPONSE_BYTES = 20 * 1024 * 1024
@@ -40,7 +42,7 @@ def _rows(payload: Any) -> list[dict[str, Any]]:
     if isinstance(payload, list):
         return [item for item in payload if isinstance(item, dict)]
     if isinstance(payload, dict):
-        for key in ("data", "results", "items", "games", "xgoals", "teams", "players"):
+        for key in ("data", "results", "items", "games", "xgoals", "teams", "players", "managers", "summary"):
             value = payload.get(key)
             if isinstance(value, list):
                 return [item for item in value if isinstance(item, dict)]
@@ -157,3 +159,22 @@ def source_status(season: int) -> dict[str, Any]:
             "has not yet been performed."
         ),
     }
+
+
+
+def get_players() -> dict[str, Any]:
+    """Return ASA player identity, biography and position records."""
+    return fetch_asa("players")
+
+
+def get_player_team_season(season: int) -> dict[str, Any]:
+    """Return player participation grouped by team and season, not a full roster."""
+    return fetch_asa(
+        "players/goals-added",
+        {"season_name": season, "split_by_teams": True, "split_by_seasons": True},
+    )
+
+
+def get_managers() -> dict[str, Any]:
+    """Return ASA manager identity records."""
+    return fetch_asa("managers")
