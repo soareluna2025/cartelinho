@@ -210,7 +210,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#teams button.team").first.locator(".name")).to_have_text("Lambda Team 1")
         expect(page.locator("#teams button.team").first.locator(".metric-value.total")).to_have_text("2,50")
         expect(page.locator("#teams button.team").first.locator(".pos")).to_have_text("1")
-        page.locator('[data-back="home"]').click()
+        page.locator('#conference [data-back="home"]').click()
         page.locator("#openWest").click()
         expect(page.locator("#conference")).to_be_visible()
         expect(page.locator("#conferenceTitle")).to_have_text("MLS VEST")
