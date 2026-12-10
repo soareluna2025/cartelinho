@@ -239,7 +239,7 @@ def test_mobile_usa_expand_conferences_team_and_screenshots():
         expect(page.locator("#teamLambda")).to_have_text("Λ 1,38")
         expect(page.locator("#teamLastTitle")).to_have_text("ULTIMELE 5")
         expect(page.locator("#teamNextTitle")).to_have_text("URMĂTOARELE 3")
-        assert page.locator("#team main > section").evaluate_all(
+        assert page.locator("#teamOverviewPanel > section").evaluate_all(
             "(sections) => sections.map(section => section.id).join(',')"
         ) == "teamNextSection,teamLastSection"
         expect(page.locator("#teamLastMatches .team-match")).to_have_count(1)
