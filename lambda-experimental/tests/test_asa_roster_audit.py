@@ -28,6 +28,7 @@ def test_audit_maps_player_profiles_and_latest_observed_manager():
                 "away_manager_id": "m1",
             },
         ],
+        include_players=True,
     )
 
     club = report["teams"][0]
