@@ -131,7 +131,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
  .conference-heading .mls-heading-logo{width:34px;height:34px;object-fit:contain;flex:0 0 34px}
  .conference-heading .title{margin:0;flex:1;min-width:0}
  .conference-heading .team-count{font-size:12px;font-weight:900;color:var(--ac);white-space:nowrap}
-.team-row{display:grid!important;grid-template-columns:18px 28px minmax(0,1fr) 42px 42px 42px;gap:5px;padding:10px 8px!important;align-items:center}
+.team-row{display:grid!important;grid-template-columns:18px 28px minmax(0,1fr) 52px;gap:5px;padding:10px 8px!important;align-items:center}
 .team-row .crest,.team-row .crest img{width:28px;height:28px}
 .team-row .pos{width:auto}
 .team-row .name{font-size:11px;line-height:1.2}
@@ -332,14 +332,10 @@ async function loadTeamMetrics(teamId){
  return summary;
 }
 function teamCard(t){
- const b=document.createElement('button');b.className='row team team-row';b.type='button';b.dataset.metricTeam=String(t.id);
+ const b=document.createElement('button');b.className='row team team-row';b.type='button';
  b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));
  b.append(text('span','grow name',t.name));
  b.append(metricCell('Λ',numericLambda(t.lambda),true));
- const attack=metricCell('ATAC',null),defence=metricCell('DEF',null);
- attack.querySelector('.metric-value').dataset.metric='attack';
- defence.querySelector('.metric-value').dataset.metric='defence';
- b.append(attack,defence);
  b.addEventListener('click',()=>loadTeam(t.id,t.name));
  return b;
 }
@@ -373,7 +369,7 @@ async function loadStandings(which,displayName,available=true,mode='official'){
  if(!available){empty(box,'Clasamentul nu este disponibil încă.');show('conference');return}
  const r=await api('/mls/standings/'+encodeURIComponent(which));const rows=r?.data??[];
  if(r?.database==='unavailable'||!rows.length){empty(box,'Clasamentul nu este disponibil momentan.')}
- else{rows.forEach(t=>box.append(teamCard(t)));observeStandingsMetrics(box)}
+ else{rows.forEach(t=>box.append(teamCard(t)))}
  show('conference');
 }
 function matchStatusLabel(code,detail,upcoming){
