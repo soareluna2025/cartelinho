@@ -501,9 +501,9 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "xG Aloha" not in html and "xG ASA" not in html
     assert "Λ GAZDE" in html and "Λ TOTAL" in html and "Λ OASPEȚI" in html
     assert "HT:'PAUZĂ'" in html
-    assert "'STATISTICI'" in html
-    assert "'FORMĂ, ULTIMELE 5'" in html
-    assert "'MECIURI DIRECTE'" in html
+    assert 'id="teamTabOverview"' in html and ">PREZENTARE</button>" in html
+    assert 'id="teamTabEvolution"' in html and ">EVOLUȚIE</button>" in html
+    assert "EVOLUȚIA LAMBDA · ULTIMELE MECIURI" in html
     assert 'id="teamLastTitle">ULTIMELE 5</h2>' in html
     assert 'id="teamNextTitle">URMĂTOARELE 3</h2>' in html
     assert "Formula Lambda" not in html
