@@ -375,36 +375,42 @@ function observeStandingsMetrics(box){
 async function loadStandings(which,displayName,available=true,mode='official'){
  lastConference=which;lastGroupName=displayName;
  $('conferenceTitle').textContent=displayName;
- $('conferenceTeamCount').textContent=which==='all'?'30/30':which==='west'||which==='east'?'15/15':'';
  const box=$('teams');
  box.replaceChildren();
+ box.style.cssText='display:block;visibility:visible;opacity:1;min-height:24px';
  show('conference');
+ $('conferenceTeamCount').textContent='Se încarcă…';
  if(!available){empty(box,'Clasamentul nu este disponibil încă.');return}
  empty(box,'Se încarcă clasamentul…');
  try{
-  const response=await api('/mls/standings/'+encodeURIComponent(which));
+  const response=await fetch('/api/v1/mls/standings/'+encodeURIComponent(which),{cache:'no-store',headers:{'Accept':'application/json'}});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const payload=await response.json();
   if(lastConference!==which)return;
-  const rows=Array.isArray(response?.data)?response.data:[];
+  const rows=Array.isArray(payload?.data)?payload.data:[];
   if(!rows.length){
-   empty(box,'Clasamentul '+displayName+' nu a returnat echipe. Reîncearcă.');
+   $('conferenceTeamCount').textContent='0 echipe';
+   empty(box,'API-ul a răspuns, dar nu a trimis echipe pentru '+displayName+'.');
    return;
   }
-  const fragment=document.createDocumentFragment();
+  $('conferenceTeamCount').textContent=rows.length+' echipe';
   rows.forEach(team=>{
-   try{fragment.append(teamCard(team))}
+   let row;
+   try{row=teamCard(team)}
    catch(error){
-    const row=document.createElement('div');
-    row.className='row team team-row';
-    row.style.cssText='display:grid;grid-template-columns:24px minmax(0,1fr) 48px;align-items:center;gap:8px;width:100%;padding:10px 8px';
+    row=document.createElement('div');
     row.append(text('span','pos',team.position??'—'),text('span','name',team.name??'Echipă indisponibilă'),text('b','metric-value total',lambdaText(team.lambda)));
-    fragment.append(row);
    }
+   row.style.cssText+=';display:grid!important;visibility:visible!important;opacity:1!important;position:relative;width:100%;min-height:48px;grid-template-columns:24px 28px minmax(0,1fr) 42px 42px 42px;align-items:center;gap:5px;padding:9px 8px;color:#f0f4ff;background:transparent';
+   box.appendChild(row);
   });
-  box.replaceChildren(fragment);
-  box.style.display='block';
-  try{observeStandingsMetrics(box)}catch(_){}
+  if(!box.children.length)empty(box,'Nu s-au putut construi rândurile echipelor.');
+  try{observeStandingsMetrics(box)}catch(error){}
  }catch(error){
-  if(lastConference===which)empty(box,'Eroare la afișarea clasamentului. Apasă din nou pe '+displayName+'.');
+  if(lastConference===which){
+   $('conferenceTeamCount').textContent='Eroare';
+   empty(box,'Nu pot încărca echipele: '+String(error?.message||error));
+  }
  }
 }
 function matchStatusLabel(code,detail,upcoming){
