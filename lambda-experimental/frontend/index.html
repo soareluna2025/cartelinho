@@ -273,9 +273,10 @@ function renderSections(_sections,activeCount,lastSync){
   button.id=section.id==='all'?'openLambda':section.id==='west'?'openWest':'openEast';
   button.dataset.group=section.id;button.style.width='100%';
   button.setAttribute('aria-label',section.name);
+  const logo=document.createElement('img');logo.className='mls-logo';logo.src=MLS_LOGO_URL;logo.alt='Logo MLS';logo.loading='lazy';
   const label=text('span','grow title',section.name);
   const arrow=text('span','chev','›');arrow.setAttribute('aria-hidden','true');
-  button.append(label,arrow);
+  button.append(logo,label,arrow);
   button.addEventListener('click',()=>loadStandings(section.id,section.name,true,section.id==='all'?'lambda':'official'));
   container.append(button);
  });
