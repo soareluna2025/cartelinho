@@ -118,4 +118,6 @@ Auditul exploratoriu ASA se execută separat, la cerere, fără conexiuni Postgr
 PYTHONPATH=/opt/lambda-experimental/current /opt/lambda-experimental/.venv/bin/python -m backend.leagues.mls.roster_audit --season 2026
 ```
 
+Pentru a include toate înregistrările jucătorilor, nu doar un eșantion de cinci pe echipă, adaugă `--include-players`.
+
 Raportul compară cele 30 de echipe identificate în meciurile sezonului cu profilurile jucătorilor, înregistrările de participare pe echipă și antrenorii observați în ultimul meci ASA disponibil. Participarea statistică nu este echivalentă cu lotul oficial complet; antrenorul observat nu este automat confirmat ca actual. Catalogul ASA consultat nu documentează endpointuri pentru accidentări, suspendări sau praguri de cartonașe. Auditul nu modifică Elefant, baza Lambda, fișiere sau servicii.
