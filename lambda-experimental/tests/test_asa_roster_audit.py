@@ -1,4 +1,4 @@
-from backend.leagues.mls import roster_audit
+from backend.leagues.mls import asa_source, roster_audit
 
 
 def test_audit_maps_player_profiles_and_latest_observed_manager():
@@ -70,3 +70,26 @@ def test_audit_uses_latest_game_date_for_each_team():
         ],
     )
     assert report["teams"][0]["last_manager_observed"]["manager_name"] == "Later Coach"
+
+
+def test_active_season_team_count_ignores_historical_directory_entries():
+    teams = [{"team_id": f"t{i}", "team_name": f"Club {i}"} for i in range(31)]
+    games = [
+        {"home_team_id": f"t{i}", "date_time_utc": "2026-10-01T00:00:00Z"}
+        for i in range(30)
+    ]
+    report = roster_audit.build_asa_roster_audit(
+        2026, teams, [], [], [], games
+    )
+    assert report["asa_team_directory_rows_returned"] == 31
+    assert report["season_teams_identified_from_2026_games_or_player_statistics"] == 30
+    assert report["all_30_teams_present_in_asa"] is True
+
+
+def test_asa_response_parser_prefers_summary_over_other_nested_lists():
+    payload = {
+        "summary": [{"player_id": "p1", "team_id": "t1"}],
+        "players": [{"unrelated": True}],
+    }
+    rows = asa_source._rows(payload)
+    assert rows == [{"player_id": "p1", "team_id": "t1"}]
