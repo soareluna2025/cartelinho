@@ -125,6 +125,53 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 .match-stat-bars .home-bar{background:#53617c;border-radius:4px 0 0 4px}
 .match-stat-bars .away-bar{background:var(--ac);border-radius:0 4px 4px 0}
 #teamLastSection,#teamNextSection{min-width:0}
+
+/* MLS standings: total Lambda plus recent match attack/defence Lambda */
+.standings-legend{display:grid;grid-template-columns:18px 28px minmax(0,1fr) 42px 42px 42px;gap:5px;align-items:center;padding:8px 8px 6px;color:var(--mu);font-size:8px;font-weight:900;letter-spacing:.35px;text-align:center}
+.standings-legend span:nth-child(3){text-align:left}
+.standings-note{padding:0 10px 9px;color:var(--mu);font-size:9px;line-height:1.35}
+.team-row{display:grid!important;grid-template-columns:18px 28px minmax(0,1fr) 42px 42px 42px;gap:5px;padding:10px 8px!important;align-items:center}
+.team-row .crest,.team-row .crest img{width:28px;height:28px}
+.team-row .pos{width:auto}
+.team-row .name{font-size:11px;line-height:1.2}
+.metric-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0}
+.metric-label{font-size:7px;line-height:1;color:var(--mu);font-weight:800}
+.metric-value{font-size:11px;line-height:1.2;font-weight:900;color:var(--mu2);white-space:nowrap}
+.metric-value.total{color:var(--ac)}
+.team-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;background:#0b111c;border:1px solid var(--bor);border-radius:13px;margin:2px 0 14px}
+.team-tab{padding:10px 8px;border-radius:9px;text-align:center;font-size:10px;font-weight:900;letter-spacing:.7px;color:var(--mu2)}
+.team-tab.active{background:var(--ac2);color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac3)}
+.team-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:14px 6px;text-align:center}
+.team-metric{min-width:0;border-right:1px solid var(--bor)}
+.team-metric:last-child{border-right:0}
+.team-metric b{display:block;font-size:21px;font-weight:900;color:var(--ac);margin-top:5px}
+.team-metric small{display:block;color:var(--mu);font-size:8px;font-weight:800;letter-spacing:.4px;margin-top:4px}
+.team-metric-note{padding:0 10px 11px;text-align:center;color:var(--mu);font-size:9px}
+.evolution-card{padding:12px 10px 10px}
+.evolution-caption{font-size:10px;font-weight:900;color:var(--mu2);letter-spacing:.8px;padding:2px 4px 8px}
+.evolution-legend{display:flex;justify-content:center;gap:16px;color:var(--mu2);font-size:9px;padding:5px 0 2px}
+.evolution-legend span{display:flex;align-items:center;gap:5px}
+.evolution-dot{width:8px;height:8px;border-radius:2px;display:inline-block}
+.evolution-dot.up{background:#00d67d}.evolution-dot.down{background:#ff5964}
+.candle-chart{display:block;width:100%;height:auto;overflow:visible}
+.candle-grid{stroke:rgba(255,255,255,.09);stroke-width:1}
+.candle-axis{fill:var(--mu);font-size:9px}
+.match-prob-grid{display:grid;gap:10px}
+.prob-row{display:grid;grid-template-columns:38px minmax(0,1fr) 48px;align-items:center;gap:8px}
+.prob-label{font-size:11px;font-weight:900;color:var(--mu2)}
+.prob-track{height:7px;background:#1a2638;border-radius:8px;overflow:hidden}
+.prob-fill{height:100%;background:var(--ac);border-radius:8px}
+.prob-value{text-align:right;font-size:12px;font-weight:900;color:var(--tx)}
+.over-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.over-cell{background:var(--sur2);border:1px solid var(--bor);border-radius:11px;padding:11px 5px;text-align:center}
+.over-cell span{display:block;font-size:9px;color:var(--mu2);font-weight:800}
+.over-cell b{display:block;font-size:17px;color:var(--ac);margin-top:5px}
+.scoreline-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.scoreline-cell{display:flex;justify-content:space-between;align-items:center;background:var(--sur2);border:1px solid var(--bor);border-radius:10px;padding:11px 12px}
+.scoreline-cell b{font-size:16px;font-weight:900}
+.scoreline-cell span{font-size:12px;color:var(--ac);font-weight:900}
+@media(max-width:350px){.standings-legend,.team-row{grid-template-columns:16px 25px minmax(0,1fr) 36px 36px 36px;gap:4px}.team-row .name{font-size:10px}.metric-value{font-size:10px}}
+
 @media(min-width:521px){main{padding-top:18px}}
 </style>
 </head>
@@ -172,7 +219,14 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 
 <section id="conference" class="hidden">
   <header class="hdr"><button class="back" data-back="home" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
-  <main><h1 id="conferenceTitle" class="title" style="margin:8px 6px 14px"></h1><div class="card list" id="teams"></div></main>
+  <main>
+    <h1 id="conferenceTitle" class="title" style="margin:8px 6px 8px"></h1>
+    <div class="card" style="padding:0 0 2px">
+      <div class="standings-legend"><span>#</span><span></span><span>ECHIPĂ</span><span>Λ</span><span>ATAC</span><span>DEF</span></div>
+      <div class="standings-note">Atac și apărare: media Lambda proprie și a adversarului din ultimele 5 meciuri disponibile.</div>
+      <div class="list" id="teams"></div>
+    </div>
+  </main>
 </section>
 <section id="competition" class="hidden">
   <header class="hdr"><button class="back" data-back="home" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
@@ -185,15 +239,35 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 <section id="team" class="hidden">
   <header class="hdr"><button class="back" id="teamBack" aria-label="Înapoi">‹</button><div id="teamHeader"><span class="crest head" id="teamHeaderCrest"></span><span class="team-header-name" id="teamName">—</span><span class="team-header-lambda" id="teamLambda">—</span></div></header>
   <main>
-    <section id="teamNextSection" hidden>
-      <h2 id="teamNextTitle">URMĂTOARELE 3</h2>
-      <div class="card team-matches" id="teamNextMatches"></div>
+    <div class="team-tabs" role="tablist" aria-label="Profil echipă">
+      <button class="team-tab active" id="teamTabOverview" type="button" role="tab" aria-selected="true">PREZENTARE</button>
+      <button class="team-tab" id="teamTabEvolution" type="button" role="tab" aria-selected="false">EVOLUȚIE</button>
+    </div>
+    <section id="teamOverviewPanel">
+      <div class="card">
+        <div class="team-metrics" id="teamMetrics"></div>
+        <div class="team-metric-note">ATAC și apărare: media Lambda proprie / adversar din ultimele 5 meciuri disponibile.</div>
+      </div>
+      <section id="teamNextSection" hidden>
+        <h2 id="teamNextTitle">URMĂTOARELE 3</h2>
+        <div class="card team-matches" id="teamNextMatches"></div>
+      </section>
+      <section id="teamLastSection" hidden>
+        <h2 id="teamLastTitle">ULTIMELE 5</h2>
+        <div class="card team-matches" id="teamLastMatches"></div>
+      </section>
+      <div class="card empty" id="teamScheduleEmpty" hidden></div>
     </section>
-    <section id="teamLastSection" hidden>
-      <h2 id="teamLastTitle">ULTIMELE 5</h2>
-      <div class="card team-matches" id="teamLastMatches"></div>
+    <section id="teamEvolutionPanel" hidden>
+      <div class="card evolution-card">
+        <div class="evolution-caption">EVOLUȚIA LAMBDA · ULTIMELE MECIURI</div>
+        <div id="teamEvolutionChart"></div>
+        <div class="evolution-legend">
+          <span><i class="evolution-dot up"></i> CREȘTERE</span>
+          <span><i class="evolution-dot down"></i> SCĂDERE</span>
+        </div>
+      </div>
     </section>
-    <div class="card empty" id="teamScheduleEmpty" hidden></div>
   </main>
 </section>
 <section id="match" class="hidden">
@@ -203,6 +277,8 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 <script>
 const screens=['splash','home','conference','competition','team','match'];
 let current='splash',lastConference='west',lastGroupName='MLS Vest',selectedTeamId=null,teamReturn='conference',teamScrollY=0;
+const teamMetricCache=new Map();
+let standingsMetricObserver=null;
 const $=id=>document.getElementById(id);
 function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));current=id;window.scrollTo(0,0)}
 async function api(path){try{const r=await fetch('/api/v1'+path);if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}catch(_){return null}}
@@ -260,8 +336,83 @@ async function loadOverview(){
  const calibrationText=data.last_calibration_status==='never_run'?'calibrarea nu a rulat încă':(data.last_calibration_status==='partial'?'rezultat parțial':(data.calibration_has_candidate?'există candidat':'nicio formulă mai bună'));
  $('calibrationLine').textContent='Ultima calibrare: '+calibrationDate+' – '+calibrationText;
 }
-function teamCard(t,mode='lambda'){const b=document.createElement('button');b.className='row team';b.type='button';b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));const name=text('span','grow name',t.name);b.append(name);if(mode==='lambda')b.append(text('span','pill',t.lambda??'—'));b.addEventListener('click',()=>loadTeam(t.id,t.name));return b}
-async function loadStandings(which,displayName,available=true,mode='official'){lastConference=which;lastGroupName=displayName;$('conferenceTitle').textContent=displayName;const box=$('teams');box.replaceChildren();if(!available){empty(box,'Clasamentul nu este disponibil încă.');show('conference');return}const r=await api('/mls/standings/'+encodeURIComponent(which));const rows=r?.data??[];if(r?.database==='unavailable'||!rows.length){empty(box,'Clasamentul nu este disponibil momentan.');}else rows.forEach(t=>box.append(teamCard(t,mode)));show('conference')}
+function numericLambda(value){
+ if(value===null||value===undefined||value==='')return null;
+ const n=Number(String(value).replace(',','.'));
+ return Number.isFinite(n)?n:null;
+}
+function average(values){const valid=values.filter(v=>Number.isFinite(v));return valid.length?valid.reduce((a,b)=>a+b,0)/valid.length:null}
+function summarizeTeamLambdas(matches){
+ const attack=[],defence=[];
+ (matches??[]).forEach(match=>{
+  const own=numericLambda(match.lambda_team),opponent=numericLambda(match.lambda_opponent);
+  if(own!==null)attack.push(own);
+  if(opponent!==null)defence.push(opponent);
+ });
+ return {attack:average(attack),defence:average(defence),sample:Math.min(attack.length,defence.length)};
+}
+function metricCell(label,value,isTotal=false){
+ const cell=document.createElement('span');cell.className='metric-cell';
+ cell.append(text('span','metric-label',label),text('b','metric-value'+(isTotal?' total':''),value===null?'—':lambdaText(value)));
+ return cell;
+}
+function applyTeamMetricRow(row,summary){
+ const attack=row.querySelector('[data-metric="attack"]'),defence=row.querySelector('[data-metric="defence"]');
+ if(attack)attack.textContent=summary?.attack===null||summary?.attack===undefined?'—':lambdaText(summary.attack);
+ if(defence)defence.textContent=summary?.defence===null||summary?.defence===undefined?'—':lambdaText(summary.defence);
+}
+async function loadTeamMetrics(teamId){
+ const key=String(teamId);
+ if(teamMetricCache.has(key))return teamMetricCache.get(key);
+ const response=await api('/mls/teams/'+encodeURIComponent(key));
+ const summary=summarizeTeamLambdas(response?.data?.last_five??[]);
+ teamMetricCache.set(key,summary);
+ return summary;
+}
+function teamCard(t){
+ const b=document.createElement('button');b.className='row team team-row';b.type='button';b.dataset.metricTeam=String(t.id);
+ b.append(text('span','pos',t.position??'—'));b.append(crest(t.team_logo,t.name));
+ b.append(text('span','grow name',t.name));
+ b.append(metricCell('Λ',numericLambda(t.lambda),true));
+ const attack=metricCell('ATAC',null),defence=metricCell('DEF',null);
+ attack.querySelector('.metric-value').dataset.metric='attack';
+ defence.querySelector('.metric-value').dataset.metric='defence';
+ b.append(attack,defence);
+ b.addEventListener('click',()=>loadTeam(t.id,t.name));
+ return b;
+}
+function observeStandingsMetrics(box){
+ if(standingsMetricObserver)standingsMetricObserver.disconnect();
+ const rows=[...box.querySelectorAll('[data-metric-team]')];
+ if(!rows.length)return;
+ const hydrate=async row=>{
+  const id=row.dataset.metricTeam;
+  if(teamMetricCache.has(id)){applyTeamMetricRow(row,teamMetricCache.get(id));return}
+  const summary=await loadTeamMetrics(id);
+  applyTeamMetricRow(row,summary);
+ };
+ if('IntersectionObserver' in window){
+  standingsMetricObserver=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{
+    if(!entry.isIntersecting)return;
+    standingsMetricObserver.unobserve(entry.target);
+    hydrate(entry.target);
+   });
+  },{rootMargin:'180px'});
+  rows.forEach(row=>standingsMetricObserver.observe(row));
+ }else{
+  (async()=>{for(let i=0;i<rows.length;i+=4)await Promise.all(rows.slice(i,i+4).map(hydrate))})();
+ }
+}
+async function loadStandings(which,displayName,available=true,mode='official'){
+ lastConference=which;lastGroupName=displayName;$('conferenceTitle').textContent=displayName;
+ const box=$('teams');box.replaceChildren();
+ if(!available){empty(box,'Clasamentul nu este disponibil încă.');show('conference');return}
+ const r=await api('/mls/standings/'+encodeURIComponent(which));const rows=r?.data??[];
+ if(r?.database==='unavailable'||!rows.length){empty(box,'Clasamentul nu este disponibil momentan.')}
+ else{rows.forEach(t=>box.append(teamCard(t)));observeStandingsMetrics(box)}
+ show('conference');
+}
 function matchStatusLabel(code,detail,upcoming){
  const labels={NS:'PROGRAMAT',TBD:'DATĂ DE STABILIT',PST:'AMÂNAT',CANC:'ANULAT',ABD:'ABANDONAT',SUSP:'SUSPENDAT',INT:'ÎNTRERUPT','1H':'LIVE',HT:'PAUZĂ','2H':'LIVE',ET:'PRELUNGIRI',BT:'PAUZĂ PRELUNGIRI',P:'PENALTY',LIVE:'LIVE',FT:'TERMINAT',AET:'DUPĂ PRELUNGIRI',PEN:'DUPĂ PENALTY'};
  const key=String(code??(upcoming?'NS':'')).toUpperCase();
@@ -284,9 +435,70 @@ function teamMatchCard(m,teamName,teamLogo,upcoming){
  grid.append(homeSide,center,awaySide);card.append(grid);
  return card;
 }
-async function loadTeam(id,name){selectedTeamId=id;teamReturn='conference';teamScrollY=0;$('teamBack').onclick=()=>show(teamReturn);$('teamName').textContent=name??'—';$('teamLambda').textContent='Λ —';$('teamHeaderCrest').replaceChildren();$('teamLastSection').hidden=true;$('teamNextSection').hidden=true;$('teamScheduleEmpty').hidden=true;empty($('teamLastMatches'),'Se încarcă…');empty($('teamNextMatches'),'Se încarcă…');show('team');const r=await api('/mls/teams/'+encodeURIComponent(id));const d=r?.data;if(!d){$('teamScheduleEmpty').textContent='Meciurile nu sunt disponibile momentan.';$('teamScheduleEmpty').hidden=false;return}
- $('teamName').textContent=d.name??name??'—';$('teamLambda').textContent='Λ '+lambdaText(d.lambda);if(d.team_logo){const headImg=document.createElement('img');headImg.src=d.team_logo;headImg.alt=d.name??'';$('teamHeaderCrest').append(headImg)}
+function setTeamTab(tab){
+ const overview=tab==='overview';
+ $('teamOverviewPanel').hidden=!overview;$('teamEvolutionPanel').hidden=overview;
+ $('teamTabOverview').classList.toggle('active',overview);$('teamTabEvolution').classList.toggle('active',!overview);
+ $('teamTabOverview').setAttribute('aria-selected',String(overview));$('teamTabEvolution').setAttribute('aria-selected',String(!overview));
+}
+function renderTeamMetrics(teamLambda,matches){
+ const summary=summarizeTeamLambdas(matches);
+ const root=$('teamMetrics');root.replaceChildren();
+ const items=[['Λ TOTAL',numericLambda(teamLambda)],['Λ ATAC',summary.attack],['Λ APĂRARE',summary.defence]];
+ items.forEach(([label,value])=>{
+  const cell=document.createElement('div');cell.className='team-metric';
+  cell.append(text('span','lbl',label),text('b','',value===null?'—':lambdaText(value)));
+  if(label!=='Λ TOTAL')cell.append(text('small','',summary.sample+' / 5 MECIURI'));
+  root.append(cell);
+ });
+}
+function svgNode(tag,attrs={},content){
+ const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ Object.entries(attrs).forEach(([key,value])=>node.setAttribute(key,String(value)));
+ if(content!==undefined)node.textContent=content;
+ return node;
+}
+function renderTeamEvolution(matches){
+ const root=$('teamEvolutionChart');root.replaceChildren();
+ const chronological=(matches??[]).slice().reverse().map(m=>({...m,value:numericLambda(m.lambda_team)})).filter(m=>m.value!==null);
+ if(!chronological.length){empty(root,'Nu există valori Lambda suficiente pentru evoluție.');return}
+ const width=340,height=190,left=28,right=12,top=12,bottom=34;
+ const plotHeight=height-top-bottom,plotWidth=width-left-right;
+ const values=chronological.map(m=>m.value);
+ let min=Math.min(...values),max=Math.max(...values);
+ if(max-min<0.08){min-=0.08;max+=0.08}else{const pad=(max-min)*.18;min=Math.max(0,min-pad);max+=pad}
+ const y=value=>top+(max-value)/(max-min)*plotHeight;
+ const svg=svgNode('svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':'Grafic cu lumânări al evoluției Lambda pentru ultimele meciuri'});
+ for(let i=0;i<4;i++){
+  const yy=top+i*plotHeight/3,level=max-i*(max-min)/3;
+  svg.append(svgNode('line',{x1:left,y1:yy,x2:width-right,y2:yy,class:'candle-grid'}));
+  svg.append(svgNode('text',{x:left-5,y:yy+3,'text-anchor':'end',class:'candle-axis'},level.toFixed(2).replace('.',',')));
+ }
+ const step=plotWidth/chronological.length,candleWidth=Math.min(22,step*.48);
+ chronological.forEach((match,index)=>{
+  const previous=index?chronological[index-1].value:match.value;
+  const open=previous,close=match.value,high=Math.max(open,close),low=Math.min(open,close);
+  const x=left+step*(index+.5),color=close>=open?'#00d67d':'#ff5964';
+  svg.append(svgNode('line',{x1:x,y1:y(high),x2:x,y2:y(low),stroke:color,'stroke-width':2}));
+  const bodyY=Math.min(y(open),y(close)),bodyH=Math.max(4,Math.abs(y(open)-y(close)));
+  svg.append(svgNode('rect',{x:x-candleWidth/2,y:bodyY,width:candleWidth,height:bodyH,rx:2,fill:color,opacity:.92}));
+  svg.append(svgNode('text',{x,y:height-10,'text-anchor':'middle',class:'candle-axis'},String(match.date??'').slice(0,5)));
+ });
+ root.append(svg);
+}
+async function loadTeam(id,name){
+ selectedTeamId=id;teamReturn='conference';teamScrollY=0;$('teamBack').onclick=()=>show(teamReturn);
+ $('teamName').textContent=name??'—';$('teamLambda').textContent='Λ —';$('teamHeaderCrest').replaceChildren();
+ $('teamLastSection').hidden=true;$('teamNextSection').hidden=true;$('teamScheduleEmpty').hidden=true;
+ $('teamMetrics').replaceChildren();empty($('teamLastMatches'),'Se încarcă…');empty($('teamNextMatches'),'Se încarcă…');
+ setTeamTab('overview');show('team');
+ const r=await api('/mls/teams/'+encodeURIComponent(id));const d=r?.data;
+ if(!d){$('teamScheduleEmpty').textContent='Meciurile nu sunt disponibile momentan.';$('teamScheduleEmpty').hidden=false;return}
+ $('teamName').textContent=d.name??name??'—';$('teamLambda').textContent='Λ '+lambdaText(d.lambda);
+ if(d.team_logo){const headImg=document.createElement('img');headImg.src=d.team_logo;headImg.alt=d.name??'';$('teamHeaderCrest').append(headImg)}
  const last=d.last_five??[],next=d.next_three??[];
+ teamMetricCache.set(String(id),summarizeTeamLambdas(last));
+ renderTeamMetrics(d.lambda,last);renderTeamEvolution(last);
  $('teamLastMatches').replaceChildren();$('teamNextMatches').replaceChildren();
  $('teamLastSection').hidden=!last.length;$('teamNextSection').hidden=!next.length;
  last.forEach(m=>$('teamLastMatches').append(teamMatchCard(m,d.name??name??'—',d.team_logo,false)));
@@ -340,13 +552,42 @@ function statCompareRow(home,label,away){
  }
  return row;
 }
+function poissonSeries(lambda,maxGoals=12){
+ const rate=numericLambda(lambda);if(rate===null||rate<0)return null;
+ let probability=Math.exp(-rate);const values=[probability];
+ for(let goals=1;goals<=maxGoals;goals++){probability*=rate/goals;values.push(probability)}
+ const total=values.reduce((sum,value)=>sum+value,0);
+ return total>0?values.map(value=>value/total):null;
+}
+function percentage(value){return (value*100).toFixed(1).replace('.',',')+'%'}
+function matchProbabilitySection(title,content){return matchSection(title,content)}
+function probabilityRow(label,value){
+ const row=document.createElement('div');row.className='prob-row';
+ row.append(text('span','prob-label',label));
+ const track=document.createElement('div');track.className='prob-track';
+ const fill=document.createElement('div');fill.className='prob-fill';fill.style.width=Math.max(0,Math.min(100,value*100))+'%';track.append(fill);
+ row.append(track,text('b','prob-value',percentage(value)));return row;
+}
+function calculateMatchProbabilities(homeLambda,awayLambda){
+ const home=poissonSeries(homeLambda),away=poissonSeries(awayLambda);
+ if(!home||!away)return null;
+ let p1=0,px=0,p2=0;const scores=[];
+ for(let h=0;h<home.length;h++)for(let a=0;a<away.length;a++){
+  const p=home[h]*away[a];
+  if(h>a)p1+=p;else if(h===a)px+=p;else p2+=p;
+  if(h<=9&&a<=9)scores.push({home:h,away:a,p});
+ }
+ const resultTotal=p1+px+p2,totalLambda=numericLambda(homeLambda)+numericLambda(awayLambda);
+ const total=poissonSeries(totalLambda,12);
+ const over=threshold=>1-total.slice(0,threshold).reduce((sum,value)=>sum+value,0);
+ scores.sort((a,b)=>b.p-a.p);
+ return {oneXtwo:[p1/resultTotal,px/resultTotal,p2/resultTotal],over:[over(1),over(2),over(3)],scores:scores.slice(0,4)};
+}
 async function openMatch(fixtureId){
  if(!fixtureId)return;
  teamScrollY=window.scrollY;
- $('matchContent').replaceChildren(text('div','card empty','Se încarcă…'));
- show('match');
- const response=await api('/mls/matches/'+encodeURIComponent(fixtureId));
- const d=response?.data;
+ $('matchContent').replaceChildren(text('div','card empty','Se încarcă…'));show('match');
+ const response=await api('/mls/matches/'+encodeURIComponent(fixtureId));const d=response?.data;
  if(!d){$('matchContent').replaceChildren(text('div','card empty','Detaliile meciului nu sunt disponibile momentan.'));return}
  const root=$('matchContent');root.replaceChildren();
  const hero=document.createElement('section');hero.className='card match-hero';
@@ -356,87 +597,39 @@ async function openMatch(fixtureId){
  const scheduled=['NS','TBD'].includes(String(d.status??'').toUpperCase());
  center.append(text('div','match-score',scheduled?(d.kickoff_time??'—:—'):(d.score?d.score.home+' : '+d.score.away:'— : —')));
  center.append(text('div','match-status',d.status_label??matchStatusLabel(d.status,d.status_detail,scheduled)));
- if(d.half_time)center.append(text('div','match-status','pauză '+d.half_time.home+' : '+d.half_time.away));
  teams.append(makeTeam(d.home),center,makeTeam(d.away));hero.append(teams);
  if(d.date_label||d.date)hero.append(text('div','match-status',d.date_label??d.date));
  root.append(hero);
-
- if(d.lambda){
-  const values=document.createElement('div');values.className='match-lambda';
-  [['Λ gazde',d.lambda.home],['Λ total',d.lambda.total],['Λ oaspeți',d.lambda.away]].forEach(([label,value])=>{
-   const cell=document.createElement('div');cell.append(text('span','lbl',label),text('b','',matchNumber(value)));values.append(cell)
-  });
-  root.append(matchSection('LAMBDA',values));
-  }else if(d.lambda_source==='calculat'){
-   root.append(text('div','team-match-retro','calculat din sezonul regulat'));
-  }else if(d.lambda_reason){
-  root.append(text('div','team-match-retro',d.lambda_reason));
+ if(!d.lambda||numericLambda(d.lambda.home)===null||numericLambda(d.lambda.away)===null){
+  root.append(text('div','card empty',d.lambda_reason??'Lambda pentru acest meci nu este disponibilă.'));return;
  }
- const metaRows=[];
- if(d.stadium){const parts=[d.stadium.name,d.stadium.city].filter(Boolean);if(parts.length)metaRows.push(['Stadion',parts.join(', ')])}
- if(d.referee)metaRows.push(['Arbitru',d.referee]);
- if(metaRows.length){
-  const list=document.createElement('div');list.className='match-meta-list';
-  metaRows.forEach(([label,value])=>{const line=document.createElement('div');line.className='match-meta-row';line.append(text('span','',label),text('b','',value));list.append(line)});
-  root.append(matchSection('MECI',list));
- }
- const events=d.events??[];
- const regular=events.filter(event=>event.kind!=='shootout');
- const shootout=events.filter(event=>event.kind==='shootout');
- if(regular.length){
-  const list=document.createElement('div');list.className='match-events';
-  regular.forEach(event=>list.append(eventRow(event)));
-  root.append(matchSection('DESFĂȘURARE',list));
- }
- if(d.result_type||shootout.length){
-  if(shootout.length){
-   const list=document.createElement('div');list.className='match-events';
-   shootout.forEach(event=>list.append(eventRow(event)));
-   root.append(matchSection('DEPARTAJARE',list));
-  }else{
-   root.append(matchSection('DEPARTAJARE',text('div','match-meta',d.result_type==='after_extra_time'?'Rezultat după prelungiri':'Rezultat după lovituri de departajare')));
-  }
- }
- const labels=[
-  ['shots_on_goal','Șuturi pe poartă'],['shots_total','Șuturi totale'],
-  ['blocked_shots','Șuturi blocate'],['shots_insidebox','Șuturi în careu'],
-  ['shots_outsidebox','Șuturi din afara careului'],['ball_possession','Posesie'],
-  ['corner_kicks','Cornere'],['fouls','Faulturi'],['offsides','Offside'],
-  ['yellow_cards','Cartonașe galbene'],['red_cards','Cartonașe roșii'],
-  ['goalkeeper_saves','Parade'],['total_passes','Pase'],['passes_accurate','Pase precise'],
-  ['pass_percentage','Precizia paselor'],['goals_prevented','Goluri prevenite']
- ];
- const statList=document.createElement('div');statList.className='match-stat-list';
- let statCount=0;
- const alohaXg=d.xg?.match_stats;
- if(alohaXg){
-  const home=alohaXg.home===null||alohaXg.home===undefined?null:matchNumber(alohaXg.home);
-  const away=alohaXg.away===null||alohaXg.away===undefined?null:matchNumber(alohaXg.away);
-  statList.append(statCompareRow(home,'xG Aloha',away));statCount++;
- }
- for(const [key,label] of labels){
-  const home=d.statistics?.home?.[key],away=d.statistics?.away?.[key];
-  if(home===undefined&&away===undefined)continue;
-  statList.append(statCompareRow(home, label, away));statCount++;
- }
- if(statCount)root.append(matchSection('STATISTICI',statList));
- if(d.form){
-  const grid=document.createElement('div');grid.className='match-form-grid';
-  for(const [key,label] of [['home_team',d.home?.name??'Gazde'],['away_team',d.away?.name??'Oaspeți']]){
-   const rows=d.form[key]??[];if(!rows.length)continue;
-   const box=document.createElement('div');box.className='match-form-side';box.append(text('h3','',label));
-   rows.forEach(item=>{const line=document.createElement('div');line.className='match-form-row';line.append(text('b','',item.result+' '+item.score),text('span','', ' · '+item.opponent+' · '+item.date));box.append(line)});
-   grid.append(box);
-  }
-  if(grid.childElementCount)root.append(matchSection('FORMĂ, ULTIMELE 5',grid));
-  if(d.form.head_to_head?.length){
-   const list=document.createElement('div');
-   d.form.head_to_head.forEach(item=>list.append(text('div','match-h2h-row',item.date+' · '+item.home+' '+item.score+' '+item.away)));
-   root.append(matchSection('MECIURI DIRECTE',list));
-  }
- }
+ const homeLambda=numericLambda(d.lambda.home),awayLambda=numericLambda(d.lambda.away);
+ const totalLambda=numericLambda(d.lambda.total)??(homeLambda+awayLambda);
+ const values=document.createElement('div');values.className='match-lambda';
+ [['Λ GAZDE',homeLambda],['Λ TOTAL',totalLambda],['Λ OASPEȚI',awayLambda]].forEach(([label,value])=>{
+  const cell=document.createElement('div');cell.append(text('span','lbl',label),text('b','',lambdaText(value)));values.append(cell)
+ });
+ root.append(matchProbabilitySection('LAMBDA',values));
+ const probabilities=calculateMatchProbabilities(homeLambda,awayLambda);
+ if(!probabilities){root.append(text('div','card empty','Probabilitățile nu pot fi calculate fără valori Lambda valide.'));return}
+ const resultGrid=document.createElement('div');resultGrid.className='match-prob-grid';
+ [['1',probabilities.oneXtwo[0]],['X',probabilities.oneXtwo[1]],['2',probabilities.oneXtwo[2]]].forEach(([label,value])=>resultGrid.append(probabilityRow(label,value)));
+ root.append(matchProbabilitySection('1 · X · 2',resultGrid));
+ const overGrid=document.createElement('div');overGrid.className='over-grid';
+ [['OVER 0.5',probabilities.over[0]],['OVER 1.5',probabilities.over[1]],['OVER 2.5',probabilities.over[2]]].forEach(([label,value])=>{
+  const cell=document.createElement('div');cell.className='over-cell';cell.append(text('span','',label),text('b','',percentage(value)));overGrid.append(cell)
+ });
+ root.append(matchProbabilitySection('PROBABILITATE GOLURI',overGrid));
+ const scoreGrid=document.createElement('div');scoreGrid.className='scoreline-grid';
+ probabilities.scores.forEach(score=>{
+  const cell=document.createElement('div');cell.className='scoreline-cell';
+  cell.append(text('b','',score.home+' : '+score.away),text('span','',percentage(score.p)));scoreGrid.append(cell)
+ });
+ root.append(matchProbabilitySection('4 SCORURI PROBABILE',scoreGrid));
 }
-$('matchBack').addEventListener('click',()=>{show('team');requestAnimationFrame(()=>window.scrollTo(0,teamScrollY))});
+$('matchBack').addEventListener('click',()=>{show('team');requestAnimationFrame(()=>window.scrollTo(0,teamScrollY))});$('matchBack').addEventListener('click',()=>{show('team');requestAnimationFrame(()=>window.scrollTo(0,teamScrollY))});
+$('teamTabOverview').addEventListener('click',()=>setTeamTab('overview'));
+$('teamTabEvolution').addEventListener('click',()=>setTeamTab('evolution'));
 
 $('enterLambda').addEventListener('click',()=>show('home'));
 $('usaToggle').addEventListener('click',async()=>{const open=$('usaToggle').getAttribute('aria-expanded')!=='true';$('usaToggle').setAttribute('aria-expanded',String(open));$('usaArrow').textContent=open?'▴':'▾';$('usaPanel').hidden=!open;if(open)await loadOverview()});
