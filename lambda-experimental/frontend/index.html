@@ -251,7 +251,7 @@ let overviewPromise=null;
 let teamEvolutionFive=[],teamEvolutionTen=[],teamEvolutionRange=5;
 let standingsMetricObserver=null;
 const $=id=>document.getElementById(id);
-function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));current=id;window.scrollTo(0,0)}
+function show(id){screens.forEach(s=>{const screen=$(s);if(screen)screen.classList.toggle('hidden',s!==id)});current=id;window.scrollTo(0,0)}
 async function api(path){try{const r=await fetch('/api/v1'+path);if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}catch(_){return null}}
 function crest(url,alt,size=''){const span=document.createElement('span');span.className='crest '+size;if(url){const img=document.createElement('img');img.src=url;img.alt=alt||'';img.loading='lazy';span.append(img)}return span}
 function text(tag,className,value){const el=document.createElement(tag);if(className)el.className=className;el.textContent=value??'—';return el}
