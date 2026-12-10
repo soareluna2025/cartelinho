@@ -57,11 +57,19 @@ def build_asa_roster_audit(
         if (manager_id := _identifier(row, "manager_id", "id"))
     }
 
+    season_team_ids: set[str] = set()
+    for game in games:
+        for side in ("home", "away"):
+            team_id = _identifier(game, f"{side}_team_id")
+            if team_id in team_by_id:
+                season_team_ids.add(team_id)
+
     players_by_team: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     for row in participation:
         team_id = _identifier(row, "team_id")
         player_id = _identifier(row, "player_id")
         if team_id in team_by_id and player_id:
+            season_team_ids.add(team_id)
             players_by_team[team_id][player_id] = row
 
     latest_manager_by_team: dict[str, tuple[str, str]] = {}
@@ -81,7 +89,7 @@ def build_asa_roster_audit(
     teams_with_participation = 0
     teams_with_manager_observation = 0
     for team_id, team in sorted(
-        team_by_id.items(),
+        ((team_id, team_by_id[team_id]) for team_id in season_team_ids),
         key=lambda item: str(item[1].get("team_name") or item[1].get("name") or item[0]).casefold(),
     ):
         team_players = players_by_team.get(team_id, {})
@@ -139,7 +147,8 @@ def build_asa_roster_audit(
         "read_only": True,
         "database_connections_opened": False,
         "expected_mls_teams": EXPECTED_MLS_TEAMS,
-        "asa_teams_returned": team_count,
+        "asa_team_directory_rows_returned": len(team_by_id),
+        "season_teams_identified_from_2026_games_or_player_statistics": team_count,
         "all_30_teams_present_in_asa": team_count == EXPECTED_MLS_TEAMS,
         "asa_player_profiles_returned": len(player_by_id),
         "asa_player_team_season_rows_returned": len(participation),
