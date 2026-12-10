@@ -126,10 +126,11 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 .match-stat-bars .away-bar{background:var(--ac);border-radius:0 4px 4px 0}
 #teamLastSection,#teamNextSection{min-width:0}
 
-/* MLS standings: total Lambda plus recent match attack/defence Lambda */
-.standings-legend{display:grid;grid-template-columns:18px 28px minmax(0,1fr) 42px 42px 42px;gap:5px;align-items:center;padding:8px 8px 6px;color:var(--mu);font-size:8px;font-weight:900;letter-spacing:.35px;text-align:center}
-.standings-legend span:nth-child(3){text-align:left}
-.standings-note{padding:0 10px 9px;color:var(--mu);font-size:9px;line-height:1.35}
+/* MLS standings heading */
+ .conference-heading{display:flex;align-items:center;gap:9px;margin:8px 6px 12px;min-width:0}
+ .conference-heading .mls-heading-logo{width:34px;height:34px;object-fit:contain;flex:0 0 34px}
+ .conference-heading .title{margin:0;flex:1;min-width:0}
+ .conference-heading .team-count{font-size:12px;font-weight:900;color:var(--ac);white-space:nowrap}
 .team-row{display:grid!important;grid-template-columns:18px 28px minmax(0,1fr) 42px 42px 42px;gap:5px;padding:10px 8px!important;align-items:center}
 .team-row .crest,.team-row .crest img{width:28px;height:28px}
 .team-row .pos{width:auto}
@@ -170,7 +171,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 .scoreline-cell{display:flex;justify-content:space-between;align-items:center;background:var(--sur2);border:1px solid var(--bor);border-radius:10px;padding:11px 12px}
 .scoreline-cell b{font-size:16px;font-weight:900}
 .scoreline-cell span{font-size:12px;color:var(--ac);font-weight:900}
-@media(max-width:350px){.standings-legend,.team-row{grid-template-columns:16px 25px minmax(0,1fr) 36px 36px 36px;gap:4px}.team-row .name{font-size:10px}.metric-value{font-size:10px}}
+@media(max-width:350px){.team-row{grid-template-columns:16px 25px minmax(0,1fr) 36px 36px 36px;gap:4px}.team-row .name{font-size:10px}.metric-value{font-size:10px}}
 
 @media(min-width:521px){main{padding-top:18px}}
 </style>
@@ -198,10 +199,8 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 <section id="conference" class="hidden">
   <header class="hdr"><button class="back" data-back="home" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
   <main>
-    <h1 id="conferenceTitle" class="title" style="margin:8px 6px 8px"></h1>
+    <div class="conference-heading"><img class="mls-heading-logo" src="https://media.api-sports.io/football/leagues/253.png" alt="Logo MLS"><h1 id="conferenceTitle" class="title"></h1><span id="conferenceTeamCount" class="team-count"></span></div>
     <div class="card" style="padding:0 0 2px">
-      <div class="standings-legend"><span>#</span><span></span><span>ECHIPĂ</span><span>Λ</span><span>ATAC</span><span>DEF</span></div>
-      <div class="standings-note">Atac și apărare: media Lambda proprie și a adversarului din ultimele 5 meciuri disponibile.</div>
       <div class="list" id="teams"></div>
     </div>
   </main>
@@ -369,6 +368,7 @@ function observeStandingsMetrics(box){
 }
 async function loadStandings(which,displayName,available=true,mode='official'){
  lastConference=which;lastGroupName=displayName;$('conferenceTitle').textContent=displayName;
+  $('conferenceTeamCount').textContent=which==='all'?'30/30':'';
  const box=$('teams');box.replaceChildren();
  if(!available){empty(box,'Clasamentul nu este disponibil încă.');show('conference');return}
  const r=await api('/mls/standings/'+encodeURIComponent(which));const rows=r?.data??[];
