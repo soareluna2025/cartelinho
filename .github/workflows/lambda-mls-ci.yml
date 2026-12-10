@@ -1,4 +1,5 @@
 name: Lambda Experimental CI
+# Keep this workflow aligned with the current Lambda frontend and backend test contracts.
 
 on:
   push:
