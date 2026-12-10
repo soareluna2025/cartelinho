@@ -499,7 +499,7 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert "api('/mls/matches/'+encodeURIComponent(fixtureId))" in html
     assert "teamScrollY" in html
     assert "xG Aloha" not in html and "xG ASA" not in html
-    assert "Λ gazde" in html and "Λ total" in html and "Λ oaspeți" in html
+    assert "Λ GAZDE" in html and "Λ TOTAL" in html and "Λ OASPEȚI" in html
     assert "pauză " in html
     assert "'STATISTICI'" in html
     assert "'FORMĂ, ULTIMELE 5'" in html
