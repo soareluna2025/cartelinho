@@ -264,26 +264,18 @@ const MLS_LOGO_URL='https://media.api-sports.io/football/leagues/253.png';
 function renderSections(_sections,activeCount,lastSync){
  const container=$('standingsSections');container.replaceChildren();
  const sections=[
-  {id:'all',name:'MLS TOTAL',count:'30 ECHIPE'},
-  {id:'west',name:'MLS VEST',count:'15 ECHIPE'},
-  {id:'east',name:'MLS EST',count:'15 ECHIPE'}
+  {id:'all',name:'MLS TOTAL'},
+  {id:'west',name:'MLS VEST'},
+  {id:'east',name:'MLS EST'}
  ];
- const stamp=lastSync?new Date(lastSync):null;
- const updated=stamp&&!Number.isNaN(stamp.getTime())?'Actualizat: '+stamp.toLocaleDateString('ro-RO',{day:'numeric',month:'short',timeZone:'Europe/Berlin'}):'Actualizat: —';
  sections.forEach(section=>{
-  const button=document.createElement('button');button.className='row standings-section home-mls-card';button.type='button';
+  const button=document.createElement('button');button.className='row standings-section';button.type='button';
   button.id=section.id==='all'?'openLambda':section.id==='west'?'openWest':'openEast';
   button.dataset.group=section.id;button.style.width='100%';
-  button.setAttribute('aria-label',section.name+', '+section.count);
-  const flag=text('span','usa-flag','🇺🇸');
-  const body=document.createElement('span');body.className='grow home-mls-meta';
-  body.append(text('span','title',section.name),text('span','home-mls-count',section.count));
-  if(section.id==='all'){
-   body.append(text('span','home-mls-status',(activeCount===null?'—':activeCount)+'/30 ACTIVE'));
-   body.append(text('span','home-mls-count',updated));
-  }
+  button.setAttribute('aria-label',section.name);
+  const label=text('span','grow title',section.name);
   const arrow=text('span','chev','›');arrow.setAttribute('aria-hidden','true');
-  button.append(flag,body,arrow);
+  button.append(label,arrow);
   button.addEventListener('click',()=>loadStandings(section.id,section.name,true,section.id==='all'?'lambda':'official'));
   container.append(button);
  });
