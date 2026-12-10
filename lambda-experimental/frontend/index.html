@@ -194,23 +194,6 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
         <div class="updated-at" id="lastUpdated">Actualizat la —</div>
       </div>
     </section>
-    <section class="card" id="italyCard" aria-label="Italia">
-      <button class="usa-card-toggle" id="italyToggle" type="button" aria-expanded="false" aria-controls="italyPanel">
-        <span class="usa-country"><span style="font-size:27px" aria-hidden="true">🇮🇹</span><span class="title">ITALIA</span></span><span class="country-lambda" aria-hidden="true">Λ</span><span class="chev" id="italyArrow" aria-hidden="true">▾</span>
-      </button>
-      <div class="usa-card-content" id="italyPanel" hidden>
-        <button class="row standings-section italy-competition" id="openSerieA" type="button" data-competition="serie-a" aria-label="Serie A italiană">
-          <span class="grow"><span class="title">SERIE A</span></span>
-          <span class="section-count">Italia · prima ligă</span>
-          <span class="chev" aria-hidden="true">›</span>
-        </button>
-        <button class="row standings-section italy-competition" id="openSerieB" type="button" data-competition="serie-b" aria-label="Serie B italiană">
-          <span class="grow"><span class="title">SERIE B</span></span>
-          <span class="section-count">Italia · a doua ligă</span>
-          <span class="chev" aria-hidden="true">›</span>
-        </button>
-      </div>
-    </section>
     <div id="syncWarning" class="sync-warning" role="status">Avertisment: ultima sincronizare reușită este mai veche de 36 de ore.</div>
     <footer class="country-footer" id="countryFooter">
       <div id="calibrationLine" class="calibration-line">Ultima calibrare: —</div>
@@ -227,14 +210,6 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
       <div class="standings-note">Atac și apărare: media Lambda proprie și a adversarului din ultimele 5 meciuri disponibile.</div>
       <div class="list" id="teams"></div>
     </div>
-  </main>
-</section>
-<section id="competition" class="hidden">
-  <header class="hdr"><button class="back" data-back="home" aria-label="Înapoi">‹</button><div class="logo">Λ <span>LAMBDA</span></div></header>
-  <main>
-    <h1 id="competitionTitle" class="title" style="margin:8px 6px 6px"></h1>
-    <p id="competitionSubtitle" class="sub" style="margin:0 6px 14px"></p>
-    <div class="card empty" id="competitionPlaceholder">Ecranul competiției este pregătit. Lista echipelor și datele vor fi conectate după verificarea motorului propriu al competiției.</div>
   </main>
 </section>
 <section id="team" class="hidden">
@@ -701,8 +676,6 @@ $('evolutionLast10').addEventListener('click',()=>setEvolutionRange(10));
 
 $('enterLambda').addEventListener('click',()=>{show('home');loadOverview()});
 $('usaToggle').addEventListener('click',async()=>{const open=$('usaToggle').getAttribute('aria-expanded')!=='true';$('usaToggle').setAttribute('aria-expanded',String(open));$('usaArrow').textContent=open?'▴':'▾';$('usaPanel').hidden=!open;if(open)await loadOverview()});
-$('italyToggle').addEventListener('click',()=>{const open=$('italyToggle').getAttribute('aria-expanded')!=='true';$('italyToggle').setAttribute('aria-expanded',String(open));$('italyArrow').textContent=open?'▴':'▾';$('italyPanel').hidden=!open});
-document.querySelectorAll('.italy-competition').forEach(button=>button.addEventListener('click',()=>{const serie=button.dataset.competition==='serie-a'?'SERIE A':'SERIE B';$('competitionTitle').textContent=serie;$('competitionSubtitle').textContent='ITALIA · '+(serie==='SERIE A'?'PRIMA LIGĂ':'A DOUA LIGĂ');$('competitionPlaceholder').textContent='Ecranul '+serie+' este pregătit. Lista echipelor și datele vor fi conectate după verificarea motorului propriu al competiției.';show('competition')}));
 document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.back)));
 
 </script>
