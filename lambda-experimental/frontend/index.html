@@ -148,7 +148,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 .team-metric small{display:block;color:var(--mu);font-size:8px;font-weight:800;letter-spacing:.4px;margin-top:4px}
 .team-metric-note{padding:0 10px 11px;text-align:center;color:var(--mu);font-size:9px}
 .evolution-card{padding:12px 10px 10px}
-.evolution-caption{font-size:10px;font-weight:900;color:var(--mu2);letter-spacing:.8px;padding:2px 4px 8px}
+.evolution-caption{font-size:10px;font-weight:900;color:var(--mu2);letter-spacing:.8px;padding:2px 4px 8px}.evolution-range{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}.evolution-range button{padding:9px 6px;border:1px solid var(--bor);border-radius:9px;text-align:center;color:var(--mu2);font-size:9px;font-weight:900;letter-spacing:.5px}.evolution-range button.active{background:var(--ac2);border-color:var(--ac3);color:var(--ac)}.evolution-range button:disabled{opacity:.35;cursor:not-allowed}.team-evolution-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:13px 3px 4px;text-align:center;border-top:1px solid var(--bor);margin-top:8px}.team-evolution-metrics b{display:block;color:var(--ac);font-size:16px;margin-top:4px}.team-evolution-metrics span{font-size:8px;color:var(--mu2);font-weight:800}
 .evolution-legend{display:flex;justify-content:center;gap:16px;color:var(--mu2);font-size:9px;padding:5px 0 2px}
 .evolution-legend span{display:flex;align-items:center;gap:5px}
 .evolution-dot{width:8px;height:8px;border-radius:2px;display:inline-block}
@@ -262,11 +262,13 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
     <section id="teamEvolutionPanel" hidden>
       <div class="card evolution-card">
         <div class="evolution-caption">EVOLUȚIA LAMBDA · ULTIMELE MECIURI</div>
+        <div class="evolution-range"><button id="evolutionLast5" class="active" type="button" aria-pressed="true">ULTIMELE 5</button><button id="evolutionLast10" type="button" aria-pressed="false" disabled>ULTIMELE 10</button></div>
         <div id="teamEvolutionChart"></div>
         <div class="evolution-legend">
           <span><i class="evolution-dot up"></i> CREȘTERE</span>
           <span><i class="evolution-dot down"></i> SCĂDERE</span>
         </div>
+        <div class="team-evolution-metrics" id="teamEvolutionMetrics"></div>
       </div>
     </section>
   </main>
@@ -279,6 +281,7 @@ h2{font-size:11px;font-weight:800;color:var(--mu2);text-transform:uppercase;lett
 const screens=['splash','home','conference','competition','team','match'];
 let current='splash',lastConference='west',lastGroupName='MLS Vest',selectedTeamId=null,teamReturn='conference',teamScrollY=0;
 const teamMetricCache=new Map();
+let teamEvolutionFive=[],teamEvolutionTen=[],teamEvolutionRange=5;
 let standingsMetricObserver=null;
 const $=id=>document.getElementById(id);
 function show(id){screens.forEach(s=>$(s).classList.toggle('hidden',s!==id));current=id;window.scrollTo(0,0)}
@@ -466,6 +469,13 @@ function svgNode(tag,attrs={},content){
  if(content!==undefined)node.textContent=content;
  return node;
 }
+function setEvolutionRange(count){
+ if(count===10&&!teamEvolutionTen.length)return;
+ teamEvolutionRange=count;
+ $('evolutionLast5').classList.toggle('active',count===5);$('evolutionLast5').setAttribute('aria-pressed',String(count===5));
+ $('evolutionLast10').classList.toggle('active',count===10);$('evolutionLast10').setAttribute('aria-pressed',String(count===10));
+ renderTeamEvolution(count===10?teamEvolutionTen:teamEvolutionFive);
+}
 function renderTeamEvolution(matches){
  const root=$('teamEvolutionChart');root.replaceChildren();
  const chronological=(matches??[]).slice().reverse().map(m=>({...m,value:numericLambda(m.lambda_team)})).filter(m=>m.value!==null);
@@ -485,7 +495,7 @@ function renderTeamEvolution(matches){
  const step=plotWidth/chronological.length,candleWidth=Math.min(22,step*.48);
  chronological.forEach((match,index)=>{
   const previous=index?chronological[index-1].value:match.value;
-  const open=previous,close=match.value,high=Math.max(open,close),low=Math.min(open,close);
+  const open=previous,close=match.value,candleHigh=numericLambda(match.lambda_high??match.lambda_max??match.high),candleLow=numericLambda(match.lambda_low??match.lambda_min??match.low);\n  const high=candleHigh===null?Math.max(open,close):Math.max(candleHigh,open,close),low=candleLow===null?Math.min(open,close):Math.min(candleLow,open,close);
   const x=left+step*(index+.5),color=close>=open?'#00d67d':'#ff5964';
   svg.append(svgNode('line',{x1:x,y1:y(high),x2:x,y2:y(low),stroke:color,'stroke-width':2}));
   const bodyY=Math.min(y(open),y(close)),bodyH=Math.max(4,Math.abs(y(open)-y(close)));
@@ -506,7 +516,18 @@ async function loadTeam(id,name){
  if(d.team_logo){const headImg=document.createElement('img');headImg.src=d.team_logo;headImg.alt=d.name??'';$('teamHeaderCrest').append(headImg)}
  const last=d.last_five??[],next=d.next_three??[];
  teamMetricCache.set(String(id),summarizeTeamLambdas(last));
- renderTeamMetrics(d.lambda,last);renderTeamEvolution(last);
+ renderTeamMetrics(d.lambda,last);
+ teamEvolutionFive=last;teamEvolutionTen=Array.isArray(d.last_ten)?d.last_ten:[];
+ teamEvolutionRange=5;
+ $('evolutionLast5').classList.add('active');$('evolutionLast5').setAttribute('aria-pressed','true');
+ $('evolutionLast10').disabled=teamEvolutionTen.length===0;
+ $('evolutionLast10').classList.remove('active');$('evolutionLast10').setAttribute('aria-pressed','false');
+ renderTeamEvolution(last);
+ const evolutionSummary=summarizeTeamLambdas(last),seasonAverage=numericLambda(d.season_average_lambda??d.lambda_season_avg??d.lambda_average);
+ const evolutionMetrics=$('teamEvolutionMetrics');evolutionMetrics.replaceChildren();
+ [['LAMBDA ATAC',evolutionSummary.attack],['LAMBDA APĂRARE',evolutionSummary.defence],['MEDIA SEZON',seasonAverage]].forEach(([label,value])=>{
+  const cell=document.createElement('div');cell.append(text('span','',label),text('b','',value===null?'—':lambdaText(value)));evolutionMetrics.append(cell);
+ });
  $('teamLastMatches').replaceChildren();$('teamNextMatches').replaceChildren();
  $('teamLastSection').hidden=!last.length;$('teamNextSection').hidden=!next.length;
  last.forEach(m=>$('teamLastMatches').append(teamMatchCard(m,d.name??name??'—',d.team_logo,false)));
@@ -638,6 +659,8 @@ async function openMatch(fixtureId){
 $('matchBack').addEventListener('click',()=>{show('team');requestAnimationFrame(()=>window.scrollTo(0,teamScrollY))});
 $('teamTabOverview').addEventListener('click',()=>setTeamTab('overview'));
 $('teamTabEvolution').addEventListener('click',()=>setTeamTab('evolution'));
+$('evolutionLast5').addEventListener('click',()=>setEvolutionRange(5));
+$('evolutionLast10').addEventListener('click',()=>setEvolutionRange(10));
 
 $('enterLambda').addEventListener('click',()=>{show('home');loadOverview()});
 $('usaToggle').addEventListener('click',async()=>{const open=$('usaToggle').getAttribute('aria-expanded')!=='true';$('usaToggle').setAttribute('aria-expanded',String(open));$('usaArrow').textContent=open?'▴':'▾';$('usaPanel').hidden=!open;if(open)await loadOverview()});
