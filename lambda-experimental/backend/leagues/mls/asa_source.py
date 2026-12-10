@@ -42,7 +42,7 @@ def _rows(payload: Any) -> list[dict[str, Any]]:
     if isinstance(payload, list):
         return [item for item in payload if isinstance(item, dict)]
     if isinstance(payload, dict):
-        for key in ("data", "results", "items", "games", "xgoals", "teams", "players", "managers", "summary"):
+        for key in ("data", "results", "items", "games", "xgoals", "teams", "summary", "players", "managers"):
             value = payload.get(key)
             if isinstance(value, list):
                 return [item for item in value if isinstance(item, dict)]
