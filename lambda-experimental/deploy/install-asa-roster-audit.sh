@@ -6,7 +6,6 @@ BRANCH=${LAMBDA_EXPERIMENTAL_BRANCH:-feat/asa-mls-roster-audit}
 VENV=$ROOT/.venv
 BACKUP_DIR=
 TMP_DIR=
-INSTALLED=0
 ROLLBACK_REQUIRED=0
 
 fail() { printf 'ASA roster audit installer: %s\n' "$1" >&2; exit 1; }
@@ -78,7 +77,6 @@ mv -f "$MODULE_DIR/asa_source.py.new" "$MODULE_DIR/asa_source.py"
 mv -f "$MODULE_DIR/roster_audit.py.new" "$MODULE_DIR/roster_audit.py"
 "$VENV/bin/python" -c 'import ast,pathlib,sys; [ast.parse(pathlib.Path(p).read_text(encoding="utf-8")) for p in sys.argv[1:]]'     "$MODULE_DIR/asa_source.py" "$MODULE_DIR/roster_audit.py"     || fail "Installed Python files failed syntax verification; restoring backups."
 ROLLBACK_REQUIRED=0
-INSTALLED=1
 
 printf 'ASA roster audit code installed without a Lambda release switch or service restart.\nCommit: %s\nRelease: %s\nBackup: %s\nElefant and Lambda databases: untouched.\n'     "$COMMIT" "$ACTIVE_RELEASE" "$BACKUP_DIR"
 
