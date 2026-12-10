@@ -472,9 +472,10 @@ def test_frontend_uses_reference_structure_and_real_logo_fields():
     assert 'id="leagueLambda"' not in html
     assert "Goluri / meci · 12 luni" not in html
     assert "λ mediu · program 30 zile" not in html
-    assert "m.lambda_source==='retroactiv'" in html
-    assert "calculat din sezonul regulat" in html
-    assert "m.lambda_reason" in html
+    assert "m.lambda_source==='retroactiv'" not in html
+    assert "calculat din sezonul regulat" not in html
+    assert "m.lambda_total" in html
+    assert "d.lambda_reason" in html
     assert 'id="usaCard"' in html
     assert 'id="usaPanel"' in html
     assert 'id="usaToggle" type="button" aria-expanded="false"' in html
