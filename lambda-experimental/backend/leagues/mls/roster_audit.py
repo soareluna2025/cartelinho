@@ -151,7 +151,7 @@ def build_asa_roster_audit(
         "database_connections_opened": False,
         "expected_mls_teams": EXPECTED_MLS_TEAMS,
         "asa_team_directory_rows_returned": len(team_by_id),
-        "season_teams_identified_from_2026_games_or_player_statistics": team_count,
+        "season_teams_identified_from_games_or_player_statistics": team_count,
         "all_30_teams_present_in_asa": team_count == EXPECTED_MLS_TEAMS,
         "asa_player_profiles_returned": len(player_by_id),
         "asa_player_team_season_rows_returned": len(participation),
